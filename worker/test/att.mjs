@@ -17,7 +17,8 @@ const rep = (d, t) => sql.push(`INSERT INTO reports (emp_id,ms,type,place,lat,ln
 for (const i of [2, 3, 4, 5]) sql.push(`INSERT INTO pings (emp_id,ms,lat,lng,kind) VALUES (31,${tw(D(i), '18:05')},25,121,'out');`);
 ping(D(9), '08:55'); rep(D(9), '16:40'); ping(D(10), '08:55'); rep(D(10), '15:00');
 sql.push(`INSERT INTO pings (emp_id,ms,lat,lng,kind) VALUES (32,${tw(D(4), '09:55')},25,121,'in'); INSERT INTO reports (emp_id,ms,type,place) VALUES (32,${tw(D(4), '09:40')},'報班','x');`);
-ping(D(2), '09:20'); ping(D(11), '08:55'); sql.push(`INSERT INTO pings (emp_id,ms,lat,lng,kind) VALUES (31,${tw(D(11), '17:30')},25,121,'out');`);
+ping(D(2), '09:20');
+sql.push(`INSERT INTO employees (id,name,emp_no,active,reg_code,created_at) VALUES (33,'離職測試','E33',1,'r','x'); INSERT INTO devices (emp_id,device_hash,ua,bound_at) VALUES (33,'${sha('d33')}','t','x'); INSERT INTO schedule (emp_id,date,shift_code) VALUES (33,'${D(5)}','AT9'),(33,'${D(2)}','AT9'); INSERT INTO pings (emp_id,ms,lat,lng,kind) VALUES (33,${tw(D(2), '08:50')},25,121,'in'),(33,${tw(D(2), '18:01')},25,121,'out'); INSERT INTO emp_employment (name,emp_no,emp_id,status,since,updated_ms) VALUES ('離職測試','E33',33,'離職','${D(3)}',1); INSERT INTO ins_events (kind,eff_date,name,site,emp_no,emp_id,source,created_ms) VALUES ('退保','${D(3)}','離職測試','案場A','E33',33,'LINE勞健保加退保群組',1);`); ping(D(11), '08:55'); sql.push(`INSERT INTO pings (emp_id,ms,lat,lng,kind) VALUES (31,${tw(D(11), '17:30')},25,121,'out');`);
 sql.push(`INSERT INTO requests (emp_id,kind,status,date,date_to,leave_type,reason,created_ms) VALUES (31,'leave','approved','${D(12)}','${D(12)}','事假','t',1);`);
 sql.push(`INSERT INTO requests (emp_id,kind,status,date,time,time_to,reason,created_ms) VALUES (31,'ot','approved','${D(9)}','18:00','20:30','t',1),(31,'ot','pending','${D(10)}','18:00','22:00','t',1);`);
 sql.push(`INSERT INTO idv (name,h,full) VALUES ('月結測試','t-31',1); INSERT INTO profiles (emp_id,dept,title,phone,site,address,updated_ms) VALUES (31,'d','t','0911111111','A','台北市測試路1號',1);`); ping(D(3), '09:40'); rep(D(4), '09:40'); ping(D(4), '09:55'); rep(D(5), '09:40'); ping(D(5), '10:10');
@@ -60,6 +61,9 @@ check('幹部 17:30 下班、沒報班 → 早退 30 分扣 100 元', r(D(11))[0
 check('事假 1 天 → 請假扣薪 1600 元（不給薪）', s.leaveDed === 1600 && /事假 1 天/.test(s.leaveNote), [s.leaveDed, s.leaveNote]);
 check('核准加班 2.5 小時有算加班費（≥ 平日 ×4/3、×5/3）', s.otPay >= Math.round(200 * (2 * 4 / 3 + 0.5 * 5 / 3)), s.otPay);
 check('班表上線後：沒排班的非幹部列為不在職，有排班的保全不列', m.schedLive && !m.noSched.some((x) => x.name === '保全測試') && !m.noSched.some((x) => x.name === '月結測試'), m.noSched);
+check('退保日以後不列入應出勤（離職測試 D5 曠職不列）', !m.rows.some((x) => x.emp_id === 33 && x.date === D(5)), m.rows.filter((x) => x.emp_id === 33));
+const ev = await adm('/ins-events?kind=退保'); check('加退保紀錄頁列出退保', ev.rows.some((x) => x.name === '離職測試' && x.cur === '離職'), ev.rows);
+const el2 = await adm('/employees'); const e33 = el2.employees.find((x) => x.id === 33); check('員工列表顯示離職、帳號不停用', e33 && e33.emp_status === '離職' && e33.active === 1, e33);
 const w = await adm('/att-to-payroll', { month, scope: 'all' });
 check('寫入薪資試算', w.ok && w.done >= 1, w);
 // 下班過晚：班已經結束 2 小時 → 不能直接按下班；有核准加班到現在之後 → 可以

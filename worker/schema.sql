@@ -199,3 +199,5 @@ SELECT substr(d,1,7) AS period, emp_id, count(*) AS days FROM days
  GROUP BY 1, 2;
 
 CREATE TABLE IF NOT EXISTS req_msgs (id INTEGER PRIMARY KEY AUTOINCREMENT, req_id INTEGER NOT NULL, ms INTEGER NOT NULL, who TEXT NOT NULL, name TEXT, text TEXT NOT NULL);
+CREATE TABLE IF NOT EXISTS ins_events (id INTEGER PRIMARY KEY AUTOINCREMENT, kind TEXT NOT NULL, eff_date TEXT, name TEXT NOT NULL, site TEXT, title TEXT, emp_no TEXT, emp_id INTEGER, source TEXT, actor TEXT, note TEXT, created_ms INTEGER);
+CREATE TABLE IF NOT EXISTS emp_employment (name TEXT NOT NULL, emp_no TEXT NOT NULL DEFAULT '', emp_id INTEGER, status TEXT NOT NULL, since TEXT, site TEXT, title TEXT, source TEXT, updated_ms INTEGER, PRIMARY KEY (name, emp_no));
