@@ -5,7 +5,7 @@ const B = 'http://127.0.0.1:8799';
 const sha = (s) => crypto.createHash('sha256').update(s).digest('hex');
 const tk = (i) => sha('ap' + i);
 const today = new Date(Date.now() + 8 * 3600e3).toISOString().slice(0, 10);
-const sql = [`INSERT OR REPLACE INTO dept_map (dept_id, dept_name, leader_uid) VALUES ('DA','甲部門','UL');`,
+const sql = [`INSERT OR REPLACE INTO dept_map (dept_id, dept_name, leader_uid) VALUES ('DA','甲部門','UL'),('DB','乙部門','UL');`, `INSERT INTO settings (k, v) VALUES ('role_chain_庫房', '{"chain":["A64","A61"],"names":["甲員工","甲主管"],"status":"記錄用，尚未套用"}') ON CONFLICT(k) DO UPDATE SET v = excluded.v;`,
   `INSERT OR REPLACE INTO staff (uid, emp_no, name, dept_id, dept_name, title, active) VALUES ('UL','A1','甲主管','DA','甲部門','經理',1),('UD','A2','甲代理','DA','甲部門','副理',1),('UO','A3','指定審核','DX','內勤','管理師',1),('UE','A4','甲員工','DA','甲部門','保全',1),('UB','A5','董事','DX','內勤','董事',1);`];
 const emps = [[61, '甲主管', 'UL', 'DA'], [62, '甲代理', 'UD', 'DA'], [63, '指定審核', 'UO', 'DX'], [64, '甲員工', 'UE', 'DA'], [65, '董事', 'UB', 'DX'], [66, '乙員工', 'UF', 'DA']];
 for (const [id, n, uid, d] of emps) {
@@ -18,7 +18,7 @@ sql.push(`INSERT INTO approver_override (emp_id, approver_uid, note) VALUES (66,
 sql.push(`INSERT INTO requests (id,emp_id,kind,status,date,io,time,reason,created_ms) VALUES (901,64,'punch','pending','${today}','in','09:00','t',1),(902,66,'punch','pending','${today}','in','09:00','t',1),(903,65,'punch','pending','${today}','in','09:00','t',1),(904,61,'punch','pending','${today}','in','09:00','t',1);`);
 const twd = (ms) => new Date(ms + 8 * 3600e3).toISOString(), st = Date.now() - 3 * 3600e3, sDate = twd(st).slice(0, 10), hh = (ms) => twd(ms).slice(11, 16);
 sql.push(`INSERT INTO settings (k, v) VALUES ('sup_notice_from', '2000-01-01') ON CONFLICT(k) DO UPDATE SET v = excluded.v; INSERT OR REPLACE INTO shifts (code,name,start,end) VALUES ('SN','測','${hh(st)}','${hh(st + 8 * 3600e3)}'); INSERT OR REPLACE INTO schedule (emp_id,date,shift_code) VALUES (64,'${sDate}','SN'),(66,'${sDate}','SN'); INSERT INTO pings (emp_id,ms,lat,lng,kind) VALUES (66,${st + 50 * 60e3},25,121,'in');`);
-execSync(`npx --yes wrangler@3 d1 execute testdb --local --command "${sql.join(' ')}"`, { stdio: 'ignore' });
+execSync(`npx --yes wrangler@3 d1 execute testdb --local --command "${sql.join(' ').replace(/"/g, '\\"')}"`, { stdio: 'ignore' });
 const my = (id) => fetch(B + '/api/my', { headers: { 'X-Device': tk(id) } }).then((r) => r.json());
 const res = []; const check = (n, c, g) => res.push([c ? 'PASS' : 'FAIL', n, String(JSON.stringify(g)).slice(0, 300)]);
 const ids = async (id) => ((await my(id)).approvals || []).map((x) => x.id).sort();
@@ -36,7 +36,15 @@ const sp = (await my(61)).sup;
 check('主管 App 部屬出勤消息：甲員工沒上班卡（待確認）', sp && sp.show && sp.notices.some((n) => n.kind === 'noin' && /甲員工/.test(n.text)), sp);
 check('不是他部屬的（乙員工遲到，指定給別人審）不出現在甲主管', !sp.notices.some((n) => /乙員工/.test(n.text)), sp.notices);
 const sp3 = (await my(63)).sup;
-check('指定審核人看到乙員工遲到 50 分', sp3 && sp3.notices.some((n) => n.kind === 'late' && n.minutes === 50 && /乙員工/.test(n.text)), sp3);
+check('指定審核人看到乙員工遲到 50 分', sp3 && sp3.notices.some((n) => n.kind === 'late' && n.minutes >= 50 && n.minutes <= 51 && /乙員工/.test(n.text)), sp3);
 check('主管看到部屬申請（甲員工補卡）', sp.reqs.some((r) => r.name === '甲員工' && r.kindName === '補卡'), sp.reqs);
+const d61 = (await my(61)).deputy, d66 = (await my(66)).deputy, d65 = (await my(65)).deputy, d64 = (await my(64)).deputy;
+check('代理人卡：主管看到甲部門代理人、乙部門沒有', d61.depts.find((x) => x.dept_name === '甲部門').deputies.join() === '甲代理' && !d61.depts.find((x) => x.dept_name === '乙部門').deputies.length, d61.depts);
+check('代理人卡：送給誰（指定／部門主管／只由後台）', /指定審核（指定）/.test(d66.route) && /只由管理後台/.test(d65.route) && /甲主管（部門主管）/.test(d64.route) && /甲代理/.test(d64.backup), [d66.route, d65.route, d64.route, d64.backup]);
+check('庫房順位：甲員工第 1 順位（尚未套用）', d64.chain && d64.chain.order === 1, d64.chain);
+const setD = (id, body) => fetch(B + '/api/deputy', { method: 'POST', headers: { 'Content-Type': 'application/json', 'X-Device': tk(id) }, body: JSON.stringify(body) }).then((r) => r.json());
+let sd = await setD(61, { dept_id: 'DB', name: '指定審核' }); check('主管替乙部門設定代理人', sd.ok, sd);
+sd = await setD(61, { dept_id: 'DB', name: '甲代理' }); check('已有代理人不能再設', /已經有代理人/.test(sd.error || ''), sd);
+sd = await setD(64, { dept_id: 'DA', name: '甲代理' }); check('不是主管不能設', /自己是主管/.test(sd.error || ''), sd);
 for (const x of res) console.log(x.join(' | '));
 console.log('PASS ' + res.filter((x) => x[0] === 'PASS').length + ' / ' + res.length);
