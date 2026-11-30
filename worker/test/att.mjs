@@ -8,7 +8,7 @@ const now = new Date(Date.now() + 8 * 3600e3), pm = new Date(Date.UTC(now.getUTC
 const month = pm.toISOString().slice(0, 7), D = (n) => month + '-' + String(n).padStart(2, '0');
 const sql = [`INSERT OR IGNORE INTO shifts (code,name,start,end) VALUES ('AT9','九點','09:00','18:00');`,
   `INSERT INTO employees (id,name,emp_no,active,reg_code,created_at,supervisor) VALUES (31,'月結測試','E31',1,'r','x',1),(32,'保全測試','E32',1,'r','x',0); INSERT INTO devices (emp_id,device_hash,ua,bound_at) VALUES (32,'${sha('d32')}','t','x');`,
-  `INSERT INTO devices (emp_id,device_hash,ua,bound_at) VALUES (31,'${sha('d31')}','t','x');`,
+  `INSERT INTO devices (emp_id,device_hash,ua,bound_at) VALUES (31,'${sha(sha('d31'))}','t','x');`,
   `INSERT INTO pay_profile (emp_no,name,pay_type,base) VALUES ('E31','月結測試','月薪',48000);`];
 for (const i of [2, 3, 4, 5, 6, 9, 10]) sql.push(`INSERT INTO schedule (emp_id,date,shift_code) VALUES (31,'${D(i)}','AT9');`);
 sql.push(`INSERT INTO schedule (emp_id,date,shift_code) VALUES (32,'${D(4)}','AT9');`);
@@ -17,7 +17,9 @@ const rep = (d, t) => sql.push(`INSERT INTO reports (emp_id,ms,type,place) VALUE
 for (const i of [2, 3, 4, 5]) sql.push(`INSERT INTO pings (emp_id,ms,lat,lng,kind) VALUES (31,${tw(D(i), '18:05')},25,121,'out');`);
 ping(D(9), '08:55'); rep(D(9), '16:40'); ping(D(10), '08:55'); rep(D(10), '15:00');
 sql.push(`INSERT INTO pings (emp_id,ms,lat,lng,kind) VALUES (32,${tw(D(4), '09:55')},25,121,'in'); INSERT INTO reports (emp_id,ms,type,place) VALUES (32,${tw(D(4), '09:40')},'報班','x');`);
-ping(D(2), '09:20'); ping(D(3), '09:40'); rep(D(4), '09:40'); ping(D(4), '09:55'); rep(D(5), '09:40'); ping(D(5), '10:10');
+ping(D(2), '09:20');
+sql.push(`INSERT INTO requests (emp_id,kind,status,date,time,time_to,reason,created_ms) VALUES (31,'ot','approved','${D(9)}','18:00','20:30','t',1),(31,'ot','pending','${D(10)}','18:00','22:00','t',1);`);
+sql.push(`INSERT INTO idv (name,h,full) VALUES ('月結測試','t-31',1); INSERT INTO profiles (emp_id,dept,title,phone,site,address,updated_ms) VALUES (31,'d','t','0911111111','A','台北市測試路1號',1);`); ping(D(3), '09:40'); rep(D(4), '09:40'); ping(D(4), '09:55'); rep(D(5), '09:40'); ping(D(5), '10:10');
 execSync(`npx --yes wrangler@3 d1 execute testdb --local --command "${sql.join(' ')}"`, { stdio: 'ignore' });
 const adm = (p, b) => fetch(B + '/api/admin' + p, b ? { method: 'POST', headers: { 'X-Admin-Key': 'testkey', 'Content-Type': 'application/json' }, body: JSON.stringify(b) } : { headers: { 'X-Admin-Key': 'testkey' } }).then((r) => r.json());
 const res = []; const check = (n, c, g) => res.push([c ? 'PASS' : 'FAIL', n, String(JSON.stringify(g)).slice(0, 400)]);
@@ -38,6 +40,11 @@ check('幹部沒下班卡但 16:40 報班 → 不算缺卡', !r(D(9)).length, r(
 check('幹部沒下班卡、15:00 才報班 → 缺下班卡（不扣）', r(D(10))[0]?.kind === 'noout' && r(D(10))[0].amount == null, r(D(10)));
 const g = m.rows.filter((x) => x.emp_id === 32);
 check('保全報班不採計：09:55 打卡 → 遲到 55 分；沒下班卡 → 缺下班卡', g.some((x) => x.kind === 'late' && x.minutes === 55) && g.some((x) => x.kind === 'noout'), g);
+check('加班只算核准的：2.5 小時（待核准的不算）', s.otMin === 150, s.otMin);
+const today = new Date(Date.now() + 8 * 3600e3).toISOString().slice(0, 10);
+const po = await fetch(B + '/api/request', { method: 'POST', headers: { 'Content-Type': 'application/json', 'X-Device': sha('d31') }, body: JSON.stringify({ kind: 'ot', date: today, time: '22:00', time_to: '02:00', reason: '支援夜班' }) }).then((x) => x.json());
+const pend = await adm('/requests?status=pending');
+check('員工送跨夜加班申請，後台看到「加班」', po.ok && pend.requests.some((x) => x.kind === 'ot' && x.kindName === '加班' && /（隔天）/.test(x.text)), [po, pend.requests.map((x) => x.text)]);
 const w = await adm('/att-to-payroll', { month, scope: 'all' });
 check('寫入薪資試算', w.ok && w.done >= 1, w);
 for (const x of res) console.log(x.join(' | '));
