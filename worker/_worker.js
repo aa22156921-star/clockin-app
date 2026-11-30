@@ -844,7 +844,15 @@ async function apiRegister(req, env) {
     if (byName && !other) emp = byName;
   }
   if (emp && !emp.active) return json({ error: '「' + emp.name + '」已停用，請聯絡管理員' }, 403);
-  if (emp && emp.n >= emp.max_devices) return json({ error: '「' + emp.name + '」已綁定 ' + emp.n + ' 台裝置，請聯絡管理員' }, 409);
+  if (emp && emp.n >= emp.max_devices) {
+    // 已達上限：身分證字號比對過的本人（不是這次才新記錄的）→ 自動解除最舊的綁定、換成這個瀏覽器；否則照舊擋下
+    if (!(chk.ok && !chk.created)) return json({ error: '「' + emp.name + '」已綁定 ' + emp.n + ' 台裝置，請聯絡管理員' }, 409);
+    const old = await DB.prepare('SELECT id, ua, bound_at FROM devices WHERE emp_id = ? ORDER BY bound_at, id LIMIT 1').bind(emp.id).first();
+    if (old) {
+      await DB.prepare('DELETE FROM devices WHERE id = ?').bind(old.id).run();
+      await audit(env, emp.name, '更換裝置', '已達上限 ' + emp.max_devices + ' 台，身分證驗證通過，自動解除最舊的綁定（' + String(old.bound_at || '').slice(0, 16) + '，' + String(old.ua || '').slice(0, 80) + '）');
+    }
+  }
   if (!emp) {
     let store = name;
     for (let i = 2; await DB.prepare('SELECT id FROM employees WHERE name = ?').bind(store).first(); i++) store = name + '(' + (st && i === 2 ? st.emp_no : i) + ')';
