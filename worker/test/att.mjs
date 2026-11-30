@@ -59,6 +59,7 @@ check('員工送跨夜加班申請，後台看到「加班」', po.ok && pend.re
 check('幹部 17:30 下班、沒報班 → 早退 30 分扣 100 元', r(D(11))[0]?.kind === 'early' && r(D(11))[0].minutes === 30 && r(D(11))[0].amount === 100, r(D(11)));
 check('事假 1 天 → 請假扣薪 1600 元（不給薪）', s.leaveDed === 1600 && /事假 1 天/.test(s.leaveNote), [s.leaveDed, s.leaveNote]);
 check('核准加班 2.5 小時有算加班費（≥ 平日 ×4/3、×5/3）', s.otPay >= Math.round(200 * (2 * 4 / 3 + 0.5 * 5 / 3)), s.otPay);
+check('班表上線後：沒排班的非幹部列為不在職，有排班的保全不列', m.schedLive && !m.noSched.some((x) => x.name === '保全測試') && !m.noSched.some((x) => x.name === '月結測試'), m.noSched);
 const w = await adm('/att-to-payroll', { month, scope: 'all' });
 check('寫入薪資試算', w.ok && w.done >= 1, w);
 // 下班過晚：班已經結束 2 小時 → 不能直接按下班；有核准加班到現在之後 → 可以
