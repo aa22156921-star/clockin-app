@@ -16,6 +16,8 @@ for (const [id, n, uid, d] of emps) {
 sql.push(`INSERT INTO dept_deputy (dept_id, uid, start) VALUES ('DA','UD','2000-01-01');`);
 sql.push(`INSERT INTO approver_override (emp_id, approver_uid, note) VALUES (66,'UO','內勤→指定審核'),(65,'ADMIN_ONLY','只有後台');`);
 sql.push(`INSERT INTO requests (id,emp_id,kind,status,date,io,time,reason,created_ms) VALUES (901,64,'punch','pending','${today}','in','09:00','t',1),(902,66,'punch','pending','${today}','in','09:00','t',1),(903,65,'punch','pending','${today}','in','09:00','t',1),(904,61,'punch','pending','${today}','in','09:00','t',1);`);
+const twd = (ms) => new Date(ms + 8 * 3600e3).toISOString(), st = Date.now() - 3 * 3600e3, sDate = twd(st).slice(0, 10), hh = (ms) => twd(ms).slice(11, 16);
+sql.push(`INSERT INTO settings (k, v) VALUES ('sup_notice_from', '2000-01-01') ON CONFLICT(k) DO UPDATE SET v = excluded.v; INSERT OR REPLACE INTO shifts (code,name,start,end) VALUES ('SN','測','${hh(st)}','${hh(st + 8 * 3600e3)}'); INSERT OR REPLACE INTO schedule (emp_id,date,shift_code) VALUES (64,'${sDate}','SN'),(66,'${sDate}','SN'); INSERT INTO pings (emp_id,ms,lat,lng,kind) VALUES (66,${st + 50 * 60e3},25,121,'in');`);
 execSync(`npx --yes wrangler@3 d1 execute testdb --local --command "${sql.join(' ')}"`, { stdio: 'ignore' });
 const my = (id) => fetch(B + '/api/my', { headers: { 'X-Device': tk(id) } }).then((r) => r.json());
 const res = []; const check = (n, c, g) => res.push([c ? 'PASS' : 'FAIL', n, String(JSON.stringify(g)).slice(0, 300)]);
@@ -30,5 +32,11 @@ const lv = await fetch(B + '/api/request', { method: 'POST', headers: { 'Content
 const dIds = await ids(62);
 check('主管請假（待審）→ 代理人看得到甲部門的申請', lv.ok && dIds.includes(901) && dIds.includes(904), [lv, dIds]);
 check('董事 ADMIN_ONLY：App 上誰都看不到', ![61, 62, 63, 64].some(() => false) && !(dIds.includes(903)), dIds);
+const sp = (await my(61)).sup;
+check('主管 App 部屬出勤消息：甲員工沒上班卡（待確認）', sp && sp.show && sp.notices.some((n) => n.kind === 'noin' && /甲員工/.test(n.text)), sp);
+check('不是他部屬的（乙員工遲到，指定給別人審）不出現在甲主管', !sp.notices.some((n) => /乙員工/.test(n.text)), sp.notices);
+const sp3 = (await my(63)).sup;
+check('指定審核人看到乙員工遲到 50 分', sp3 && sp3.notices.some((n) => n.kind === 'late' && n.minutes === 50 && /乙員工/.test(n.text)), sp3);
+check('主管看到部屬申請（甲員工補卡）', sp.reqs.some((r) => r.name === '甲員工' && r.kindName === '補卡'), sp.reqs);
 for (const x of res) console.log(x.join(' | '));
 console.log('PASS ' + res.filter((x) => x[0] === 'PASS').length + ' / ' + res.length);
