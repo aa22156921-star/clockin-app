@@ -12,11 +12,17 @@ CREATE TABLE IF NOT EXISTS devices (id INTEGER PRIMARY KEY AUTOINCREMENT, emp_id
 
 CREATE TABLE IF NOT EXISTS dup_resolve (emp_no TEXT PRIMARY KEY, name TEXT, keep_no TEXT, reason TEXT, decided_ms INTEGER, nueip_done INTEGER DEFAULT 0);
 
-CREATE TABLE IF NOT EXISTS employees (id INTEGER PRIMARY KEY AUTOINCREMENT, name TEXT NOT NULL UNIQUE, site_id INTEGER, active INTEGER NOT NULL DEFAULT 1, reg_code TEXT NOT NULL, device_hash TEXT, bound_at TEXT, bound_ua TEXT, consent_at TEXT, created_at TEXT NOT NULL, max_devices INTEGER NOT NULL DEFAULT 2, emp_no TEXT, auto_ping TEXT, locate_req INTEGER, roam INTEGER NOT NULL DEFAULT 0, nueip_uid TEXT, nueip_dept TEXT, viewer INTEGER NOT NULL DEFAULT 0);
+CREATE TABLE IF NOT EXISTS employees (id INTEGER PRIMARY KEY AUTOINCREMENT, name TEXT NOT NULL UNIQUE, site_id INTEGER, active INTEGER NOT NULL DEFAULT 1, reg_code TEXT NOT NULL, device_hash TEXT, bound_at TEXT, bound_ua TEXT, consent_at TEXT, created_at TEXT NOT NULL, max_devices INTEGER NOT NULL DEFAULT 2, emp_no TEXT, auto_ping TEXT, locate_req INTEGER, roam INTEGER NOT NULL DEFAULT 0, nueip_uid TEXT, nueip_dept TEXT, viewer INTEGER NOT NULL DEFAULT 0, need_profile INTEGER NOT NULL DEFAULT 0, supervisor INTEGER);
 
 CREATE TABLE IF NOT EXISTS files (name TEXT PRIMARY KEY, data TEXT NOT NULL, mime TEXT NOT NULL, size INTEGER NOT NULL, version TEXT, updated_at TEXT NOT NULL);
 
-CREATE TABLE IF NOT EXISTS idv (name TEXT NOT NULL, h TEXT NOT NULL, PRIMARY KEY (name, h));
+CREATE TABLE IF NOT EXISTS idv (name TEXT NOT NULL, h TEXT NOT NULL, src TEXT, PRIMARY KEY (name, h));
+
+CREATE TABLE IF NOT EXISTS reports (id INTEGER PRIMARY KEY AUTOINCREMENT, emp_id INTEGER NOT NULL, ms INTEGER NOT NULL, type TEXT NOT NULL, place TEXT NOT NULL, note TEXT, lat REAL, lng REAL, acc REAL, place_lat REAL, place_lng REAL, gps_site TEXT, gps_addr TEXT, dist INTEGER, verdict TEXT, verdict_text TEXT);
+
+CREATE INDEX IF NOT EXISTS idx_reports_ms ON reports(ms);
+
+CREATE TABLE IF NOT EXISTS profiles (emp_id INTEGER PRIMARY KEY, dept TEXT, title TEXT, phone TEXT, email TEXT, site TEXT, updated_ms INTEGER NOT NULL, pay_type TEXT, pay_amount INTEGER, labor_ins INTEGER, health_ins INTEGER);
 
 CREATE TABLE IF NOT EXISTS ins_grade (kind TEXT NOT NULL, year INTEGER NOT NULL, salary INTEGER NOT NULL, emp_amt INTEGER, er_amt INTEGER, gov_amt INTEGER, PRIMARY KEY (kind, year, salary));
 
