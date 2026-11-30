@@ -341,11 +341,11 @@ async function supFeed(env, me) {
   if (Date.now() - last > 10 * 60e3) await supNoticeCalc(env, 'app').catch(() => {});
   const notes = (await DB.prepare('SELECT n.emp_id, n.date, n.kind, n.minutes, n.text FROM sup_notice n WHERE n.date BETWEEN ? AND ? ORDER BY n.date DESC').bind(from, today).all()).results;
   const reqs = (await DB.prepare(`SELECT ${REQ_COLS} FROM requests r JOIN employees e ON e.id = r.emp_id WHERE r.kind IN ('leave', 'punch') AND r.emp_id <> ? AND (r.date >= ? OR r.created_ms >= ?) ORDER BY r.id DESC LIMIT 300`).bind(me.id, from, twMs(from, '00:00')).all()).results;
-  const can = new Map(), mine = async (id) => { if (!can.has(id)) can.set(id, id !== me.id && await canApprove(env, me, id)); return can.get(id); };
+  const mineSet = await myApprovees(env, me), mine = async (id) => mineSet.has(id);
   const out = { notices: [], reqs: [] };
   for (const n of notes) if (await mine(n.emp_id)) out.notices.push({ date: n.date, kind: n.kind, kindName: n.kind === 'late' ? '遲到' : '無上班卡（待確認）', minutes: n.minutes, text: n.text });
   for (const r of reqs) if (await mine(r.emp_id)) out.reqs.push({ date: r.date, name: r.name, kindName: KIND_NAME[r.kind], text: reqText(r), statusName: STATUS_NAME[r.status], status: r.status });
-  out.show = can.size > 0 && [...can.values()].some(Boolean);
+  out.show = mineSet.size > 0;
   if (!out.show) { // 沒有任何消息時，看自己是不是任何人的審核人（主管、指定審核、代理人）
     const lead = me.nueip_uid ? await DB.prepare('SELECT 1 FROM dept_map WHERE leader_uid = ? UNION SELECT 1 FROM approver_override WHERE approver_uid = ? LIMIT 1').bind(me.nueip_uid, me.nueip_uid).first().catch(() => null) : null;
     out.show = !!lead;
@@ -412,6 +412,34 @@ async function apiSetDeputy(req, env) { // 幹部替自己是主管的部門設�
   await env.DB.prepare('INSERT INTO dept_deputy (dept_id, uid, start, end) VALUES (?, ?, ?, NULL) ON CONFLICT(dept_id, uid) DO UPDATE SET start = excluded.start, end = NULL').bind(d.dept_id, st[0].uid, today).run();
   await audit(env, me.name, '設定部門代理人', d.dept_name + '｜代理人：' + st[0].name + '｜' + today + ' 起');
   return json({ ok: true });
+}
+// 我能審哪些人（一次算好，給 App 清單用；規則與 approverInfo 相同）
+async function myApprovees(env, me) {
+  const DB = env.DB, out = new Set(), d = twDate(Date.now());
+  if (!me || !me.nueip_uid) return out;
+  let ovs = []; try { ovs = (await DB.prepare('SELECT emp_id, approver_uid FROM approver_override').all()).results; } catch (e) { ovs = []; }
+  const ov = new Map(ovs.map((x) => [x.emp_id, x.approver_uid]));
+  const led = new Set((await DB.prepare('SELECT dept_id FROM dept_map WHERE leader_uid = ?').bind(me.nueip_uid).all()).results.map((x) => x.dept_id));
+  let dep = []; try { dep = (await DB.prepare("SELECT dept_id FROM dept_deputy WHERE uid = ? AND start <= ? AND (end IS NULL OR end = '' OR end >= ?)").bind(me.nueip_uid, d, d).all()).results.map((x) => x.dept_id); } catch (e) { dep = []; }
+  for (const [emp, uid] of ov) if (uid === me.nueip_uid) out.add(emp);
+  const depts = [...new Set([...led, ...dep])];
+  if (!depts.length) { out.delete(me.id); return out; }
+  const emps = (await DB.prepare(`SELECT id, nueip_dept FROM employees WHERE nueip_dept IN (${depts.map(() => '?').join(',')})`).bind(...depts).all()).results;
+  const leaders = new Map((await DB.prepare(`SELECT dept_id, leader_uid FROM dept_map WHERE dept_id IN (${depts.map(() => '?').join(',')})`).bind(...depts).all()).results.map((x) => [x.dept_id, x.leader_uid]));
+  const awayCache = new Map(), away = async (uid) => {
+    if (!uid || uid === 'ADMIN_ONLY') return false;
+    if (!awayCache.has(uid)) awayCache.set(uid, !!(await DB.prepare("SELECT 1 FROM requests r JOIN employees e ON e.id = r.emp_id WHERE e.nueip_uid = ? AND r.kind = 'leave' AND r.status IN ('approved', 'pending') AND r.date <= ? AND COALESCE(r.date_to, r.date) >= ? LIMIT 1").bind(uid, d, d).first()));
+    return awayCache.get(uid);
+  };
+  const depSet = new Set(dep);
+  for (const e of emps) {
+    const appr = ov.has(e.id) ? ov.get(e.id) : leaders.get(e.nueip_dept);
+    if (appr === 'ADMIN_ONLY') continue;
+    if (appr === me.nueip_uid) out.add(e.id);
+    else if (depSet.has(e.nueip_dept) && await away(appr)) out.add(e.id);
+  }
+  out.delete(me.id);
+  return out;
 }
 async function canApprove(env, approver, requestEmpId) {
   if (!approver || !approver.nueip_uid || approver.id === requestEmpId) return false;
@@ -917,8 +945,8 @@ async function apiMy(req, env) {
   let approvals = [];
   if (emp.nueip_uid) {
     const pend = (await DB.prepare(`SELECT ${REQ_COLS} FROM requests r JOIN employees e ON e.id = r.emp_id WHERE r.status = 'pending' AND r.emp_id <> ? ORDER BY r.id LIMIT 300`).bind(emp.id).all()).results;
-    const ok = new Map();
-    for (const r of pend) { if (!ok.has(r.emp_id)) ok.set(r.emp_id, await canApprove(env, emp, r.emp_id)); if (ok.get(r.emp_id) && approvals.length < 50) approvals.push(r); }
+    const mineSet = await myApprovees(env, emp);
+    for (const r of pend) if (mineSet.has(r.emp_id) && approvals.length < 50) approvals.push(r);
   }
   const types = [...new Set((await DB.prepare('SELECT name FROM leave_types WHERE sort >= 0 ORDER BY sort, name').all()).results.map((x) => x.name.replace(/[（(]保全[)）]$/, '')))]; // 不分保全，送出時依職稱自動對應
   const today = twDate(Date.now());
