@@ -606,7 +606,7 @@ async function attMonth(env, month, scope) {
   const DB = env.DB, P = await attParams(env), from = month + '-01';
   const last = addDays(addDays(from, 32).slice(0, 8) + '01', -1), yest = addDays(twDate(Date.now()), -1), to = last < yest ? last : yest;
   if (to < from) return { params: P, rows: [], people: [] };
-  const emps = (await DB.prepare('SELECT id, name, emp_no, nueip_uid, supervisor, viewer, created_at FROM employees WHERE active = 1 ORDER BY name').all()).results;
+  const emps = (await DB.prepare('SELECT id, name, emp_no, nueip_uid, supervisor, viewer, created_at FROM employees WHERE active = 1 OR EXISTS (SELECT 1 FROM pings p WHERE p.emp_id = employees.id AND p.ms BETWEEN ? AND ?) ORDER BY name').bind(twMs(from, '00:00'), twMs(to, '23:59')).all()).results; // 當月離職／停用的人，有出勤紀錄也要算
   const reviews = new Map((await DB.prepare('SELECT * FROM att_review WHERE date BETWEEN ? AND ?').bind(from, to).all()).results.map((r) => [r.emp_id + '|' + r.date + '|' + r.kind, r]));
   const rows = [], people = [];
   for (const e of emps) {
