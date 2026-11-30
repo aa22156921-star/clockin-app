@@ -197,3 +197,5 @@ SELECT substr(d,1,7) AS period, emp_id, count(*) AS days FROM days
  WHERE NOT EXISTS (SELECT 1 FROM schedule s JOIN shifts sh ON sh.code = s.shift_code WHERE s.emp_id = days.emp_id
                    AND (s.date = days.d OR (s.date = date(days.d, '-1 day') AND sh.end <= sh.start)))
  GROUP BY 1, 2;
+
+CREATE TABLE IF NOT EXISTS req_msgs (id INTEGER PRIMARY KEY AUTOINCREMENT, req_id INTEGER NOT NULL, ms INTEGER NOT NULL, who TEXT NOT NULL, name TEXT, text TEXT NOT NULL);
