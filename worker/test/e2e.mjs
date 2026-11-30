@@ -8,7 +8,7 @@ const hm = (ms) => tw(ms).slice(11, 16), day = (ms) => tw(ms).slice(0, 10);
 const today = day(now), yest = day(now - 86400e3);
 const A = { lat: 25.0330, lng: 121.5654 }, Bsite = { lat: 25.0800, lng: 121.5654 }; // B 約 5km 外
 const sql = [];
-sql.push(`DELETE FROM leave_types; DELETE FROM profiles; DELETE FROM pings; DELETE FROM schedule; DELETE FROM employees; DELETE FROM devices; DELETE FROM sites; DELETE FROM shifts; DELETE FROM requests;`);
+sql.push(`DELETE FROM leave_types; DELETE FROM profiles; DELETE FROM idv; DELETE FROM pings; DELETE FROM schedule; DELETE FROM employees; DELETE FROM devices; DELETE FROM sites; DELETE FROM shifts; DELETE FROM requests;`);
 sql.push(`INSERT INTO sites (id,name,lat,lng,radius,active,created_at) VALUES (1,'案場A',${A.lat},${A.lng},200,1,'x'),(2,'案場B',${Bsite.lat},${Bsite.lng},200,1,'x');`);
 const nowShiftStart = hm(now - 30 * 60e3), nowShiftEnd = hm(now + 8 * 3600e3), futStart = hm(now + 2 * 3600e3), futEnd = hm(now + 10 * 3600e3);
 sql.push(`INSERT INTO shifts (code,name,start,end) VALUES ('NOW','進行中','${nowShiftStart}','${nowShiftEnd}'),('FUT','稍後','${futStart}','${futEnd}'),('PAST','昨天早班','08:00','12:00'),('NIGHT','夜班','19:00','07:00');`);
@@ -17,6 +17,7 @@ const emps = [
   [5, '幹部', 1, ''], [6, '按下班', 0, ''], [7, '沒定位', 0, ''], [8, '昨天沒來', 0, ''], [9, '昨天請假', 0, ''], [10, '在場又按上班', 0, ''], [11, '夜班補下班卡', 0, ''], [12, '請兩小時假', 0, ''],
 ];
 for (const [id, n, roam] of emps) sql.push(`INSERT INTO employees (id,name,site_id,active,reg_code,created_at,roam) VALUES (${id},'${n}',1,1,'r','x',${roam});`);
+for (const [, n] of emps) sql.push(`INSERT INTO idv (name,h,full) VALUES ('${n}','test-${n}',1);`);
 for (const [id] of emps) sql.push(`INSERT INTO profiles (emp_id,dept,title,phone,site,address,updated_ms) VALUES (${id},'d','t','0911111111','案場A','台北市測試路1號',1);`);
 for (const [id] of emps) sql.push(`INSERT INTO devices (emp_id,device_hash,ua,bound_at) VALUES (${id},'${sha(tok(id))}','t','x');`);
 sql.push(`INSERT INTO schedule (emp_id,date,shift_code,site_id) VALUES (1,'${today}','NOW',1),(3,'${today}','NOW',1),(4,'${day(now + 2 * 3600e3)}','FUT',1),(5,'${today}','NOW',1),(6,'${today}','NOW',1),(7,'${today}','NOW',1),(8,'${yest}','PAST',1),(9,'${yest}','PAST',1),(10,'${today}','NOW',1),(11,'${day(now - 2*86400e3)}','NIGHT',1),(12,'${yest}','PAST',1);`);
