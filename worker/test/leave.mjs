@@ -5,6 +5,7 @@ const B = 'http://127.0.0.1:8799';
 const sha = (s) => crypto.createHash('sha256').update(s).digest('hex');
 const tok = (i) => sha('device-' + i);
 const sql = [`DELETE FROM profiles; DELETE FROM idv; DELETE FROM schedule; DELETE FROM employees; DELETE FROM devices; DELETE FROM shifts; DELETE FROM requests; DELETE FROM leave_balance;`];
+sql.push(`DELETE FROM leave_types; INSERT INTO leave_types (id,name,sort) VALUES ('a','特休(保全)',1),('b','事假(保全)',2),('c','特休',11),('d','事假',12),('e','病假',13);`);
 sql.push(`INSERT INTO shifts (code,name,start,end) VALUES ('D12','日12','07:00','19:00');`);
 const emps = [[21, '內勤甲', 'E21'], [22, '保全乙', 'E22'], [23, '人易餘額丙', 'E23']];
 for (const [id, n, no] of emps) {
@@ -13,7 +14,7 @@ for (const [id, n, no] of emps) {
   sql.push(`INSERT INTO devices (emp_id,device_hash,ua,bound_at) VALUES (${id},'${sha(tok(id))}','t','x');`);
 }
 // 甲：2020-03-01 到職（滿 6 年 → 15 天），自填今年已休 3 天
-sql.push(`INSERT INTO profiles (emp_id,dept,title,phone,site,address,hire_date,al_used,updated_ms) VALUES (21,'d','t','0911111111','A','台北市測試路1號','2020-03-01',3,${Date.now()}),(22,'d','t','0911111111','A','台北市測試路1號','2024-01-10',0,${Date.now()}),(23,'d','t','0911111111','A','台北市測試路1號','2024-01-10',0,${Date.now()});`);
+sql.push(`INSERT INTO profiles (emp_id,dept,title,phone,site,address,hire_date,al_used,updated_ms) VALUES (21,'d','t','0911111111','A','台北市測試路1號','2020-03-01',3,${Date.now()}),(22,'d','保全員','0911111111','A','台北市測試路1號','2024-01-10',0,${Date.now()}),(23,'d','t','0911111111','A','台北市測試路1號','2024-01-10',0,${Date.now()});`);
 sql.push(`INSERT INTO schedule (emp_id,date,shift_code) VALUES (22,'2026-12-14','D12'),(22,'2026-12-16','D12');`);
 sql.push(`INSERT INTO leave_balance (emp_no,leave_type,year,period_start,period_end,grant_min,used_min,remain_min,source) VALUES ('E23','特休',2026,'2026-01-10','2027-01-09',4200,0,4200,'test');`);
 // 戊：到職 13 個月前，滿半年那一年度（3 天）已結束、資料表在那年度內填寫、已休 1 天 → 未休 2 天待結算
@@ -27,7 +28,7 @@ const post = (id, p, b) => fetch(B + p, { method: 'POST', headers: { 'Content-Ty
 const adm = (p, b) => fetch(B + '/api/admin' + p, b ? { method: 'POST', headers: { 'X-Admin-Key': 'testkey', 'Content-Type': 'application/json' }, body: JSON.stringify(b) } : { headers: { 'X-Admin-Key': 'testkey' } }).then((r) => r.json());
 // 甲：12/14(一)～12/18(五) 特休 5 天；乙：12/14～12/16 事假（只有 14、16 有班 → 24 小時）；丙：12/15 特休 10:00–12:00
 let r = await post(21, '/api/request', { kind: 'leave', date: '2026-12-14', date_to: '2026-12-18', allDay: true, leave_type: '特休', reason: '出國' }); check('甲送特休', r.ok, r);
-r = await post(22, '/api/request', { kind: 'leave', date: '2026-12-14', date_to: '2026-12-16', allDay: true, leave_type: '事假(保全)', reason: '家事' }); check('乙送事假', r.ok, r);
+r = await post(22, '/api/request', { kind: 'leave', date: '2026-12-14', date_to: '2026-12-16', allDay: true, leave_type: '事假', reason: '家事' }); check('乙送事假', r.ok, r);
 r = await post(23, '/api/request', { kind: 'leave', date: '2026-12-15', time: '10:00', time_to: '12:00', leave_type: '特休', reason: '辦事' }); check('丙送特休 2 小時', r.ok, r);
 let q = await adm('/requests?status=pending');
 const list = q.requests || q.rows || [];
@@ -39,6 +40,7 @@ for (const n of ['內勤甲', '保全乙', '人易餘額丙']) await adm('/reque
 const all = async () => Object.fromEntries((await adm('/requests?status=all')).requests.map((x) => [x.emp_id, x]));
 const myBal = (id) => fetch(B + '/api/my-balance', { headers: { 'X-Device': tok(id) } }).then((x) => x.json());
 let A = await all();
+check('乙是保全，事假自動存成事假(保全)', A[22].leave_type === '事假(保全)', A[22].leave_type);
 check('核准後 balance_min：甲 2400、乙 1440、丙 120', A[21].balance_min === 2400 && A[22].balance_min === 1440 && A[23].balance_min === 120, [A[21].balance_min, A[22].balance_min, A[23].balance_min]);
 check('核准後說明：甲已計入特休', /已計入特休/.test(A[21].lv?.text), A[21].lv);
 let b3 = await myBal(23); const t3 = b3.rows.find((x) => x.type === '特休');
@@ -59,5 +61,12 @@ r = await adm('/al-settle', { emp_id: 24, period_start: due.period_start, action
 st = await adm('/al-settle'); check('戊結算後不再待處理、紀錄留存', !st.due.some((x) => x.name === '結算戊') && st.done.some((x) => x.name === '結算戊' && x.action === 'defer' && x.days === 2), st);
 r = await adm('/al-settle', { emp_id: 24, period_start: due.period_start, action: 'pay' }); check('同一年度不能再結算', !!r.error, r);
 const b24 = await myBal(24); check('戊本年度 7 天＋遞延 2 天 = 剩 9 天', b24.rows[0] && b24.rows[0].remainText === '剩 9 天', b24.rows[0]);
+const bl = await myBal(22);
+check('乙假期頁：病假、事假都顯示，附簡要說明', bl.law.some((x) => x.type === '病假' && /半薪/.test(x.sub)) && bl.law.some((x) => x.type === '事假'), bl.law);
+check('乙假期頁：請假紀錄含已取消的事假', bl.records.some((x) => /事假/.test(x.type) && x.st === 'cancelled' && x.days === 2), bl.records);
+const hint = await fetch(B + '/api/leave-hint?type=特休&from=2026-12-21&to=2026-12-22&allDay=1', { headers: { 'X-Device': tok(21) } }).then((x) => x.json());
+check('請假表單提示：甲特休這次 2 天、請完剩 10 天', /這次計 2 天/.test(hint.text) && /請完剩 10 天/.test(hint.text), hint);
+const me22 = await fetch(B + '/api/my', { headers: { 'X-Device': tok(22) } }).then((x) => x.json());
+check('假別清單不出現(保全)', !(me22.leaveTypes || []).some((x) => /保全/.test(x)), me22.leaveTypes);
 for (const x of res) console.log(x.join(' | '));
 console.log('PASS ' + res.filter((x) => x[0] === 'PASS').length + ' / ' + res.length);
