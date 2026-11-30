@@ -5,7 +5,7 @@
 //  1. 收戰鬥群組訊息：幹部傳「位置」或「報班文字」→ 寫入 reports（type='LINE報班'，AI自動上傳／暫採信）
 //  2. 被拉進群組：第一個群組＝戰鬥群組（主群組，出勤提醒發這裡）；第二個＝退保群組；再之後的群組不處理。主群組不會被換掉
 //     也可以在群組裡打「#設為主群組」或「#設為退保群組」指定（只認後台登記過的幹部）
-//  3. 退保群組的訊息全部記到 line_log（kind='quit_msg'），每週排程讀取判定離職；機器人不在退保群組發任何訊息
+//  3. 加退保群組的訊息全部記到 line_log（kind='quit_msg'，身分證遮掉）；有身分證字號的人轉進 hr_line_queue，由打卡系統每 10 分鐘預先建檔（加保）或停用（退保）；機器人不在該群組發任何訊息
 //  4. 每分鐘檢查 line_outbox，有待發訊息就推播到主群組（排程報表會把通知寫進 outbox）
 
 const CADRES = [
@@ -69,7 +69,13 @@ async function handle(ev, env) {
     let name = '';
     try { const r = await fetch(`https://api.line.me/v2/bot/group/${gid}/member/${src.userId}`, { headers: { Authorization: 'Bearer ' + env.LINE_TOKEN } }); if (r.ok) name = (await r.json()).displayName || ''; } catch (e) {}
     const text = m.type === 'text' ? (m.text || '') : '［' + (m.type || '訊息') + (m.fileName ? '：' + m.fileName : '') + '］';
-    await DB.prepare("INSERT INTO line_log (ms, kind, detail) VALUES (?,?,?)").bind(ms, 'quit_msg', (name + '｜' + text).slice(0, 2000)).run();
+    const people = m.type === 'text' ? parseHr(text) : [];
+    // 紀錄裡的身分證一律遮掉，原號碼只暫放 hr_line_queue，打卡系統處理完（雜湊後）就清掉
+    const masked = text.replace(ID_RE, (s) => s.slice(0, 2) + '*****' + s.slice(7));
+    const r = await DB.prepare("INSERT INTO line_log (ms, kind, detail) VALUES (?,?,?)").bind(ms, 'quit_msg', (name + '｜' + (people.length ? '［含身分證 ' + people.length + ' 人，已轉打卡系統建檔］' : '') + masked).slice(0, 2000)).run();
+    for (const p of people)
+      await DB.prepare("INSERT INTO hr_line_queue (ms, kind, name, id_no, emp_no, line_log_id, sender, raw, status) VALUES (?,?,?,?,?,?,?,?, 'pending')")
+        .bind(ms, p.kind, p.name, p.id, p.empNo, r.meta.last_row_id, name, p.line.replace(ID_RE, (s) => s.slice(0, 2) + '*****' + s.slice(7)).slice(0, 200)).run();
     return;
   }
 
@@ -95,6 +101,31 @@ async function handle(ev, env) {
     .bind(emp.id, ms, 'LINE報班', place, ('［AI自動上傳｜來源：LINE機器人］' + note).slice(0, 200), lat, lng, 'ok', '暫採信（LINE群組報班，AI自動上傳）').run();
   await DB.prepare("INSERT INTO audit (ms, actor, action, detail) VALUES (?,?,?,?)")
     .bind(Date.now(), 'AI自動上傳', '收集LINE群組報班（機器人）', who.name + ' ' + fmt(ms) + ' ' + place).run();
+}
+
+// 加退保訊息：逐行找身分證字號，判斷加保／退保，抓旁邊的姓名、員編
+const ID_RE = /[A-Z][12890ABCD]\d{8}/g;
+const ADD_RE = /加保|到職|新進|報到|入職/, QUIT_RE = /退保|離職|退出|辭職/;
+const NOT_NAME = /加保|退保|到職|離職|新進|報到|入職|保全|社區|大樓|大廈|案場|管理|委員|總幹事|幹事|身分證|字號|姓名|員編|日期|生日|電話|手機|地址|物業|公司|部門|職稱|勞保|健保|勞退|薪資|月薪|日薪|本人|以下|名單|人員/;
+function parseHr(text) {
+  const out = []; let mode = null;
+  const lines = String(text).toUpperCase() === String(text) ? text.split(/\n/) : text.split(/\n/);
+  for (const line0 of lines) {
+    const line = line0.trim(); if (!line) continue;
+    const ids = line.toUpperCase().match(ID_RE) || [];
+    const lk = QUIT_RE.test(line) ? 'quit' : ADD_RE.test(line) ? 'add' : null;
+    if (!ids.length) { if (lk) mode = lk; continue; }
+    for (const id of ids) {
+      const up = line.toUpperCase(), at = up.indexOf(id);
+      const strip = (s) => s.replace(ID_RE, ' ').replace(/[A-Za-z]{1,4}\d{2,5}/g, ' ').replace(/\d+/g, ' ');
+      const cands = (s) => (strip(s).match(/[\u4e00-\u9fff]{2,4}/g) || []).filter((w) => !NOT_NAME.test(w));
+      const before = cands(line.slice(0, at)), after = cands(line.slice(at + 10));
+      const name = before.length ? before[before.length - 1] : after[0] || null;
+      const emp = (line.match(/\b([A-Za-z]{1,4}\d{2,5})\b/) || [])[1] || null;
+      out.push({ id, name, empNo: emp, kind: lk || mode || 'unknown', line });
+    }
+  }
+  return out;
 }
 
 // 取得群組成員顯示名稱並對應員編（記在 line_users，後台可手動改 emp_no）
@@ -138,6 +169,7 @@ async function ensure(DB) {
     DB.prepare("CREATE TABLE IF NOT EXISTS line_users (user_id TEXT PRIMARY KEY, name TEXT, emp_no TEXT, updated_ms INTEGER)"),
     DB.prepare("CREATE TABLE IF NOT EXISTS line_outbox (id INTEGER PRIMARY KEY AUTOINCREMENT, text TEXT NOT NULL, status TEXT NOT NULL DEFAULT 'pending', created_ms INTEGER, send_after_ms INTEGER, sent_ms INTEGER, error TEXT, source TEXT)"),
     DB.prepare("CREATE TABLE IF NOT EXISTS line_log (id INTEGER PRIMARY KEY AUTOINCREMENT, ms INTEGER, kind TEXT, detail TEXT)"),
+    DB.prepare("CREATE TABLE IF NOT EXISTS hr_line_queue (id INTEGER PRIMARY KEY AUTOINCREMENT, ms INTEGER NOT NULL, kind TEXT NOT NULL, name TEXT, id_no TEXT, emp_no TEXT, line_log_id INTEGER, sender TEXT, raw TEXT, status TEXT NOT NULL DEFAULT 'pending', result TEXT, emp_id INTEGER, done_ms INTEGER)"),
   ]);
 }
 const getCfg = async (DB, k) => ((await DB.prepare("SELECT v FROM line_cfg WHERE k=?").bind(k).first()) || {}).v || null;

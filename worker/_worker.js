@@ -1117,6 +1117,51 @@ async function matchId(env, name, id) {
   if (rows.some((r) => r.h === h5)) { await DB.prepare("INSERT OR IGNORE INTO idv (name, h, src, full) VALUES (?, ?, 'upgrade', 1)").bind(name, hf).run(); return { match: true, hf, h5 }; }
   return { match: false, hf, h5 };
 }
+// LINE 加退保群組（line-bot 寫進 hr_line_queue）：加保 → 預先建檔（姓名＋身分證雜湊、帳號），本人之後用姓名＋身分證直接登入；退保 → 用身分證找到本人停用
+// 處理完把身分證號碼遮掉，資料庫不留完整號碼；每筆結果留在 hr_line_queue 與操作紀錄
+async function processLineQueue(env) {
+  const DB = env.DB;
+  try { await DB.prepare("CREATE TABLE IF NOT EXISTS hr_line_queue (id INTEGER PRIMARY KEY AUTOINCREMENT, ms INTEGER NOT NULL, kind TEXT NOT NULL, name TEXT, id_no TEXT, emp_no TEXT, line_log_id INTEGER, sender TEXT, raw TEXT, status TEXT NOT NULL DEFAULT 'pending', result TEXT, emp_id INTEGER, done_ms INTEGER)").run(); } catch (e) { return; }
+  const rows = (await DB.prepare("SELECT * FROM hr_line_queue WHERE status = 'pending' ORDER BY id LIMIT 50").all()).results;
+  for (const q of rows) {
+    const id = normId(q.id_no), mask = id ? id.slice(0, 2) + '*****' + id.slice(7) : '';
+    let status = 'done', result = '', empId = null;
+    const name = String(q.name || '').replace(/\s+/g, '');
+    if (!validId(id)) { status = 'check'; result = '身分證字號檢查碼不對，待確認'; }
+    else {
+      const hf = await idHashFull(env, id);
+      const known = (await DB.prepare('SELECT DISTINCT name FROM idv WHERE h = ?').bind(hf).all()).results.map((x) => x.name);
+      if (q.kind === 'quit') {
+        const nm = known[0] || name;
+        const es = (await DB.prepare("SELECT id, name, active FROM employees WHERE name = ? OR name LIKE ? || '(%'").bind(nm, nm).all()).results;
+        const act = es.filter((e) => e.active);
+        if (!known.length) { status = 'check'; result = '系統沒有這個身分證（' + (name || '?') + '），未停用，待確認'; }
+        else if (act.length === 1) { await DB.prepare('UPDATE employees SET active = 0 WHERE id = ? AND active = 1').bind(act[0].id).run(); empId = act[0].id; result = '已停用 ' + act[0].name + '（身分證比對本人）'; }
+        else if (!act.length) result = nm + ' 已經是停用狀態';
+        else { status = 'check'; result = nm + ' 有 ' + act.length + ' 個在職帳號，未停用，待確認'; }
+      } else if (q.kind === 'add') {
+        if (!name || name.length < 2) { status = 'check'; result = '抓不到姓名，待確認'; }
+        else if (known.length && !known.includes(name)) { status = 'check'; result = '這個身分證已登記為「' + known.join('、') + '」，和訊息姓名「' + name + '」不同，待確認'; }
+        else if (!known.length && (await DB.prepare('SELECT 1 FROM idv WHERE name = ? AND full = 1 AND h <> ?').bind(name, hf).first())) { status = 'check'; result = '系統已有同名「' + name + '」但身分證不同（同名不同人），未建檔，待確認'; }
+        else {
+          await DB.prepare("INSERT OR IGNORE INTO idv (name, h, src, full) VALUES (?, ?, 'line加保', 1)").bind(name, hf).run();
+          let e = await DB.prepare('SELECT id, name, active, emp_no FROM employees WHERE name = ?').bind(name).first();
+          if (e && !e.active) { await DB.prepare('UPDATE employees SET active = 1 WHERE id = ?').bind(e.id).run(); result = '回任：重新啟用 ' + e.name; }
+          else if (e) result = e.name + ' 已有帳號，已補登身分證';
+          else {
+            await DB.prepare('INSERT OR IGNORE INTO employees (name, reg_code, created_at, emp_no, need_profile) VALUES (?, ?, ?, ?, 1)').bind(name, regCode(), new Date().toISOString(), q.emp_no || null).run();
+            e = await DB.prepare('SELECT id, name, emp_no FROM employees WHERE name = ?').bind(name).first();
+            result = '預先建檔：' + name + (q.emp_no ? ' ' + q.emp_no : '') + '，本人用姓名＋身分證直接登入，登入後填人員資料表';
+          }
+          if (e && q.emp_no && !e.emp_no) await DB.prepare('UPDATE employees SET emp_no = ? WHERE id = ? AND emp_no IS NULL').bind(q.emp_no, e.id).run();
+          empId = e ? e.id : null;
+        }
+      } else { status = 'check'; result = '看不出是加保還是退保（' + (name || '?') + '），待確認'; }
+    }
+    await DB.prepare('UPDATE hr_line_queue SET id_no = ?, status = ?, result = ?, emp_id = ?, done_ms = ? WHERE id = ?').bind(mask, status, result, empId, Date.now(), q.id).run();
+    await audit(env, 'AI自動上傳', q.kind === 'quit' ? 'LINE退保群組處理' : q.kind === 'add' ? 'LINE加保群組處理' : 'LINE加退保待確認', (name || '?') + ' ' + mask + (q.emp_no ? ' ' + q.emp_no : '') + '｜' + result);
+  }
+}
 // 回傳 { name: 名單上的正確姓名, ok } / { error }
 async function checkId(env, name, idRaw, ip) {
   const DB = env.DB, now = Date.now();
@@ -2425,6 +2470,8 @@ export default {
   async scheduled(event, env, ctx) {
     if (!env.DB) return;
     await ensureSchema(env);
+    await processLineQueue(env).catch(() => {});
+    if (event && event.cron && event.cron !== '0 22 * * *') return; // 每 10 分鐘：只處理 LINE 加退保
     const merged = await mergeRoster(env.DB);
     const r = await newAccounts(env, 1);
     await processSiteQueue(env).catch(() => {});
