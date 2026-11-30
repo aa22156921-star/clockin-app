@@ -22,3 +22,7 @@ database_id = "73020c1f-4101-479f-beb7-bb36e69982cc"
 # 申請事由審查用的 AI（可選）
 [ai]
 binding = "AI"
+
+# 每天台灣時間 06:00 新增帳號對齊（UTC 22:00）
+[triggers]
+crons = ["0 22 * * *"]
