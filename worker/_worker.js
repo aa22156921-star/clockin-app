@@ -686,7 +686,7 @@ async function reverseAddr(lat, lng) {
     const j = await r.json(), a = j && j.address;
     if (!a) return j && j.display_name ? String(j.display_name).slice(0, 120) : null;
     const name = j.name || a.building || a.amenity || a.shop || a.office || '';
-    const addr = [a.city || a.county || a.state, a.town || a.suburb || a.city_district || a.district, a.road, a.house_number && a.house_number + '號'].filter(Boolean).join('');
+    const addr = [a.city || a.county || a.state, a.town || a.suburb || a.city_district || a.district, a.road, a.house_number && (/號$/.test(a.house_number) ? a.house_number : a.house_number + '號')].filter(Boolean).join('');
     return (addr + (name && !addr.includes(name) ? '（' + name + '）' : '')).slice(0, 120) || null;
   } catch (e) { return null; }
 }
