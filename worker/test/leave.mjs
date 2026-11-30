@@ -14,7 +14,7 @@ for (const [id, n, no] of emps) {
   sql.push(`INSERT INTO devices (emp_id,device_hash,ua,bound_at) VALUES (${id},'${sha(tok(id))}','t','x');`);
 }
 // 甲：2020-03-01 到職（滿 6 年 → 15 天），自填今年已休 3 天
-sql.push(`INSERT INTO profiles (emp_id,dept,title,phone,site,address,hire_date,al_used,updated_ms) VALUES (21,'d','t','0911111111','A','台北市測試路1號','2020-03-01',3,${Date.now()}),(22,'d','保全員','0911111111','A','台北市測試路1號','2024-01-10',0,${Date.now()}),(23,'d','t','0911111111','A','台北市測試路1號','2024-01-10',0,${Date.now()});`);
+sql.push(`INSERT INTO profiles (emp_id,dept,title,phone,site,address,hire_date,al_used,updated_ms) VALUES (21,'d','t','0911111111','A','台北市測試路1號','2020-03-01',3,${Date.now()}),(22,'d','保全員','0911111111','A','台北市測試路1號','2024-01-10',0,${Date.now()}),(23,'d','t','0911111111','A','台北市測試路1號',NULL,0,${Date.now()});`);
 sql.push(`INSERT INTO schedule (emp_id,date,shift_code) VALUES (22,'2026-12-14','D12'),(22,'2026-12-16','D12');`);
 sql.push(`INSERT INTO leave_balance (emp_no,leave_type,year,period_start,period_end,grant_min,used_min,remain_min,source) VALUES ('E23','特休',2026,'2026-01-10','2027-01-09',4200,0,4200,'test');`);
 // 戊：到職 13 個月前，滿半年那一年度（3 天）已結束、資料表在那年度內填寫、已休 1 天 → 未休 2 天待結算

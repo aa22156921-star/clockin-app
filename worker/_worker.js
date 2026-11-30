@@ -400,8 +400,15 @@ async function leaveMinutes(env, r) {
   }
   return { min: days.reduce((t, x) => t + x.m, 0), days: days.length, dayEq: Math.round(days.reduce((t, x) => t + Math.min(1, x.m / x.full), 0) * 100) / 100, basis: useSched ? '依班表時數' : '無班表，依 09:00–18:00（一天 8 小時）' };
 }
-async function leaveBalRow(env, empNo, key, date) {
+// 特休來源：本系統人員資料表（到職日）有資料就用本系統，沒有才參考人易餘額（leave_balance）
+async function hasOwnAL(env, empId) {
+  if (!empId) return false;
+  const pf = await env.DB.prepare('SELECT hire_date FROM profiles WHERE emp_id = ?').bind(empId).first();
+  return !!(pf && DATE_RE.test(pf.hire_date || ''));
+}
+async function leaveBalRow(env, empNo, key, date, empId) {
   if (!empNo) return null;
+  if (key === '特休' && await hasOwnAL(env, empId)) return null;
   return await env.DB.prepare(`SELECT rowid AS rid, leave_type, year, period_start, period_end, grant_min, used_min, remain_min FROM leave_balance
       WHERE UPPER(emp_no) = UPPER(?) AND leave_type LIKE ? AND (period_start IS NULL OR period_start <= ?) AND (period_end IS NULL OR period_end >= ?)
       ORDER BY period_end DESC LIMIT 1`).bind(empNo, key + '%', date, date).first();
@@ -458,7 +465,7 @@ async function leaveInfo(env, r) {
   if (!law) { lines.push('假別「' + r.leave_type + '」不在勞基法假別表，請人工確認'); return { min: mins.min, text: lines.join('｜'), warn: true }; }
   lines.push(law.pay === 1 ? '工資照給' : law.pay === 0 ? '不給薪' : '半薪');
   if (law.bal) {
-    const row = await leaveBalRow(env, e.emp_no, law.key, r.date);
+    const row = await leaveBalRow(env, e.emp_no, law.key, r.date, r.emp_id);
     if (r.status === 'approved') {
       if (row) lines.push(r.balance_min > 0 ? '已扣，' + law.key + '剩 ' + hrs(row.remain_min ?? 0) : '核准時無餘額資料，未扣');
       else if (law.key === '特休' && r.balance_min > 0) { const a = await profileAL(env, r.emp_id, r.date, 0); lines.push('已計入特休（' + dd(mins.dayEq) + '）' + (a ? '，依人員資料表剩 ' + dd(a.remain) : '')); }
@@ -488,7 +495,7 @@ async function leaveApply(env, r) {
   const e = await env.DB.prepare('SELECT emp_no, name FROM employees WHERE id = ?').bind(r.emp_id).first() || {};
   let counted = min, note = '計入 ' + hrs(min);
   if (law && law.bal) {
-    const row = await leaveBalRow(env, e.emp_no, law.key, r.date);
+    const row = await leaveBalRow(env, e.emp_no, law.key, r.date, r.emp_id);
     if (row && min > 0) {
       await env.DB.prepare('UPDATE leave_balance SET used_min = COALESCE(used_min, 0) + ?, remain_min = CASE WHEN remain_min IS NULL THEN NULL ELSE remain_min - ? END WHERE rowid = ?').bind(min, min, row.rid).run();
       note = '扣 ' + row.leave_type + ' ' + hrs(min) + '（' + (row.period_start || '') + '～' + (row.period_end || '') + '），剩 ' + hrs((row.remain_min ?? 0) - min);
@@ -504,7 +511,7 @@ async function leaveRefund(env, r, actor) {
   const law = leaveLaw(r.leave_type), e = await env.DB.prepare('SELECT emp_no, name FROM employees WHERE id = ?').bind(r.emp_id).first() || {};
   let note = '';
   if (law && law.bal && r.balance_min > 0) {
-    const row = await leaveBalRow(env, e.emp_no, law.key, r.date);
+    const row = await leaveBalRow(env, e.emp_no, law.key, r.date, r.emp_id);
     if (row) { await env.DB.prepare('UPDATE leave_balance SET used_min = MAX(COALESCE(used_min, 0) - ?, 0), remain_min = CASE WHEN remain_min IS NULL THEN NULL ELSE remain_min + ? END WHERE rowid = ?').bind(r.balance_min, r.balance_min, row.rid).run(); note = '｜退回 ' + row.leave_type + ' ' + hrs(r.balance_min); }
     else note = law.key === '特休' ? '｜特休依人員資料表計算，撤銷後自動回補' : '｜找不到原餘額期間，未退回 ' + hrs(r.balance_min) + '，請人工處理';
   }
@@ -530,7 +537,7 @@ async function apiLeaveHint(req, env, url) {
   let warn = false;
   if (!law) return json({ text: parts[0] });
   if (law.key === '特休') {
-    const row = await leaveBalRow(env, emp.emp_no, '特休', from);
+    const row = await leaveBalRow(env, emp.emp_no, '特休', from, emp.id);
     if (row) { const left = (row.remain_min ?? 0) - m.min; parts.push('特休剩 ' + hrs(row.remain_min ?? 0) + '，請完剩 ' + hrs(left)); warn = left < 0; }
     else { const a = await profileAL(env, emp.id, from, 0); if (a) { const left = Math.round((a.remain - m.dayEq) * 100) / 100; parts.push('特休剩 ' + dd(a.remain) + '，請完剩 ' + dd(left)); warn = left < 0; } else parts.push('還沒有特休資料，請洽管理處'); }
   } else if (law.days || law.month) {
@@ -834,8 +841,8 @@ async function apiMyBalance(req, env) {
   if (!emp.emp_no) return json({ rows: [], noEmpNo: true });
   const today = twDate(Date.now());
   const rows = (await env.DB.prepare('SELECT leave_type, year, period_start, period_end, grant_min, used_min, remain_min, expire_date FROM leave_balance WHERE UPPER(emp_no) = UPPER(?) ORDER BY leave_type, period_end DESC').bind(emp.emp_no).all()).results;
-  const pick = new Map();
-  for (const r of rows) { const cur = !r.period_end || r.period_end >= today; const k = r.leave_type; if (!pick.has(k) || (cur && !pick.get(k).cur)) pick.set(k, { ...r, cur }); }
+  const pick = new Map(), own = await hasOwnAL(env, emp.id);
+  for (const r of rows) { if (own && /特/.test(r.leave_type)) continue; const cur = !r.period_end || r.period_end >= today; const k = r.leave_type; if (!pick.has(k) || (cur && !pick.get(k).cur)) pick.set(k, { ...r, cur }); }
   const pend = (await env.DB.prepare("SELECT leave_type, COUNT(*) AS n FROM requests WHERE emp_id = ? AND kind = 'leave' AND status = 'pending' GROUP BY leave_type").bind(emp.id).all()).results;
   const out = [...pick.values()].map((r) => ({ type: r.leave_type, from: r.period_start, to: r.period_end, expire: r.expire_date, grant: r.grant_min, used: r.used_min, remain: r.remain_min != null ? r.remain_min : (r.grant_min || 0) - (r.used_min || 0), current: r.cur }));
   if (!out.some((r) => /特/.test(r.type) && r.current)) { // 沒有人易餘額：依人員資料表（到職日、今年已休）推算
