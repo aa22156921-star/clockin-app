@@ -10,19 +10,21 @@ const sql = [`INSERT OR IGNORE INTO shifts (code,name,start,end) VALUES ('AT9','
   `INSERT INTO employees (id,name,emp_no,active,reg_code,created_at,supervisor) VALUES (31,'月結測試','E31',1,'r','x',1),(32,'保全測試','E32',1,'r','x',0); INSERT INTO devices (emp_id,device_hash,ua,bound_at) VALUES (32,'${sha('d32')}','t','x');`,
   `INSERT INTO devices (emp_id,device_hash,ua,bound_at) VALUES (31,'${sha(sha('d31'))}','t','x');`,
   `INSERT INTO pay_profile (emp_no,name,pay_type,base) VALUES ('E31','月結測試','月薪',48000);`];
-for (const i of [2, 3, 4, 5, 6, 9, 10]) sql.push(`INSERT INTO schedule (emp_id,date,shift_code) VALUES (31,'${D(i)}','AT9');`);
+for (const i of [2, 3, 4, 5, 6, 9, 10, 11, 12]) sql.push(`INSERT INTO schedule (emp_id,date,shift_code) VALUES (31,'${D(i)}','AT9');`);
 sql.push(`INSERT INTO schedule (emp_id,date,shift_code) VALUES (32,'${D(4)}','AT9');`);
 const ping = (d, t) => sql.push(`INSERT INTO pings (emp_id,ms,lat,lng,kind) VALUES (31,${tw(d, t)},25,121,'in');`);
 const rep = (d, t) => sql.push(`INSERT INTO reports (emp_id,ms,type,place) VALUES (31,${tw(d, t)},'報班','x');`);
 for (const i of [2, 3, 4, 5]) sql.push(`INSERT INTO pings (emp_id,ms,lat,lng,kind) VALUES (31,${tw(D(i), '18:05')},25,121,'out');`);
 ping(D(9), '08:55'); rep(D(9), '16:40'); ping(D(10), '08:55'); rep(D(10), '15:00');
 sql.push(`INSERT INTO pings (emp_id,ms,lat,lng,kind) VALUES (32,${tw(D(4), '09:55')},25,121,'in'); INSERT INTO reports (emp_id,ms,type,place) VALUES (32,${tw(D(4), '09:40')},'報班','x');`);
-ping(D(2), '09:20');
+ping(D(2), '09:20'); ping(D(11), '08:55'); sql.push(`INSERT INTO pings (emp_id,ms,lat,lng,kind) VALUES (31,${tw(D(11), '17:30')},25,121,'out');`);
+sql.push(`INSERT INTO requests (emp_id,kind,status,date,date_to,leave_type,reason,created_ms) VALUES (31,'leave','approved','${D(12)}','${D(12)}','事假','t',1);`);
 sql.push(`INSERT INTO requests (emp_id,kind,status,date,time,time_to,reason,created_ms) VALUES (31,'ot','approved','${D(9)}','18:00','20:30','t',1),(31,'ot','pending','${D(10)}','18:00','22:00','t',1);`);
 sql.push(`INSERT INTO idv (name,h,full) VALUES ('月結測試','t-31',1); INSERT INTO profiles (emp_id,dept,title,phone,site,address,updated_ms) VALUES (31,'d','t','0911111111','A','台北市測試路1號',1);`); ping(D(3), '09:40'); rep(D(4), '09:40'); ping(D(4), '09:55'); rep(D(5), '09:40'); ping(D(5), '10:10');
 execSync(`npx --yes wrangler@3 d1 execute testdb --local --command "${sql.join(' ')}"`, { stdio: 'ignore' });
 const adm = (p, b) => fetch(B + '/api/admin' + p, b ? { method: 'POST', headers: { 'X-Admin-Key': 'testkey', 'Content-Type': 'application/json' }, body: JSON.stringify(b) } : { headers: { 'X-Admin-Key': 'testkey' } }).then((r) => r.json());
 const res = []; const check = (n, c, g) => res.push([c ? 'PASS' : 'FAIL', n, String(JSON.stringify(g)).slice(0, 400)]);
+await adm('/att-rule', { grace: 30, report: 45, after: 60, outRep: 90, absentFrom: '2000-01-01' });
 let m = await adm('/att-month?month=' + month + '&scope=all');
 const r = (d) => m.rows.filter((x) => x.emp_id === 31 && x.date === d);
 check('09:20 打卡 → 正常（不列）', !r(D(2)).length, r(D(2)));
@@ -35,7 +37,7 @@ await adm('/att-review', { emp_id: 31, date: D(6), kind: 'absent', status: 'conf
 await adm('/att-review', { emp_id: 31, date: D(5), kind: 'late', status: 'waived', note: '拜會客戶' });
 m = await adm('/att-month?month=' + month + '&scope=all');
 const s = m.people.find((x) => x.emp_id === 31);
-check('只算確認的：133 + 1600 = 1733（剩 1 筆缺下班卡待確認，不扣）', s && s.confAmt === 1733 && s.pending === 1 && s.confLateMin === 40, s);
+check('只算確認的：133 + 1600 = 1733（剩缺下班卡、早退 2 筆待確認）', s && s.confAmt === 1733 && s.pending === 2 && s.confLateMin === 40, s);
 check('幹部沒下班卡但 16:40 報班 → 不算缺卡', !r(D(9)).length, r(D(9)));
 check('幹部沒下班卡、15:00 才報班 → 缺下班卡（不扣）', r(D(10))[0]?.kind === 'noout' && r(D(10))[0].amount == null, r(D(10)));
 const g = m.rows.filter((x) => x.emp_id === 32);
@@ -45,6 +47,9 @@ const today = new Date(Date.now() + 8 * 3600e3).toISOString().slice(0, 10);
 const po = await fetch(B + '/api/request', { method: 'POST', headers: { 'Content-Type': 'application/json', 'X-Device': sha('d31') }, body: JSON.stringify({ kind: 'ot', date: today, time: '22:00', time_to: '02:00', reason: '支援夜班' }) }).then((x) => x.json());
 const pend = await adm('/requests?status=pending');
 check('員工送跨夜加班申請，後台看到「加班」', po.ok && pend.requests.some((x) => x.kind === 'ot' && x.kindName === '加班' && /（隔天）/.test(x.text)), [po, pend.requests.map((x) => x.text)]);
+check('幹部 17:30 下班、沒報班 → 早退 30 分扣 100 元', r(D(11))[0]?.kind === 'early' && r(D(11))[0].minutes === 30 && r(D(11))[0].amount === 100, r(D(11)));
+check('事假 1 天 → 請假扣薪 1600 元（不給薪）', s.leaveDed === 1600 && /事假 1 天/.test(s.leaveNote), [s.leaveDed, s.leaveNote]);
+check('核准加班 2.5 小時有算加班費（≥ 平日 ×4/3、×5/3）', s.otPay >= Math.round(200 * (2 * 4 / 3 + 0.5 * 5 / 3)), s.otPay);
 const w = await adm('/att-to-payroll', { month, scope: 'all' });
 check('寫入薪資試算', w.ok && w.done >= 1, w);
 for (const x of res) console.log(x.join(' | '));
