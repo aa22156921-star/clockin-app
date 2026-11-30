@@ -22,9 +22,11 @@ CREATE TABLE IF NOT EXISTS reports (id INTEGER PRIMARY KEY AUTOINCREMENT, emp_id
 
 CREATE INDEX IF NOT EXISTS idx_reports_ms ON reports(ms);
 
+CREATE TABLE IF NOT EXISTS settings (k TEXT PRIMARY KEY, v TEXT);
+
 CREATE TABLE IF NOT EXISTS profile_log (id INTEGER PRIMARY KEY AUTOINCREMENT, emp_id INTEGER NOT NULL, ms INTEGER NOT NULL, data TEXT NOT NULL);
 
-CREATE TABLE IF NOT EXISTS profiles (emp_id INTEGER PRIMARY KEY, dept TEXT, title TEXT, phone TEXT, email TEXT, site TEXT, updated_ms INTEGER NOT NULL, pay_type TEXT, pay_amount INTEGER, labor_ins INTEGER, health_ins INTEGER, address TEXT, hire_date TEXT, al_used REAL, truthful_ms INTEGER);
+CREATE TABLE IF NOT EXISTS profiles (emp_id INTEGER PRIMARY KEY, dept TEXT, title TEXT, phone TEXT, email TEXT, site TEXT, updated_ms INTEGER NOT NULL, pay_type TEXT, pay_amount INTEGER, labor_ins INTEGER, health_ins INTEGER, address TEXT, hire_date TEXT, al_used REAL, truthful_ms INTEGER, gdrive_ms INTEGER);
 
 CREATE TABLE IF NOT EXISTS ins_grade (kind TEXT NOT NULL, year INTEGER NOT NULL, salary INTEGER NOT NULL, emp_amt INTEGER, er_amt INTEGER, gov_amt INTEGER, PRIMARY KEY (kind, year, salary));
 
