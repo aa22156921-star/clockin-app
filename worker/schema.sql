@@ -58,7 +58,7 @@ CREATE TABLE IF NOT EXISTS punches (id INTEGER PRIMARY KEY AUTOINCREMENT, name T
 
 CREATE TABLE IF NOT EXISTS requests (id INTEGER PRIMARY KEY AUTOINCREMENT, emp_id INTEGER NOT NULL, kind TEXT NOT NULL,
       status TEXT NOT NULL DEFAULT 'pending', date TEXT NOT NULL, date_to TEXT, io TEXT, time TEXT, time_to TEXT, leave_type TEXT, reason TEXT,
-      lat REAL, lng REAL, acc REAL, created_ms INTEGER NOT NULL, decided_ms INTEGER, decided_by TEXT, note TEXT, place_lat REAL, place_lng REAL);
+      lat REAL, lng REAL, acc REAL, created_ms INTEGER NOT NULL, decided_ms INTEGER, decided_by TEXT, note TEXT, place_lat REAL, place_lng REAL, balance_min INTEGER);
 
 CREATE TABLE IF NOT EXISTS schedule (emp_id INTEGER NOT NULL, date TEXT NOT NULL, shift_code TEXT NOT NULL, site_id INTEGER, PRIMARY KEY (emp_id, date));
 
