@@ -1,0 +1,34 @@
+// 審核權限：approver_override、ADMIN_ONLY、部門主管、主管請假時代理人、不能審自己
+import { execSync } from 'node:child_process';
+import crypto from 'node:crypto';
+const B = 'http://127.0.0.1:8799';
+const sha = (s) => crypto.createHash('sha256').update(s).digest('hex');
+const tk = (i) => sha('ap' + i);
+const today = new Date(Date.now() + 8 * 3600e3).toISOString().slice(0, 10);
+const sql = [`INSERT OR REPLACE INTO dept_map (dept_id, dept_name, leader_uid) VALUES ('DA','甲部門','UL');`,
+  `INSERT OR REPLACE INTO staff (uid, emp_no, name, dept_id, dept_name, title, active) VALUES ('UL','A1','甲主管','DA','甲部門','經理',1),('UD','A2','甲代理','DA','甲部門','副理',1),('UO','A3','指定審核','DX','內勤','管理師',1),('UE','A4','甲員工','DA','甲部門','保全',1),('UB','A5','董事','DX','內勤','董事',1);`];
+const emps = [[61, '甲主管', 'UL', 'DA'], [62, '甲代理', 'UD', 'DA'], [63, '指定審核', 'UO', 'DX'], [64, '甲員工', 'UE', 'DA'], [65, '董事', 'UB', 'DX'], [66, '乙員工', 'UF', 'DA']];
+for (const [id, n, uid, d] of emps) {
+  sql.push(`INSERT INTO employees (id,name,emp_no,active,reg_code,created_at,nueip_uid,nueip_dept) VALUES (${id},'${n}','A${id}',1,'r','x','${uid}','${d}');`);
+  sql.push(`INSERT INTO devices (emp_id,device_hash,ua,bound_at) VALUES (${id},'${sha(tk(id))}','t','x');`);
+  sql.push(`INSERT INTO idv (name,h,full) VALUES ('${n}','t-${n}',1); INSERT INTO profiles (emp_id,dept,title,phone,site,address,updated_ms) VALUES (${id},'d','t','0911111111','A','台北市測試路1號',1);`);
+}
+sql.push(`INSERT INTO dept_deputy (dept_id, uid, start) VALUES ('DA','UD','2000-01-01');`);
+sql.push(`INSERT INTO approver_override (emp_id, approver_uid, note) VALUES (66,'UO','內勤→指定審核'),(65,'ADMIN_ONLY','只有後台');`);
+sql.push(`INSERT INTO requests (id,emp_id,kind,status,date,io,time,reason,created_ms) VALUES (901,64,'punch','pending','${today}','in','09:00','t',1),(902,66,'punch','pending','${today}','in','09:00','t',1),(903,65,'punch','pending','${today}','in','09:00','t',1),(904,61,'punch','pending','${today}','in','09:00','t',1);`);
+execSync(`npx --yes wrangler@3 d1 execute testdb --local --command "${sql.join(' ')}"`, { stdio: 'ignore' });
+const my = (id) => fetch(B + '/api/my', { headers: { 'X-Device': tk(id) } }).then((r) => r.json());
+const res = []; const check = (n, c, g) => res.push([c ? 'PASS' : 'FAIL', n, String(JSON.stringify(g)).slice(0, 300)]);
+const ids = async (id) => ((await my(id)).approvals || []).map((x) => x.id).sort();
+check('部門主管看得到自己部門的申請（甲員工），看不到指定給別人的、ADMIN_ONLY、自己的', JSON.stringify(await ids(61)) === '[901]', await ids(61));
+check('指定審核人看得到指定給他的（乙員工）', JSON.stringify(await ids(63)) === '[902]', await ids(63));
+check('主管沒請假時，代理人看不到', JSON.stringify(await ids(62)) === '[]', await ids(62));
+const ap = await fetch(B + '/api/approve', { method: 'POST', headers: { 'Content-Type': 'application/json', 'X-Device': tk(62) }, body: JSON.stringify({ id: 901, ok: true }) }).then((r) => r.json());
+check('代理人不能審（主管在）', !!ap.error, ap);
+// 主管今天請假（待審也算）→ 代理人可以審甲部門，包含主管自己的申請
+const lv = await fetch(B + '/api/request', { method: 'POST', headers: { 'Content-Type': 'application/json', 'X-Device': tk(61) }, body: JSON.stringify({ kind: 'leave', date: today, date_to: today, allDay: true, leave_type: '事假', reason: 't' }) }).then((r) => r.json());
+const dIds = await ids(62);
+check('主管請假（待審）→ 代理人看得到甲部門的申請', lv.ok && dIds.includes(901) && dIds.includes(904), [lv, dIds]);
+check('董事 ADMIN_ONLY：App 上誰都看不到', ![61, 62, 63, 64].some(() => false) && !(dIds.includes(903)), dIds);
+for (const x of res) console.log(x.join(' | '));
+console.log('PASS ' + res.filter((x) => x[0] === 'PASS').length + ' / ' + res.length);

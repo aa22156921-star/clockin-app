@@ -201,3 +201,6 @@ SELECT substr(d,1,7) AS period, emp_id, count(*) AS days FROM days
 CREATE TABLE IF NOT EXISTS req_msgs (id INTEGER PRIMARY KEY AUTOINCREMENT, req_id INTEGER NOT NULL, ms INTEGER NOT NULL, who TEXT NOT NULL, name TEXT, text TEXT NOT NULL);
 CREATE TABLE IF NOT EXISTS ins_events (id INTEGER PRIMARY KEY AUTOINCREMENT, kind TEXT NOT NULL, eff_date TEXT, name TEXT NOT NULL, site TEXT, title TEXT, emp_no TEXT, emp_id INTEGER, source TEXT, actor TEXT, note TEXT, created_ms INTEGER);
 CREATE TABLE IF NOT EXISTS emp_employment (name TEXT NOT NULL, emp_no TEXT NOT NULL DEFAULT '', emp_id INTEGER, status TEXT NOT NULL, since TEXT, site TEXT, title TEXT, source TEXT, updated_ms INTEGER, PRIMARY KEY (name, emp_no));
+CREATE TABLE IF NOT EXISTS approver_override (emp_id INTEGER PRIMARY KEY, approver_uid TEXT NOT NULL, note TEXT, updated_ms INTEGER);
+CREATE TABLE IF NOT EXISTS dept_deputy (dept_id TEXT NOT NULL, uid TEXT NOT NULL, start TEXT NOT NULL, end TEXT, PRIMARY KEY (dept_id, uid));
+CREATE TABLE IF NOT EXISTS sup_notice (id INTEGER PRIMARY KEY AUTOINCREMENT, emp_id INTEGER NOT NULL, date TEXT NOT NULL, kind TEXT NOT NULL, minutes INTEGER, text TEXT, created_ms INTEGER NOT NULL, UNIQUE (emp_id, date, kind));

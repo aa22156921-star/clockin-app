@@ -268,12 +268,30 @@ function reqText(r) {
   const d = r.date === r.date_to || !r.date_to ? r.date : r.date + '～' + r.date_to;
   return (r.leave_type || '請假') + ' ' + d + (r.time ? ' ' + r.time + '–' + (r.time_to || '') : ' 全天');
 }
-// 我能核准誰：NUEIP 部門主管 = 我
+// 誰能審這位同仁的申請（陳軒朋 2026-12-01 定）：
+// 1. approver_override 有指定 → 以指定為準；ADMIN_ONLY＝只有管理後台能審
+// 2. 沒指定 → 人易部門主管（dept_map.leader_uid）
+// 3. 審核人當天有請假（已核准或待審）→ 該部門的代理人（dept_deputy，在有效期間內）也能審
+// 4. 不能審自己的申請；管理後台不受限
+async function approverInfo(env, empId, date) {
+  const DB = env.DB, d = date || twDate(Date.now());
+  const e = await DB.prepare('SELECT id, name, nueip_dept FROM employees WHERE id = ?').bind(empId).first();
+  if (!e) return { mode: 'none', approvers: [], deputies: [], away: false, allowed: new Set() };
+  let ov = null; try { ov = await DB.prepare('SELECT approver_uid, note FROM approver_override WHERE emp_id = ?').bind(empId).first(); } catch (x) { ov = null; }
+  if (ov && ov.approver_uid === 'ADMIN_ONLY') return { mode: 'admin', note: ov.note, approvers: [], deputies: [], away: false, allowed: new Set() };
+  const uids = ov ? [ov.approver_uid] : e.nueip_dept ? (await DB.prepare('SELECT leader_uid FROM dept_map WHERE dept_id = ? AND leader_uid IS NOT NULL').bind(e.nueip_dept).all()).results.map((x) => x.leader_uid) : [];
+  const who = async (uid) => { const s = await DB.prepare('SELECT s.name, (SELECT id FROM employees WHERE nueip_uid = s.uid AND active = 1 LIMIT 1) AS emp_id FROM staff s WHERE s.uid = ?').bind(uid).first(); return { uid, name: s ? s.name : uid, emp_id: s ? s.emp_id : null }; };
+  const approvers = []; for (const u of uids) approvers.push(await who(u));
+  let deps = []; try { deps = e.nueip_dept ? (await DB.prepare('SELECT uid FROM dept_deputy WHERE dept_id = ? AND start <= ? AND (end IS NULL OR end = \'\' OR end >= ?)').bind(e.nueip_dept, d, d).all()).results.map((x) => x.uid) : []; } catch (x) { deps = []; }
+  const deputies = []; for (const u of deps) deputies.push(await who(u));
+  let away = false;
+  for (const a of approvers) if (a.emp_id && await DB.prepare("SELECT 1 FROM requests WHERE emp_id = ? AND kind = 'leave' AND status IN ('approved', 'pending') AND date <= ? AND COALESCE(date_to, date) >= ? LIMIT 1").bind(a.emp_id, d, d).first()) away = true;
+  const allowed = new Set(approvers.map((a) => a.uid)); if (away) deputies.forEach((x) => allowed.add(x.uid));
+  return { mode: ov ? 'override' : 'leader', note: ov ? ov.note : null, approvers, deputies, away, allowed };
+}
 async function canApprove(env, approver, requestEmpId) {
-  if (!approver || !approver.nueip_uid) return false;
-  const r = await env.DB.prepare(`SELECT 1 FROM employees e JOIN dept_map m ON m.dept_id = e.nueip_dept WHERE e.id = ? AND m.leader_uid = ? AND e.id <> ?`)
-    .bind(requestEmpId, approver.nueip_uid, approver.id).first();
-  return !!r;
+  if (!approver || !approver.nueip_uid || approver.id === requestEmpId) return false;
+  return (await approverInfo(env, requestEmpId)).allowed.has(approver.nueip_uid);
 }
 const REQ_COLS = 'r.id, r.emp_id, e.name, e.emp_no, r.kind, r.status, r.date, r.date_to, r.io, r.time, r.time_to, r.leave_type, r.reason, r.lat, r.lng, r.acc, r.created_ms, r.decided_ms, r.decided_by, r.note, r.place_lat, r.place_lng, r.balance_min';
 async function decorate(env, rows) {
@@ -774,8 +792,9 @@ async function apiMy(req, env) {
   const mine = (await DB.prepare(`SELECT ${REQ_COLS} FROM requests r JOIN employees e ON e.id = r.emp_id WHERE r.emp_id = ? ORDER BY r.id DESC LIMIT 20`).bind(emp.id).all()).results;
   let approvals = [];
   if (emp.nueip_uid) {
-    approvals = (await DB.prepare(`SELECT ${REQ_COLS} FROM requests r JOIN employees e ON e.id = r.emp_id JOIN dept_map m ON m.dept_id = e.nueip_dept
-      WHERE r.status = 'pending' AND m.leader_uid = ? AND r.emp_id <> ? ORDER BY r.id LIMIT 50`).bind(emp.nueip_uid, emp.id).all()).results;
+    const pend = (await DB.prepare(`SELECT ${REQ_COLS} FROM requests r JOIN employees e ON e.id = r.emp_id WHERE r.status = 'pending' AND r.emp_id <> ? ORDER BY r.id LIMIT 300`).bind(emp.id).all()).results;
+    const ok = new Map();
+    for (const r of pend) { if (!ok.has(r.emp_id)) ok.set(r.emp_id, await canApprove(env, emp, r.emp_id)); if (ok.get(r.emp_id) && approvals.length < 50) approvals.push(r); }
   }
   const types = [...new Set((await DB.prepare('SELECT name FROM leave_types WHERE sort >= 0 ORDER BY sort, name').all()).results.map((x) => x.name.replace(/[（(]保全[)）]$/, '')))]; // 不分保全，送出時依職稱自動對應
   const today = twDate(Date.now());

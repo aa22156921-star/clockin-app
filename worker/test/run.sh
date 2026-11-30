@@ -10,3 +10,4 @@ start; node e2e.mjs | grep -E "^FAIL|^PASS [0-9]"; stop
 start; node punch-fix.mjs | grep -E "^FAIL" || echo "補卡檢核 7/7 PASS"; stop
 start; node leave.mjs | grep -E "^FAIL|^PASS [0-9]"; stop
 start; node att.mjs | grep -E "^FAIL|^PASS [0-9]"; stop
+start; node approve.mjs | grep -E "^FAIL|^PASS [0-9]"; stop
