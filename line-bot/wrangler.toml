@@ -1,0 +1,17 @@
+# 洪英打卡通知 LINE 機器人 — GitHub Actions 自動部署用設定
+# 推到 main 且有改到 line-bot/ 時，.github/workflows/deploy-line-bot.yml 會用這份設定部署。
+# LINE_SECRET、LINE_TOKEN 已存在 Cloudflare（加密變數），部署時保留，不寫在這裡。
+name = "line-bot"
+account_id = "8f4428c7b0554ba455b7aaf6007cd4fc"
+main = "worker.js"
+compatibility_date = "2025-01-01"
+workers_dev = true
+
+[[d1_databases]]
+binding = "DB"
+database_name = "clockin-db"
+database_id = "cfe01c4a-04c5-4ebc-80ea-f03e23f7db44"
+
+# 每分鐘檢查 line_outbox，有待發訊息就推播到戰鬥群組
+[triggers]
+crons = ["* * * * *"]
