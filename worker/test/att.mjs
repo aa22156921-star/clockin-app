@@ -13,7 +13,7 @@ const sql = [`INSERT OR IGNORE INTO shifts (code,name,start,end) VALUES ('AT9','
 for (const i of [2, 3, 4, 5, 6, 9, 10, 11, 12]) sql.push(`INSERT INTO schedule (emp_id,date,shift_code) VALUES (31,'${D(i)}','AT9');`);
 sql.push(`INSERT INTO schedule (emp_id,date,shift_code) VALUES (32,'${D(4)}','AT9');`);
 const ping = (d, t) => sql.push(`INSERT INTO pings (emp_id,ms,lat,lng,kind) VALUES (31,${tw(d, t)},25,121,'in');`);
-const rep = (d, t) => sql.push(`INSERT INTO reports (emp_id,ms,type,place) VALUES (31,${tw(d, t)},'報班','x');`);
+const rep = (d, t) => sql.push(`INSERT INTO reports (emp_id,ms,type,place,lat,lng,acc,gps_site) VALUES (31,${tw(d, t)},'報班','x',25,121,20,'案場A');`);
 for (const i of [2, 3, 4, 5]) sql.push(`INSERT INTO pings (emp_id,ms,lat,lng,kind) VALUES (31,${tw(D(i), '18:05')},25,121,'out');`);
 ping(D(9), '08:55'); rep(D(9), '16:40'); ping(D(10), '08:55'); rep(D(10), '15:00');
 sql.push(`INSERT INTO pings (emp_id,ms,lat,lng,kind) VALUES (32,${tw(D(4), '09:55')},25,121,'in'); INSERT INTO reports (emp_id,ms,type,place) VALUES (32,${tw(D(4), '09:40')},'報班','x');`);
@@ -38,7 +38,7 @@ await adm('/att-review', { emp_id: 31, date: D(5), kind: 'late', status: 'waived
 m = await adm('/att-month?month=' + month + '&scope=all');
 const s = m.people.find((x) => x.emp_id === 31);
 check('只算確認的：133 + 1600 = 1733（剩缺下班卡、早退 2 筆待確認）', s && s.confAmt === 1733 && s.pending === 2 && s.confLateMin === 40, s);
-check('幹部沒下班卡但 16:40 報班 → 不算缺卡', !r(D(9)).length, r(D(9)));
+check('幹部沒下班卡但 16:40 有定位報班 → 不算缺卡，列出時間地點給管理員看', r(D(9)).length === 1 && r(D(9))[0].kind === null && r(D(9))[0].verdict === '報班代替下班卡' && /16:40 報班 @ 案場A/.test(r(D(9))[0].note), r(D(9)));
 check('幹部沒下班卡、15:00 才報班 → 缺下班卡（不扣）', r(D(10))[0]?.kind === 'noout' && r(D(10))[0].amount == null, r(D(10)));
 const g = m.rows.filter((x) => x.emp_id === 32);
 check('保全報班不採計：09:55 打卡 → 遲到 55 分；沒下班卡 → 缺下班卡', g.some((x) => x.kind === 'late' && x.minutes === 55) && g.some((x) => x.kind === 'noout'), g);
