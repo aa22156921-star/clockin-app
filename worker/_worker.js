@@ -1774,6 +1774,8 @@ async function apiRegister(req, env) {
     const alt = await DB.prepare(SEL + "active = 1 AND emp_no IS NOT NULL AND emp_no <> '' AND UPPER(emp_no) = (SELECT UPPER(emp_no) FROM employees WHERE id = ?) ORDER BY (nueip_uid IS NULL), id LIMIT 1").bind(emp.id).first();
     if (alt) emp = alt; else return json({ error: '「' + emp.name + '」已停用，請聯絡管理員' }, 403);
   }
+  // 同一支 iPhone：Safari、加到主畫面的圖示、LINE 內建瀏覽器各算一台（登入狀態互不相通）→ 至少給 3 台，避免互相踢掉、每次開都要重登（陳軒朋 12/01）
+  if (emp) emp.max_devices = Math.max(emp.max_devices || 0, 3);
   if (emp && emp.n >= emp.max_devices) {
     // 已達上限：身分證字號比對過的本人（不是這次才新記錄的）→ 自動解除最舊的綁定、換成這個瀏覽器；否則照舊擋下
     if (!(chk.ok && !chk.created)) return json({ error: '「' + emp.name + '」已綁定 ' + emp.n + ' 台裝置，請聯絡管理員' }, 409);
