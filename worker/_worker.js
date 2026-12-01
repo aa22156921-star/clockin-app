@@ -363,7 +363,7 @@ async function supNoticeCalc(env, why) {
     const rolled = (sib.get(r.emp_id) || { names: [baseName(r.name)] }).names.some((n) => { const t = roll.get(r.date + '|' + n); return t && t < '12:00'; });
     if (rolled && ((pin != null && pm <= P.after) || (rm != null && rm <= P.after))) continue; // 點名後期限內補上上班卡或報班 → 正常
     if (pin != null) {
-      if (pm <= P.grace || (repOk && pm <= P.after)) continue;
+      if (pm <= P.grace || (repOk && pm <= P.after) || (isSup(r) && pm <= P.after)) continue; // 幹部 T＋after 前到不算遲到
       want.set(r.emp_id + '|' + r.date + '|late', { emp_id: r.emp_id, date: r.date, kind: 'late', minutes: pm, text: who + ' ' + r.date.slice(5) + ' 上班 ' + T + '，上班卡 ' + twClock(pin) + '，遲到 ' + pm + ' 分' + (repOk ? '（有報班但超過 ' + P.after + ' 分才打卡）' : '') });
     } else {
       if (okRep != null && sup) continue; // 有報班（有定位）沒上班卡：不列
@@ -921,8 +921,9 @@ async function attMonth(env, month, scope) {
       // 幹部：中午前（12:30）送出上班補卡，或人易顯示準時到 → 不算遲到，照常記錄缺卡（12/01 規則）
       const supFix = sup && ins.find((x) => /^補卡/.test(x.src) && win(x.ms) && x.cms && x.cms <= twMs(d.date, '12:30'));
       const supNueip = sup && nIns.find((x) => win(x.ms) && Math.round((x.ms - t0) / 60e3) <= P.grace);
-      let kind = null, mark = '', minutes = null, verdict, missIn = pin && /^補卡/.test(pin.src) ? '以補卡 ' + twClock(pin.ms) + ' 代替' : null;
+      let lateNote = null, kind = null, mark = '', minutes = null, verdict, missIn = pin && /^補卡/.test(pin.src) ? '以補卡 ' + twClock(pin.ms) + ' 代替' : null;
       if (pin && pm <= P.grace) { verdict = '正常'; }
+      else if (pin && sup && pm <= P.after) { verdict = '正常'; lateNote = '上班 ' + twClock(pin.ms) + '（晚 ' + pm + ' 分，' + twClock(t0 + P.after * 60e3) + ' 前不算遲到）'; } // 幹部：T＋after（09:00 班＝10:00）前到都不算遲到，只記打卡時間（12/01 規則）
       else if (pin && (supFix || supNueip)) { verdict = '正常'; missIn = supFix ? '中午前補卡 ' + twClock(supFix.ms) + '（' + twClock(supFix.cms) + ' 送出）' : '人易 ' + twClock(supNueip.ms) + ' 已到'; note += '幹部' + missIn + '，不算遲到'; }
       else if (pin && repOk && pm <= P.after) { verdict = '正常'; note += '報班＋延後打卡'; }
       else if (rollAt && fixAt != null) { verdict = '正常'; note += '點名後 ' + twClock(fixAt) + ' 補上'; }
@@ -943,6 +944,7 @@ async function attMonth(env, month, scope) {
         rows.push({ ...base, ...o, kind: o.kind === 'info' ? null : o.kind, status: rv ? rv.status : o.kind && o.kind !== 'info' ? 'pending' : null, rnote: rv ? rv.note : null, by: rv ? rv.by : null });
       };
       let dayOk = verdict === '正常';
+      if (dayOk && lateNote) push({ verdict: '晚到', kind: 'info', minutes: pm, mark: '只記錄打卡時間，不算遲到', note: lateNote, amount: null });
       if (dayOk && missIn) push({ verdict: '缺上班卡', kind: 'info', minutes: null, mark: '只記錄缺卡，不算遲到、不扣', note: missIn, amount: null }); // 有出勤但沒打上班卡：照常記錄缺卡
       if (!dayOk) push({ verdict, kind: kind || 'info', minutes, mark, note, amount: kind === 'late' && perMin ? Math.round(perMin * minutes) : kind === 'absent' && pay ? Math.round(pay.month / 30) : null });
       // 下班卡：只在有上班卡的日子檢查（曠職已另列）
