@@ -103,6 +103,7 @@ async function ensureSchema(env) {
   try { await env.DB.prepare("ALTER TABLE idv ADD COLUMN src TEXT").run(); } catch (e) { /* 已存在；self＝員工綁定時自動記錄，匯入名單不會刪掉 */ }
   try { await env.DB.prepare('ALTER TABLE pings ADD COLUMN kind TEXT').run(); } catch (e) { /* 已存在；in＝按上班、out＝按下班、空＝打開自動 */ }
   try { await env.DB.prepare('ALTER TABLE requests ADD COLUMN place_lat REAL').run(); } catch (e) { /* 已存在 */ }
+  try { await env.DB.prepare('CREATE TABLE IF NOT EXISTS vacant_shift (id INTEGER PRIMARY KEY AUTOINCREMENT, date TEXT NOT NULL, site TEXT NOT NULL, shift_code TEXT NOT NULL, note TEXT, created_ms INTEGER, UNIQUE (date, site, shift_code))').run(); } catch (e) { /* 空班：班表上有班、沒排人 */ }
   try { await env.DB.prepare('ALTER TABLE requests ADD COLUMN place_lng REAL').run(); } catch (e) { /* 已存在 */ }
   // 人事名冊延伸欄位（每天由排程從 NUEIP「員工組成」資料集同步；只在後台顯示、匯出會留紀錄）
   for (const c of ['gender TEXT', 'age INTEGER', 'work_type TEXT', 'country TEXT', 'military TEXT', 'marriage TEXT', 'identity TEXT', 'email TEXT', 'status TEXT'])
@@ -2029,6 +2030,9 @@ async function exceptionsData(env, date) {
       if (r.out && r.out.inRange === false) add('amber', '下班不在案場（' + (r.out.at || '無對應地點') + '）');
     }
   }
+  // 空班：班表上有這個班、但沒排人（例：名字寫「機動支援」「○○○」）→ 列為需注意
+  try { for (const v of (await DB.prepare('SELECT v.date, v.site, v.shift_code, v.note, sh.start, sh.end FROM vacant_shift v LEFT JOIN shifts sh ON sh.code = v.shift_code WHERE v.date BETWEEN ? AND ? ORDER BY v.date, sh.start').bind(addDays(date, -1), date).all()).results)
+    items.push({ level: 'red', what: '空班（班表沒排人）', date: v.date, name: '（空班）', empNo: '', shift: v.shift_code, start: v.start, end: v.end, site: v.site + (v.note ? '｜' + v.note : '') }); } catch (e) { /* 表還沒建 */ }
   const pend = (await DB.prepare(`SELECT ${REQ_COLS} FROM requests r JOIN employees e ON e.id = r.emp_id WHERE r.status = 'pending' ORDER BY r.id`).all()).results;
   // 外出申報 vs 定位不符
   const outs = (await DB.prepare(`SELECT ${REQ_COLS} FROM requests r JOIN employees e ON e.id = r.emp_id WHERE r.kind = 'out' AND r.status IN ('pending', 'approved') AND r.date BETWEEN ? AND ?`).bind(addDays(date, -1), date).all()).results;
