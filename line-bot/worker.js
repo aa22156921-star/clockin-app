@@ -146,20 +146,32 @@ async function member(env, gid, uid) {
   return { name, emp_no };
 }
 
+const AI_NOTE = '※ 本通知由系統 AI 自行判斷，如有誤請儘快聯繫。';
+const MGMT_EMP_NOS = 'Q113,Q252,Q251,Q114'; // 管理處：匡得輿、廖淑貞、洪瑞桂、孫紹嘉（陳軒朋 12/01 定）
 // 推播 outbox（排程報表把要發的通知寫進 line_outbox，status='pending'）——只發主群組
 async function flushOutbox(env) {
   const DB = env.DB; await ensure(DB);
   const gid = await getCfg(DB, 'group_id');
   if (!gid) return;
-  const rows = (await DB.prepare("SELECT id, text FROM line_outbox WHERE status='pending' AND (send_after_ms IS NULL OR send_after_ms<=?) ORDER BY id LIMIT 5").bind(Date.now()).all()).results || [];
+  const rows = (await DB.prepare("SELECT id, text, source FROM line_outbox WHERE status='pending' AND (send_after_ms IS NULL OR send_after_ms<=?) ORDER BY id LIMIT 5").bind(Date.now()).all()).results || [];
   for (const r of rows) {
+    const roll = /出勤提醒/.test(r.source || ''); // 出勤點名：文末固定加 AI 聲明，發出後同一份寫進管理處通知
+    let text = String(r.text);
+    if (roll && text.indexOf(AI_NOTE) < 0) text = text + '\n' + AI_NOTE;
     const res = await fetch('https://api.line.me/v2/bot/message/push', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json', Authorization: 'Bearer ' + env.LINE_TOKEN },
-      body: JSON.stringify({ to: gid, messages: [{ type: 'text', text: String(r.text).slice(0, 4900) }] }),
+      body: JSON.stringify({ to: gid, messages: [{ type: 'text', text: text.slice(0, 4900) }] }),
     });
     const ok = res.ok, info = ok ? '' : (await res.text()).slice(0, 300);
     await DB.prepare("UPDATE line_outbox SET status=?, sent_ms=?, error=? WHERE id=?").bind(ok ? 'sent' : 'error', Date.now(), info, r.id).run();
+    if (ok && roll) {
+      try {
+        const src = r.source || ('LINE點名｜outbox#' + r.id), when = (/(\d{4}-\d{2}-\d{2} \d{2}:\d{2})/.exec(src) || [])[1] || '';
+        await DB.prepare("INSERT INTO admin_notices (ms, title, body, to_emp_nos, source, read_json) SELECT ?, ?, ?, ?, ?, '{}' WHERE NOT EXISTS (SELECT 1 FROM admin_notices WHERE source = ?)")
+          .bind(Date.now(), '【出勤點名】' + when, text, MGMT_EMP_NOS, src, src).run();
+      } catch (e) { /* 通知表寫入失敗不影響 LINE 發送 */ }
+    }
   }
 }
 
