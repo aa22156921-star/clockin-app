@@ -1691,6 +1691,8 @@ function profileDiffs(r, sys) {
 // ---------------- 自行登錄的基本資料 ----------------
 // 沒有人員資料留檔的人：一律先填完整才能打卡、補卡、請假、外出、報班
 async function profileMissing(env, emp) {
+  // 管理員指定免填（例：洪瑞桂經理，陳軒朋 12/01）
+  try { if ((await env.DB.prepare('SELECT pf_skip FROM employees WHERE id = ?').bind(emp.id).first() || {}).pf_skip) return false; } catch (e) { /* 欄位還沒建 */ }
   if (emp.need_profile || !(await env.DB.prepare('SELECT 1 FROM profiles WHERE emp_id = ?').bind(emp.id).first())) return true;
   return !(await env.DB.prepare('SELECT 1 FROM idv WHERE name = ? AND full = 1').bind(baseName(emp.name)).first()); // 還沒用完整身分證字號驗證過本人
 }
