@@ -147,7 +147,7 @@ async function member(env, gid, uid) {
 }
 
 const AI_NOTE = '※ 本通知由系統 AI 自行判斷，如有誤請儘快聯繫。';
-const MGMT_EMP_NOS = 'Q113,Q252,Q251,Q114'; // 管理處：匡得輿、廖淑貞、洪瑞桂、孫紹嘉（陳軒朋 12/01 定）
+const MGMT_EMP_NOS = 'Q113,Q252,Q251,Q114,Q070'; // 管理處：匡得輿、廖淑貞、洪瑞桂、孫紹嘉；陳虹村也看所有出勤問題（陳軒朋 12/01 定）
 // 推播 outbox（排程報表把要發的通知寫進 line_outbox，status='pending'）——只發主群組
 async function flushOutbox(env) {
   const DB = env.DB; await ensure(DB);
