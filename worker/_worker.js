@@ -279,9 +279,15 @@ async function supNoticeCalc(env, why) {
   const sf = ((await DB.prepare("SELECT v FROM settings WHERE k = 'sup_notice_from'").first()) || {}).v || SUP_NOTICE_FROM;
   let from = addDays(today, -13); if (from < sf) from = sf;
   if (today < from) return { n: 0 };
-  const rows = (await DB.prepare(`SELECT s.emp_id, s.date, sh.start, sh.end, e.name, e.emp_no, e.nueip_uid, e.supervisor, e.viewer FROM schedule s
+  // 有綁 App 的人：App 打卡＋核准補卡＋人易；沒綁 App 的人（多數案場同仁）：只看人易打卡＋核准補卡，
+  // 而且要等人易出勤匯入（08:13 昨日定稿／18:13 今日）晚於判定時間才判，避免還沒匯入就誤列
+  const rows = (await DB.prepare(`SELECT s.emp_id, s.date, sh.start, sh.end, e.name, e.emp_no, e.nueip_uid, e.supervisor, e.viewer,
+      EXISTS (SELECT 1 FROM devices d WHERE d.emp_id = e.id) AS app FROM schedule s
       JOIN shifts sh ON sh.code = s.shift_code JOIN employees e ON e.id = s.emp_id
-      WHERE s.date BETWEEN ? AND ? AND e.active = 1 AND EXISTS (SELECT 1 FROM devices d WHERE d.emp_id = e.id)`).bind(from, today).all()).results;
+      WHERE s.date BETWEEN ? AND ? AND e.active = 1`).bind(from, today).all()).results;
+  const imp = new Map(); // 日期 → 最後一次人易全體出勤匯入時間
+  for (const a of (await DB.prepare("SELECT ms, substr(detail, 1, 10) AS d FROM audit WHERE action = '匯入人易出勤（全體有打卡人員）' AND ms >= ?").bind(twMs(addDays(from, -1), '00:00')).all()).results)
+    if (!imp.has(a.d) || imp.get(a.d) < a.ms) imp.set(a.d, a.ms);
   const em = await employmentMap(env), want = new Map();
   // 一次把需要的資料抓齊（避免逐人查詢）
   const A = twMs(addDays(from, -1), '00:00'), Bm = twMs(addDays(today, 1), '23:59');
@@ -305,22 +311,24 @@ async function supNoticeCalc(env, why) {
     let T = r.start; if (lv && lv.time && lv.time <= T && lv.time_to > T) T = lv.time_to;
     const t0 = twMs(r.date, T);
     if (now < t0 + P.grace * 60e3) continue; // 還沒到判定時間
+    if (!r.app && (!r.emp_no || !((imp.get(r.date) || 0) >= t0 + P.after * 60e3))) continue; // 沒 App：人易資料還沒匯入到判定時間，或沒員編對不上
     const a = t0 - 3 * 3600e3, b = t0 + 12 * 3600e3;
-    const ins = (pins.get(r.emp_id) || []).map((x) => x.ms).concat((fixes.get(r.emp_id) || []).map((x) => twMs(x.date, x.time)));
+    const ins = (r.app ? (pins.get(r.emp_id) || []).map((x) => x.ms) : []).concat((fixes.get(r.emp_id) || []).map((x) => twMs(x.date, x.time)));
     const nv = r.emp_no ? ndMap.get(r.date + '|' + String(r.emp_no).toUpperCase()) : null;
     if (nv && /^\d{2}:\d{2}/.test(nv)) ins.push(twMs(r.date, nv.slice(0, 5)) + (/\(\+1\)/.test(nv) ? 86400e3 : 0));
     const pin = ins.filter((ms) => ms >= a && ms <= b).sort((x, y) => x - y)[0];
     const sup = isSup(r);
+    const who = r.name + ((staff.get(r.nueip_uid) || {}).dept_name ? '（' + staff.get(r.nueip_uid).dept_name + '）' : ''); // 主管管多個案場，標出案場
     const okRep = (reps.get(r.emp_id) || []).filter((x) => x.ms >= a && x.ms <= b && x.lat != null && !(x.acc > 1000)).map((x) => x.ms).sort((x, y) => x - y)[0];
     const pm = pin != null ? Math.round((pin - t0) / 60e3) : null, rm = okRep != null ? Math.round((okRep - t0) / 60e3) : null;
     const repOk = sup && rm != null && rm <= P.report;
     if (pin != null) {
       if (pm <= P.grace || (repOk && pm <= P.after)) continue;
-      want.set(r.emp_id + '|' + r.date + '|late', { emp_id: r.emp_id, date: r.date, kind: 'late', minutes: pm, text: r.name + ' ' + r.date.slice(5) + ' 上班 ' + T + '，上班卡 ' + twClock(pin) + '，遲到 ' + pm + ' 分' + (repOk ? '（有報班但超過 ' + P.after + ' 分才打卡）' : '') });
+      want.set(r.emp_id + '|' + r.date + '|late', { emp_id: r.emp_id, date: r.date, kind: 'late', minutes: pm, text: who + ' ' + r.date.slice(5) + ' 上班 ' + T + '，上班卡 ' + twClock(pin) + '，遲到 ' + pm + ' 分' + (repOk ? '（有報班但超過 ' + P.after + ' 分才打卡）' : '') });
     } else {
       if (okRep != null && sup) continue; // 有報班（有定位）沒上班卡：不列
       if (now < t0 + P.after * 60e3) continue;
-      want.set(r.emp_id + '|' + r.date + '|noin', { emp_id: r.emp_id, date: r.date, kind: 'noin', minutes: null, text: r.name + ' ' + r.date.slice(5) + ' 上班 ' + T + '，沒有上班卡（待確認）' });
+      want.set(r.emp_id + '|' + r.date + '|noin', { emp_id: r.emp_id, date: r.date, kind: 'noin', minutes: null, text: who + ' ' + r.date.slice(5) + ' 上班 ' + T + '，' + (r.app ? '沒有上班卡（待確認）' : '人易查無上班卡（待確認）') });
     }
   }
   const have = (await DB.prepare('SELECT id, emp_id, date, kind FROM sup_notice WHERE date BETWEEN ? AND ?').bind(from, today).all()).results;
