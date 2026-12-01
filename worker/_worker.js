@@ -1482,7 +1482,16 @@ async function checkId(env, name, idRaw, ip) {
   const id = normId(idRaw);
   if (!validId(id)) return { error: '請輸入正確的完整身分證字號（例：A123456789）', status: 400, needId: true };
   const m = await matchId(env, name, id);
-  if (!m.none) return m.match ? { name, ok: true } : fail('姓名與身分證字號對不上');
+  // 同一個身分證字號已登錄在別的名字（例：陳心慧／蔡陳心慧）→ 視為同一人，用原本的帳號（陳軒朋 12/01 定）
+  const same = async () => {
+    const ns = (await DB.prepare('SELECT DISTINCT name FROM idv WHERE h = ? AND name <> ?').bind(m.hf, name).all()).results.map((x) => x.name);
+    if (!ns.length) return null;
+    const es = (await DB.prepare(`SELECT name, active, nueip_uid FROM employees WHERE name IN (${ns.map(() => '?').join(',')})`).bind(...ns).all()).results;
+    const pick = es.find((e) => e.active && e.nueip_uid) || es.find((e) => e.active) || (ns.length === 1 ? { name: ns[0] } : null);
+    return pick ? { name: pick.name, ok: true, fixed: true, alias: name } : null;
+  };
+  if (!m.none) { if (m.match) return { name, ok: true }; const s = await same(); return s || fail('姓名與身分證字號對不上'); }
+  { const s = await same(); if (s) return s; }
   // 姓名不在名單上：可能打錯一個字 → 用字號找名單裡只差一個字的人
   const near = (await DB.prepare('SELECT DISTINCT name FROM idv WHERE h = ? OR h = ?').bind(m.hf, m.h5).all()).results.filter((x) => oneOff(x.name, name));
   if (near.length === 1 && (await matchId(env, near[0].name, id)).match) return { name: near[0].name, ok: true, fixed: true };
@@ -1675,7 +1684,10 @@ async function apiRegister(req, env) {
     const other = byName && ((st && byName.nueip_uid && byName.nueip_uid !== st.uid) || (!st && roster.length > 1 && byName.n > 0));
     if (byName && !other) emp = byName;
   }
-  if (emp && !emp.active) return json({ error: '「' + emp.name + '」已停用，請聯絡管理員' }, 403);
+  if (emp && !emp.active) { // 停用的是合併掉的舊帳號 → 改用同員編、仍在職的帳號（同一人）
+    const alt = await DB.prepare(SEL + "active = 1 AND emp_no IS NOT NULL AND emp_no <> '' AND UPPER(emp_no) = (SELECT UPPER(emp_no) FROM employees WHERE id = ?) ORDER BY (nueip_uid IS NULL), id LIMIT 1").bind(emp.id).first();
+    if (alt) emp = alt; else return json({ error: '「' + emp.name + '」已停用，請聯絡管理員' }, 403);
+  }
   if (emp && emp.n >= emp.max_devices) {
     // 已達上限：身分證字號比對過的本人（不是這次才新記錄的）→ 自動解除最舊的綁定、換成這個瀏覽器；否則照舊擋下
     if (!(chk.ok && !chk.created)) return json({ error: '「' + emp.name + '」已綁定 ' + emp.n + ' 台裝置，請聯絡管理員' }, 409);
@@ -1699,7 +1711,7 @@ async function apiRegister(req, env) {
     const has = await DB.prepare('SELECT 1 FROM profiles WHERE emp_id = ?').bind(emp.id).first();
     if (!has) await DB.prepare('UPDATE employees SET need_profile = 1 WHERE id = ?').bind(emp.id).run();
     await audit(env, emp.name, '自行登錄綁定', '名單上沒有，已記錄身分證字號（雜湊）');
-  } else if (chk.ok) await audit(env, emp.name, '身分證驗證綁定', chk.fixed ? '姓名自動更正為 ' + chk.name : '');
+  } else if (chk.ok) await audit(env, emp.name, '身分證驗證綁定', chk.alias ? '以「' + chk.alias + '」登入，身分證相同，視為同一人' : chk.fixed ? '姓名自動更正為 ' + chk.name : '');
   return json({ ok: true, name: emp.name, token }, 200, { 'Set-Cookie': cookieHeader(token) });
 }
 
