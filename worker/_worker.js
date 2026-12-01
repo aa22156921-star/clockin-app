@@ -1717,6 +1717,12 @@ async function apiProfile(req, env) {
   const s = await DB.prepare('SELECT id FROM sites WHERE name = ? AND active = 1').bind(v.site).first();
   await DB.prepare('UPDATE employees SET need_profile = 0, site_id = COALESCE(site_id, ?) WHERE id = ?').bind(s ? s.id : null, emp.id).run();
   await audit(env, emp.name, '填寫基本資料', v.dept + '／' + v.title + '／' + v.site);
+  // 新人（還沒有員編）填完資料 → 通知陳軒朋（App 首頁通知）（陳軒朋 12/01）
+  if (!String(emp.emp_no || '').trim()) {
+    const dup = await DB.prepare("SELECT 1 FROM admin_notices WHERE source = ? LIMIT 1").bind('新人登錄#' + emp.id).first();
+    if (!dup) await DB.prepare("INSERT INTO admin_notices (ms, title, body, to_emp_nos, source, read_json) VALUES (?, ?, ?, ?, ?, '{}')")
+      .bind(now, '新人登錄：' + emp.name, emp.name + '　' + v.dept + '／' + v.title + '／' + v.site + '\n手機 ' + v.phone + (hire ? '　到職 ' + hire : '') + '\n人易查無此人、尚無員編，請安排建檔與給號。', 'Q103', '新人登錄#' + emp.id).run();
+  }
   return json({ ok: true });
 }
 
