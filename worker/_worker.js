@@ -953,7 +953,7 @@ async function attMonth(env, month, scope) {
         if (pout && lastOut < e0) {
           const lr = !canRep ? null : reps.filter((ms) => ms > pin.ms && ms <= e0 + 6 * 3600e3).sort((a, b) => b - a)[0];
           if (lr != null && lr >= e0 - P.outRep * 60e3 && repValid(lr)) push({ verdict: '報班抵早退', kind: 'info', minutes: null, mark: '不扣，請看地點是否合理', note: '下班卡 ' + twClock(lastOut) + '，' + twClock(lr) + ' 報班 @ ' + repWhere(lr), amount: null });
-          else { const em = Math.round((e0 - lastOut) / 60e3); dayOk = false; push({ verdict: '早退', kind: 'early', minutes: em, mark: '早退｜扣薪由出納組決定', note: '下班卡 ' + twClock(lastOut) + '，下班時間 ' + d.E, amount: perMin ? Math.round(perMin * em) : null }); }
+          else { const em = Math.round((e0 - lastOut) / 60e3); dayOk = false; push({ verdict: '早退', kind: 'info', minutes: em, mark: '早退｜只記錄，不扣（12/01 規則）', note: '下班卡 ' + twClock(lastOut) + '，下班時間 ' + d.E, amount: null }); }
         }
         if (!pout) {
           const lastRep = !canRep ? null : reps.filter((ms) => ms > pin.ms && ms <= e0 + 6 * 3600e3).sort((a, b) => b - a)[0];
