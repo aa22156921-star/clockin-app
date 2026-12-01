@@ -306,6 +306,8 @@ async function rollCalls(env, from, to) { // 已發出的 LINE 出勤點名（09
   return m;
 }
 // 報班採計（陳軒朋 12/01 定）：定位在案場範圍內（含 LINE 報班附的位置）→ 直接算數；不在案場或沒定位 → 管理處後台審核核准後才算
+// 上班／下班卡算不算（陳軒朋 12/01）：抓不到定位不算；抓到定位、在任一案場範圍內就算（不限自己的案場）；機動、幹部（roam／auto_ping）有定位即算
+function punchCounts(p, sites) { return p.lat != null && (!!p.r || !!matchSite(sites, p.lat, p.lng).at); }
 function repCounts(r, sites) {
   if (r.verdict === 'approved') return true;
   if (r.verdict === 'rejected') return false;
@@ -333,7 +335,8 @@ async function supNoticeCalc(env, why) {
   const A = twMs(addDays(from, -1), '00:00'), Bm = twMs(addDays(today, 1), '23:59');
   const by = (list, k) => { const m = new Map(); for (const x of list) { const key = x[k]; if (!m.has(key)) m.set(key, []); m.get(key).push(x); } return m; };
   const leaves = by((await DB.prepare("SELECT emp_id, date, COALESCE(date_to, date) AS date_to, time, time_to FROM requests WHERE kind = 'leave' AND status = 'approved' AND date <= ? AND COALESCE(date_to, date) >= ?").bind(today, from).all()).results, 'emp_id');
-  const pins = by((await DB.prepare("SELECT emp_id, ms FROM pings WHERE kind = 'in' AND ms BETWEEN ? AND ?").bind(A, Bm).all()).results, 'emp_id');
+  const sitesP = await activeSites(env);
+  const pins = by((await DB.prepare("SELECT p.emp_id, p.ms, p.lat, p.lng, (e.roam OR e.auto_ping) AS r FROM pings p JOIN employees e ON e.id = p.emp_id WHERE p.kind = 'in' AND p.lat IS NOT NULL AND p.ms BETWEEN ? AND ?").bind(A, Bm).all()).results.filter((x) => punchCounts(x, sitesP)), 'emp_id');
   // 補卡、外出：已核准或待審都算有紀錄（12/01 規則）
   const fixes = by((await DB.prepare("SELECT emp_id, date, time FROM requests WHERE ((kind = 'punch' AND io = 'in') OR kind = 'out') AND status IN ('approved', 'pending') AND date BETWEEN ? AND ?").bind(addDays(from, -1), addDays(today, 1)).all()).results, 'emp_id');
   const sib = await empSiblings(env), sl = (m, id) => (sib.get(id) || { ids: [id] }).ids.flatMap((x) => m.get(x) || []); // 同員編帳號合併
@@ -871,8 +874,8 @@ async function attMonth(env, month, scope) {
     if (!days.length) continue;
     const aMs = twMs(days[0].date, '00:00') - 6 * 3600e3, bMs = twMs(addDays(days[days.length - 1].date, 1), '23:59');
     // 算打卡的只有 pings kind 'in'／'out'，加上已核准或待審的補卡、外出（12/01 規則）；自動定位、check 不算
-    const ins = (await DB.prepare("SELECT ms FROM pings WHERE emp_id IN (SELECT value FROM json_each(?)) AND kind = 'in' AND ms BETWEEN ? AND ?").bind(idsJ, aMs, bMs).all()).results.map((x) => ({ ms: x.ms, src: '打卡' }));
-    const outs = (await DB.prepare("SELECT ms FROM pings WHERE emp_id IN (SELECT value FROM json_each(?)) AND kind = 'out' AND ms BETWEEN ? AND ?").bind(idsJ, aMs, bMs + 12 * 3600e3).all()).results.map((x) => x.ms);
+    const ins = (await DB.prepare("SELECT p.ms, p.lat, p.lng, (e.roam OR e.auto_ping) AS r FROM pings p JOIN employees e ON e.id = p.emp_id WHERE p.emp_id IN (SELECT value FROM json_each(?)) AND p.kind = 'in' AND p.lat IS NOT NULL AND p.ms BETWEEN ? AND ?").bind(idsJ, aMs, bMs).all()).results.filter((x) => punchCounts(x, sitesA)).map((x) => ({ ms: x.ms, src: '打卡' }));
+    const outs = (await DB.prepare("SELECT p.ms, p.lat, p.lng, (e.roam OR e.auto_ping) AS r FROM pings p JOIN employees e ON e.id = p.emp_id WHERE p.emp_id IN (SELECT value FROM json_each(?)) AND p.kind = 'out' AND p.lat IS NOT NULL AND p.ms BETWEEN ? AND ?").bind(idsJ, aMs, bMs + 12 * 3600e3).all()).results.filter((x) => punchCounts(x, sitesA)).map((x) => x.ms);
     for (const x of (await DB.prepare("SELECT kind, io, status, date, time, time_to, created_ms FROM requests WHERE emp_id IN (SELECT value FROM json_each(?)) AND kind IN ('punch', 'out') AND status IN ('approved', 'pending') AND date BETWEEN ? AND ?").bind(idsJ, addDays(from, -1), addDays(to, 1)).all()).results) {
       const tag = (x.kind === 'out' ? '外出' : '補卡') + (x.status === 'pending' ? '待審' : '');
       if (x.kind === 'out') { if (x.time) ins.push({ ms: twMs(x.date, x.time), src: tag }); if (x.time_to) outs.push(twMs(x.date, x.time_to) + (x.time && x.time_to < x.time ? 86400e3 : 0)); }
@@ -1208,8 +1211,8 @@ async function attendanceFor(env, emp, m) {
   const sites = await activeSites(env), days = {};
   const day = (d) => (days[d] ||= { date: d, shift: '', in: null, out: null, checks: [], reports: [], outs: [], leave: '', fix: [] });
   for (const p of (await DB.prepare("SELECT ms, kind, lat, lng FROM pings WHERE emp_id = ? AND ms >= ? AND ms < ? AND kind IN ('in', 'out', 'check') ORDER BY ms").bind(emp.id, d0, d1).all()).results) {
-    const x = day(twDate(p.ms)), at = p.lat != null ? (matchSite(sites, p.lat, p.lng).at || {}).name || '不在案場' : '沒有定位';
-    if (p.kind === 'in' && !x.in) x.in = { time: twClock(p.ms), at };
+    const x = day(twDate(p.ms)), at = p.lat != null ? (matchSite(sites, p.lat, p.lng).at || {}).name || '不在案場' : '沒有定位（不算出勤）';
+    if (p.kind === 'in' && (!x.in || (x.in.nl && p.lat != null))) x.in = { time: twClock(p.ms), at, nl: p.lat == null };
     else if (p.kind === 'out') x.out = { time: twClock(p.ms), at };
     else if (p.kind === 'check') x.checks.push({ time: twClock(p.ms), at });
   }
@@ -1757,7 +1760,7 @@ async function apiPing(req, env) {
     if (sh) {
       const ss = await activeSites(env), sid = sh.site_id || emp.site_id, as = sid ? ss.find((x) => x.id === sid) : null;
       const here = as ? distanceM(as.lat, as.lng, b.lat, b.lng) <= as.radius : !!matchSite(ss, b.lat, b.lng).at;
-      const had = here && await env.DB.prepare("SELECT 1 FROM pings WHERE emp_id = ? AND kind = 'in' AND ms >= ?").bind(emp.id, sh.start - W0).first();
+      const had = here && await env.DB.prepare("SELECT 1 FROM pings WHERE emp_id = ? AND kind = 'in' AND lat IS NOT NULL AND ms >= ?").bind(emp.id, sh.start - W0).first();
       if (here && !had) kind = 'in';
     }
   }
@@ -1877,7 +1880,7 @@ async function buildReport(env, from, to, opt = {}) { // opt.nueip：併入人�
     const site = roam ? null : (siteMap[r.s_site || r.e_site] || null);
     const all = sids(r.emp_id).flatMap((id) => byEmp[id] || []);
     // 一般員工：只認在排班案場範圍內的定位（打開系統、背景自動定位、按上下班都算；異地簽到不算）
-    const inSite = (p) => site ? distanceM(site.lat, site.lng, p.lat, p.lng) <= site.radius : !!matchSite(sites, p.lat, p.lng).at;
+    const inSite = (p) => (site && distanceM(site.lat, site.lng, p.lat, p.lng) <= site.radius) || !!matchSite(sites, p.lat, p.lng).at; // 有在任一案場範圍內即可（12/01）
     const ps = all.filter((p) => !p.manual && (roam || (p.kind !== 'check' && inSite(p))));
     const fixIn = all.find((p) => p.manual && p.io === 'in' && p.date === r.date);
     const fixOut = all.find((p) => p.manual && p.io === 'out' && p.date === r.date);
@@ -2066,8 +2069,8 @@ async function exceptionsData(env, date) {
   const pm = new Map();
   for (const r of pk) {
     const x = pm.get(r.emp_id) || { name: r.name, empNo: r.emp_no || '', title: r.title || '', dept: r.dept_name || '', in: null, out: null };
-    const at = r.lat != null ? (matchSite(sites, r.lat, r.lng).at || {}).name || '不在案場' : '沒有定位';
-    if (r.kind === 'in' && !x.in) x.in = { time: twClock(r.ms), at };
+    const at = r.lat != null ? (matchSite(sites, r.lat, r.lng).at || {}).name || '不在案場' : '沒有定位（不算出勤）';
+    if (r.kind === 'in' && (!x.in || (x.in.nl && r.lat != null))) x.in = { time: twClock(r.ms), at, nl: r.lat == null }; // 抓不到定位不算出勤：有定位的那筆優先
     if (r.kind === 'out') x.out = { time: twClock(r.ms), at };
     pm.set(r.emp_id, x);
   }
