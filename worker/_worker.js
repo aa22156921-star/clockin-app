@@ -212,7 +212,7 @@ var EMPLOYEE_HTML = `<!DOCTYPE html>
     </div>
     <div class="row2" style="margin-bottom:14px"><button class="main" id="btnClockIn" style="font-size:22px;padding:16px 0;color:#fff">\u4E0A\u73ED</button><button class="main" id="btnClockOut" style="font-size:22px;padding:16px 0;color:#fff">\u4E0B\u73ED</button></div>
         <button class="main" id="btnRetry" style="display:none">\u91CD\u65B0\u6253\u5361</button>
-    <details class="card" id="ntcCard" style="display:none;padding:10px 14px;border-left:4px solid var(--warn)"><summary style="cursor:pointer;font-size:15px;font-weight:700">\uD83D\uDD14 \u901A\u77E5 <span id="ntcN" style="color:var(--bad)"></span><span class="muted" style="float:right;font-weight:normal;font-size:13px">\u9EDE\u958B\u770B \u203A</span></summary><div id="ntcList" style="margin-top:8px"></div></details>
+    <details class="card" id="ntcCard" style="display:none;padding:10px 14px;border-left:4px solid var(--warn)"><summary style="cursor:pointer;font-size:15px;font-weight:700">\uD83D\uDD14 \u901A\u77E5 <span id="ntcN" style="color:var(--bad)"></span><span class="muted" style="float:right;font-weight:normal;font-size:13px">\u9EDE\u958B\u770B \u203A</span><div id="ntcPeek" style="font-size:14px;font-weight:normal"></div></summary><div id="ntcList" style="margin-top:8px"></div></details>
     <div class="card" id="apprCard" style="display:none"><h2>\u5F85\u6211\u6838\u51C6 <span id="apprN"></span></h2><div id="apprList"></div></div>
     <div class="card" id="myCard" style="display:none"><h2>\u6211\u7684\u7533\u8ACB</h2><div id="myRecent"></div></div>
     <details class="card" id="supCard" style="display:none"><summary style="font-weight:700;font-size:17px;cursor:pointer">\u90E8\u5C6C\u51FA\u52E4\u6D88\u606F <span id="supN" class="muted"></span></summary>
@@ -655,7 +655,7 @@ if (/\\bLine\\//i.test(navigator.userAgent) && location.search.indexOf('openExte
     api('/api/notices').then(function (d) {
       var items = (d && d.items) || [], box = $('ntcList'); box.innerHTML = '';
       var un = items.filter(function (x) { return !x.read; }).length;
-      $('ntcCard').style.display = items.length ? '' : 'none'; $('ntcN').textContent = un ? '\u672A\u8B80 ' + un : '';
+      $('ntcCard').style.display = items.length ? '' : 'none'; $('ntcN').textContent = un ? '\u672A\u8B80 ' + un : ''; var pk = $('ntcPeek'); pk.innerHTML = ''; items.filter(function (x) { return !x.read; }).slice(0, 4).forEach(function (x) { var r = el('div', '\u25CF ' + x.title + '\u3000' + x.when); r.style.cssText = 'margin-top:4px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;color:var(--text)'; pk.appendChild(r); });
       items.slice(0, 20).forEach(function (x) {
         var d1 = el('div', '', 'shift'); d1.style.cssText = 'display:block;cursor:pointer';
         var t = el('div'); var dot = el('span', x.read ? '' : '\u25CF '); dot.style.color = 'var(--bad)'; t.appendChild(dot);
