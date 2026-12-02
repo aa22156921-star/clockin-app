@@ -8710,6 +8710,7 @@ body.night .dayonly{display:none} body.day .nightonly{display:none}
   function bmid() { var k = Object.keys(bpts), a = bpts[k[0]], b = bpts[k[1]]; return { x: (a.x + b.x) / 2, y: (a.y + b.y) / 2 }; }
   function bdist() { var k = Object.keys(bpts); if (k.length < 2) return 0; var a = bpts[k[0]], b = bpts[k[1]]; return Math.hypot(a.x - b.x, a.y - b.y); }
   bbox.addEventListener('pointerdown', function (e) {
+    if (!Object.keys(bpts).length) bbox._moved = false; /* 新的一次觸碰：放大後點一下也能回桌面 */
     bpts[e.pointerId] = { x: e.clientX, y: e.clientY };
     if (Object.keys(bpts).length === 2) { var m0 = bmid(); bpin = { d: bdist() || 1, z: bz, mx: m0.x, my: m0.y, zx: bzx, zy: bzy }; bpan = null; fx = null; fdrag = 0; setFlip(true); hidePinch(); return; }
     if (bz <= 1) return; bpan = { x: e.clientX, y: e.clientY, zx: bzx, zy: bzy, m: false };
