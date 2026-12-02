@@ -204,7 +204,6 @@ var EMPLOYEE_HTML = `<!DOCTYPE html>
       <div class="sync-note">\u51FA\u52E4\u7D00\u9304\u540C\u6B65\u532F\u5165\u4EBA\u6613\uFF08NUEIP\uFF09\u7CFB\u7D71</div>
     </header>
     <div class="card" id="peekCard" style="display:none;cursor:pointer"><h2 id="peekT">\u4ECA\u65E5\u51FA\u52E4</h2><div id="peekD" style="font-size:16px"></div><div class="muted" style="font-size:13px;margin-top:4px">\u9EDE\u9019\u88E1\u6253\u958B\u8003\u52E4\u67E5\u6838 \u203A</div></div>
-    <div class="card" id="ntcCard" style="display:none;border:2px solid var(--warn)"><h2>\u901A\u77E5 <span id="ntcN" style="color:var(--bad)"></span></h2><div id="ntcList"></div></div>
     <div class="card" id="status">
       <div id="sTitle">\u5B9A\u4F4D\u4E2D</div>
       <div id="sDetail"></div>
@@ -213,6 +212,7 @@ var EMPLOYEE_HTML = `<!DOCTYPE html>
     </div>
     <div class="row2" style="margin-bottom:14px"><button class="main" id="btnClockIn" style="font-size:22px;padding:16px 0;color:#fff">\u4E0A\u73ED</button><button class="main" id="btnClockOut" style="font-size:22px;padding:16px 0;color:#fff">\u4E0B\u73ED</button></div>
         <button class="main" id="btnRetry" style="display:none">\u91CD\u65B0\u6253\u5361</button>
+    <details class="card" id="ntcCard" style="display:none;padding:10px 14px;border-left:4px solid var(--warn)"><summary style="cursor:pointer;font-size:15px;font-weight:700">\uD83D\uDD14 \u901A\u77E5 <span id="ntcN" style="color:var(--bad)"></span><span class="muted" style="float:right;font-weight:normal;font-size:13px">\u9EDE\u958B\u770B \u203A</span></summary><div id="ntcList" style="margin-top:8px"></div></details>
     <div class="card" id="apprCard" style="display:none"><h2>\u5F85\u6211\u6838\u51C6 <span id="apprN"></span></h2><div id="apprList"></div></div>
     <div class="card" id="myCard" style="display:none"><h2>\u6211\u7684\u7533\u8ACB</h2><div id="myRecent"></div></div>
     <details class="card" id="supCard" style="display:none"><summary style="font-weight:700;font-size:17px;cursor:pointer">\u90E8\u5C6C\u51FA\u52E4\u6D88\u606F <span id="supN" class="muted"></span></summary>
