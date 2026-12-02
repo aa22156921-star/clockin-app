@@ -1895,7 +1895,7 @@ var ADMIN_HTML = `<!DOCTYPE html>
   function tab(t) {
     Array.prototype.forEach.call($('tabs').children, function (b) { if (b.dataset.t) b.className = b.dataset.t === t ? 'on' : ''; });
     var sec = t === 'paycalc' ? 'pay' : t;
-    ['today', 'req', 'report', 'sched', 'emp', 'staff', 'pf', 'lab', 'hr', 'shift', 'site', 'ping', 'app', 'audit', 'pay', 'att', 'ins'].forEach(function (s) { $('s-' + s).style.display = s === sec ? 'block' : 'none'; });
+    ['today', 'msg', 'req', 'report', 'sched', 'emp', 'staff', 'pf', 'lab', 'hr', 'shift', 'site', 'ping', 'app', 'audit', 'pay', 'att', 'ins'].forEach(function (s) { $('s-' + s).style.display = s === sec ? 'block' : 'none'; });
     if (loaders[t]) loaders[t]();
   }
   Array.prototype.forEach.call($('tabs').children, function (b) { if (b.dataset.t) b.onclick = function () { tab(b.dataset.t); }; });
