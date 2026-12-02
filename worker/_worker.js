@@ -8603,7 +8603,7 @@ body.night .dayonly{display:none} body.day .nightonly{display:none}
 
   function punch() {
     if (!me) { setCard(0, true); return openReg(); }
-    if (locked()) { setCard(0, true); var dn = $('done'); dn.classList.remove('on'); void dn.offsetWidth; dn.classList.add('on'); clearTimeout(dn._t); dn._t = setTimeout(function () { dn.classList.remove('on'); }, 850); return; }
+    if (locked()) { setCard(0, true); var dn = $('done'); dn.classList.remove('on'); void dn.offsetWidth; dn.classList.add('on'); clearTimeout(dn._t); dn._t = setTimeout(function () { dn.classList.remove('on'); }, 850); openCard(); return; } /* 已打卡：點卡片直接打開攷勤表，攷勤表點任一處回來 */
     var lp = +(ls('ck_lastPunch') || 0), left = lp + 300000 - now();
     if (lp && left > 0) { setCard(0, true); buzz(); var lm = Math.floor(left / 60000), lsec = Math.ceil((left % 60000) / 1000); if (lsec === 60) { lm++; lsec = 0; }
       return toast('剛剛打過卡了，' + (lm ? lm + ' 分' : '') + (lsec ? ' ' + lsec + ' 秒' : '') + '後才能再打', 4200); }
