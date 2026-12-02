@@ -8549,6 +8549,8 @@ body.night .dayonly{display:none} body.day .nightonly{display:none}
     var map = {}; ((att && att.days) || []).forEach(function (x) { map[+x.date.slice(8)] = x; });
     for (var i = from; i <= to; i++) {
       var x = map[i] || {}, red = function (p) { return p && (p.nl || p.at === '不在案場' || /沒有定位/.test(p.at || '')); };
+      var fx = function (k) { var f = (x.fix || []).filter(function (s) { return s.indexOf(k) === 0 && s.indexOf('待核准') < 0; }).map(function (s) { return s.slice(k.length).trim().slice(0, 5); }); return f.length ? { time: k === '補上班' ? f.sort()[0] : f.sort()[f.length - 1] } : null; };
+      x = Object.assign({}, x); if (!x.in) x.in = fx('補上班'); if (!x.out) x.out = fx('補下班'); /* 已核准的補卡也填進考勤表 */
       var cells = [[x.in && x.in.time, red(x.in)], [x.out && x.out.time, red(x.out)], [null], [null], [null], [null]];
       var sub = '';
       if (x.in && x.out) { var a = +x.in.time.slice(0, 2) * 60 + +x.in.time.slice(3, 5), b = +x.out.time.slice(0, 2) * 60 + +x.out.time.slice(3, 5); var dd = b - a; if (dd < 0) dd += 1440; sub = (Math.round(dd / 6) / 10).toString(); }
