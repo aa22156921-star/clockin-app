@@ -194,11 +194,11 @@ var EMPLOYEE_HTML = `<!DOCTYPE html>
 
   <!-- 3. \u4E3B\u756B\u9762\uFF1A\u6253\u958B\u5373\u6253\u5361 -->
   <section class="view" id="vMain">
-    <header style="position:relative">
+    <header style="position:relative;padding-top:54px">
       <a id="toClock" href="/clock" aria-label="\u5207\u63DB\u5230\u6253\u5361\u9418" style="position:absolute;left:28px;top:0;width:50px;padding:6px 0 4px;border-radius:12px;background:#1F2A44;color:#F3EBD8;text-decoration:none;display:flex;flex-direction:column;align-items:center;gap:2px;box-shadow:0 1px 3px rgba(0,0,0,.25)"><svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="#F3EBD8" stroke-width="2" stroke-linecap="round"><rect x="4" y="3" width="16" height="18" rx="3"/><circle cx="12" cy="12" r="5"/><path d="M12 9.5V12l1.8 1.2"/></svg><span style="font-size:11px;font-weight:700;letter-spacing:1px">\u6253\u5361\u9418</span></a>
       <div id="fbTip" style="position:absolute;left:0;top:0;writing-mode:vertical-rl;letter-spacing:2px;font-size:12px;line-height:1.3;color:var(--muted);cursor:pointer;border-left:2px solid var(--brand);padding:4px 2px;white-space:nowrap">\u554F\u984C\u53CD\u6620\u5728\u4E0B\u65B9</div>
       <div id="who" style="font-size:30px;font-weight:700;letter-spacing:.5px"></div>
-      <div id="greet" style="font-size:15px;opacity:.85;margin-top:2px"></div>
+      <div id="greet" style="font-size:19px;opacity:.9;margin-top:4px"></div>
       <div id="clock">--:--:--</div>
       <div id="date"></div>
       <div class="sync-note">\u51FA\u52E4\u7D00\u9304\u540C\u6B65\u532F\u5165\u4EBA\u6613\uFF08NUEIP\uFF09\u7CFB\u7D71</div>
@@ -568,7 +568,7 @@ if (/\\bLine\\//i.test(navigator.userAgent) && location.search.indexOf('openExte
   function setStatus(kind, title, detail) { $('status').className = 'card ' + (kind || ''); $('sTitle').textContent = title; $('sDetail').textContent = detail || ''; }
 
   function enterMain() {
-    show('vMain'); $('bossRow').style.display = me.viewer ? 'flex' : 'none'; $('btnReport').style.visibility = me.canReport ? 'visible' : 'hidden'; if (!me.canReport) { $('btnReport').style.display = 'none'; $('payRow').appendChild($('msgBtn')); $('msgRow').style.display = 'none'; } if (!me.viewer && !me.isSup) { ['btnCheck', 'btnOut'].forEach(function (id) { $(id).parentNode.style.display = 'none'; }); $('btnBal').style.display = 'none'; $('btnBal').parentNode.appendChild($('btnPay')); } /* \u4E0D\u80FD\u5831\u73ED\u7684\u4EBA\uFF1A\u554F\u984C\u53CD\u6620\u653E\u5230\u85AA\u8CC7\u55AE\u65C1\u908A\u7684\u7A7A\u4F4D */ $('who').textContent = me.name; $('greet').textContent = ''; /* 清爽版：只放全名＋員編，不放問候語 */ if (me.empNo) { var sn = document.createElement('small'); sn.textContent = me.empNo; sn.style.cssText = 'font-size:.55em;margin-left:6px;opacity:.7;font-weight:normal;letter-spacing:.5px'; $('who').appendChild(sn); }
+    show('vMain'); $('bossRow').style.display = me.viewer ? 'flex' : 'none'; $('btnReport').style.visibility = me.canReport ? 'visible' : 'hidden'; if (!me.canReport) { $('btnReport').style.display = 'none'; $('payRow').appendChild($('msgBtn')); $('msgRow').style.display = 'none'; } if (!me.viewer && !me.isSup) { ['btnCheck', 'btnOut'].forEach(function (id) { $(id).parentNode.style.display = 'none'; }); $('btnBal').style.display = 'none'; $('btnBal').parentNode.appendChild($('btnPay')); } /* \u4E0D\u80FD\u5831\u73ED\u7684\u4EBA\uFF1A\u554F\u984C\u53CD\u6620\u653E\u5230\u85AA\u8CC7\u55AE\u65C1\u908A\u7684\u7A7A\u4F4D */ $('who').textContent = icon() + ' ' + greet() + '\uFF0C' + given(me.name); $('greet').textContent = subline(); if (me.empNo) { var sn = document.createElement('small'); sn.textContent = me.name + '\u3000' + me.empNo; /* 員編旁邊放全名 */ sn.style.cssText = 'display:block;font-size:.55em;margin-top:4px;opacity:.7;font-weight:normal;letter-spacing:.5px'; $('who').appendChild(sn); }
     var box = $('shifts'); box.innerHTML = '';
     $('shiftCard').style.display = me.upcoming.length ? '' : 'none';
     me.upcoming.forEach(function (s) {
