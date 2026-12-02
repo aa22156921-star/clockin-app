@@ -8721,7 +8721,7 @@ body.night .dayonly{display:none} body.day .nightonly{display:none}
   }, true);
   function bpEnd(e) { delete bpts[e.pointerId]; if (Object.keys(bpts).length < 2) bpin = null;
     if (Object.keys(bpts).length) return;
-    if (bz <= BZ_OUT) { bz = .3; applyBz(); bbox.style.transition = 'transform .25s ease-in'; setTimeout(function () { $('big').style.display = 'none'; $('top').style.visibility = ''; bz = 1; bzx = 0; bzy = 0; applyBz(); setZoom(1.67); }, 250); return; }
+    /* 縮小放開後不關閉，回到 100% 卡片；要回桌面點一下即可 */
     if (bz < 1.05) { bz = 1; bzx = 0; bzy = 0; applyBz(); } }
   bbox.addEventListener('pointerup', bpEnd, true); bbox.addEventListener('pointercancel', bpEnd, true);
   bbox.addEventListener('pointermove', function (e) { if (!bpan || bpin) return; var dx = (e.clientX - bpan.x) / S, dy = (e.clientY - bpan.y) / S; if (Math.abs(dx) + Math.abs(dy) > 6) bpan.m = true; bzx = bpan.zx + dx; bzy = bpan.zy + dy; applyBz(); bbox.style.transition = 'none'; }, true);
