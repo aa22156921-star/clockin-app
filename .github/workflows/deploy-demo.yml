@@ -1,0 +1,41 @@
+name: 部署示範版（clockin-demo）
+
+# 只在 demo 分支執行；正式版 clockin 不受影響
+on:
+  push:
+    branches: [ demo ]
+  workflow_dispatch:
+    inputs:
+      reseed:
+        description: '清空示範資料庫並重新放入假資料'
+        type: boolean
+        default: false
+
+jobs:
+  deploy:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: demo
+    env:
+      CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '20'
+      - name: 檢查程式語法
+        run: cp _worker.js /tmp/w.mjs && node -e "import('/tmp/w.mjs').then(()=>console.log('ok'))"
+      - name: 建立資料表
+        run: npx --yes wrangler@3 d1 execute clockin-demo-db --remote --file ../worker/schema.sql
+      - name: 放入假資料（資料庫是空的、或手動要求重來時）
+        run: |
+          if [ "${{ inputs.reseed }}" = "true" ]; then
+            npx --yes wrangler@3 d1 execute clockin-demo-db --remote --command "DELETE FROM pings; DELETE FROM requests; DELETE FROM schedule; DELETE FROM devices; DELETE FROM employees; DELETE FROM staff; DELETE FROM sites; DELETE FROM shifts; DELETE FROM dept_map; DELETE FROM reports; DELETE FROM idv; DELETE FROM settings; DELETE FROM audit;"
+          fi
+          python3 make_seed.py
+          N=$(npx --yes wrangler@3 d1 execute clockin-demo-db --remote --json --command "SELECT COUNT(*) AS n FROM sites" | python3 -c "import sys,json;print(json.load(sys.stdin)[0]['results'][0]['n'])")
+          echo "sites=$N"
+          if [ "$N" = "0" ]; then npx --yes wrangler@3 d1 execute clockin-demo-db --remote --file seed.sql; fi
+      - name: 部署到 Cloudflare
+        run: npx --yes wrangler@3 deploy

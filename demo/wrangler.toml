@@ -1,0 +1,16 @@
+# 洪英夥伴 示範版（clockin-demo）— 只接示範資料庫，不碰正式版
+# 推到 demo 分支會由 .github/workflows/deploy-demo.yml 自動部署
+name = "clockin-demo"
+account_id = "8f4428c7b0554ba455b7aaf6007cd4fc"
+main = "_worker.js"
+compatibility_date = "2025-01-01"
+workers_dev = true
+
+[vars]
+ADMIN_KEY = "demo2026"
+ID_SALT = "demo-only"
+
+[[d1_databases]]
+binding = "DB"
+database_name = "clockin-demo-db"
+database_id = "cf691fe0-886d-4c73-bc68-96a91cfd2153"
