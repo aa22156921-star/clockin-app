@@ -14,3 +14,6 @@ ID_SALT = "demo-only"
 binding = "DB"
 database_name = "clockin-demo-db"
 database_id = "cf691fe0-886d-4c73-bc68-96a91cfd2153"
+
+[triggers]
+crons = ["*/15 * * * *"]

@@ -46,7 +46,12 @@ rep('碧波白', '松濤苑')
 rep("'https://hr-scan.aa22156921.workers.dev/'", "'/admin#demo'", 1, both=False)
 rep('https://honyingsecurity.aa22156921.workers.dev/?openExternalBrowser=1', '/', 1, both=False)
 # 7. 不跑排程（LINE 佇列、人易對齊）
-rep('async scheduled(event, env, ctx) {', 'async scheduled(event, env, ctx) {\n    return;', 1, both=False)
+rep('async scheduled(event, env, ctx) {', 'async scheduled(event, env, ctx) {\n    return demoTick(env);', 1, both=False)
+# 7b. 不顯示正式版寫給同仁的「介面更新」公告
+rep('<div id="news" role="status" aria-live="polite"></div>', '<div id="news" role="status" aria-live="polite" style="display:none!important"></div>', 1, both=False)
+# 8. 示範版的排程：每 15 分鐘補上假員工今天的打卡
+s = s.replace('\nexport {', (root / 'demo/demo_tick.js').read_text(encoding='utf-8') + '\nexport {', 1)
+assert 'async function demoTick' in s
 
 (root / 'demo/_worker.js').write_text(s, encoding='utf-8')
 print('ok', len(s))
