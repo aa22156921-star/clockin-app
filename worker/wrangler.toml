@@ -26,3 +26,9 @@ binding = "AI"
 # 每天台灣時間 06:00 新增帳號對齊（UTC 22:00）
 [triggers]
 crons = ["0 22 * * *", "*/10 * * * *"]
+
+# 人事資料後台資料庫（共用員編號碼 no_seq，自動出編用）
+[[d1_databases]]
+binding = "NOS"
+database_name = "hr-database"
+database_id = "4635dd99-304b-41bb-9d00-f1ed5b8cfa9b"

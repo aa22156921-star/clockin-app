@@ -6471,6 +6471,38 @@ async function profileForm(env, emp) {
   };
 }
 __name(profileForm, "profileForm");
+/* 員編規則（陳軒朋 11/30 訂，與人事資料後台共用號碼）：職務決定字首，新號從 600 起、各字首各自往下編。
+   號碼計數放在人事資料後台的 hr-database.no_seq（綁定 NOS），兩邊不會撞號；另外也比對打卡系統與人易名冊已用的最大號。 */
+var NO_RULES = [
+  ["ccx", /秘書|財秘|行秘/], ["cct", /總幹事|社區經理/], ["w", /機動/], ["t", /夜班|安管/],
+  ["q", /總公司|內勤|協理|幹部|經理|襄理|行政|督導|會計|人資|助理|專員|主任|處長|副總/], ["x", /日班|保全|管理員|特勤|警衛|門禁/]
+];
+function noPrefix(title) { for (const r of NO_RULES) if (r[1].test(String(title || ""))) return r[0]; return ""; }
+__name(noPrefix, "noPrefix");
+async function allocEmpNo(env, p) {
+  let hi = 599;
+  if (env.NOS) { try { const r = await env.NOS.prepare("SELECT last FROM no_seq WHERE prefix = ?").bind(p).first(); if (r) hi = Math.max(hi, +r.last || 0); } catch (x) { } }
+  for (const q of ["SELECT emp_no AS n FROM employees WHERE lower(emp_no) LIKE ?", "SELECT emp_no AS n FROM staff WHERE lower(emp_no) LIKE ?"]) {
+    try { for (const r of (await env.DB.prepare(q).bind(p + "%").all()).results) { const m = String(r.n || "").toLowerCase().match(/^([a-z]+)(\d+)$/); if (m && m[1] === p && +m[2] < 5000) hi = Math.max(hi, +m[2]); } } catch (x) { }
+  }
+  const n = hi + 1;
+  if (env.NOS) { try { await env.NOS.prepare("INSERT INTO no_seq (prefix, last, updated_at) VALUES (?, ?, ?) ON CONFLICT(prefix) DO UPDATE SET last = MAX(last, excluded.last), updated_at = excluded.updated_at").bind(p, n, twDate(Date.now()) + " 打卡系統自動出編").run(); } catch (x) { } }
+  return p + n;
+}
+__name(allocEmpNo, "allocEmpNo");
+/* 沒有員編、姓名完整、職稱對得到規則 → 直接給號；回傳新員編或 "" */
+async function autoEmpNo(env, empId, title, by) {
+  const e = await env.DB.prepare("SELECT id, name, emp_no FROM employees WHERE id = ?").bind(empId).first();
+  if (!e || String(e.emp_no || "").trim() || /測試|○|\(\d\)$/.test(e.name || "")) return "";
+  const p = noPrefix(title);
+  if (!p) return "";
+  const no = await allocEmpNo(env, p);
+  const r = await env.DB.prepare("UPDATE employees SET emp_no = ? WHERE id = ? AND (emp_no IS NULL OR emp_no = '')").bind(no, e.id).run();
+  if (!r.meta || !r.meta.changes) return "";
+  await audit(env, by || "系統自動出編", "自動出編", e.name + "：" + no + "（職稱「" + title + "」→ " + p + "）");
+  return no;
+}
+__name(autoEmpNo, "autoEmpNo");
 async function apiProfile(req, env) {
   const emp = await currentEmployee(req, env);
   if (!emp || !emp.active)
@@ -6532,7 +6564,10 @@ async function apiProfile(req, env) {
   const s = await DB.prepare("SELECT id FROM sites WHERE name = ? AND active = 1").bind(v.site).first();
   await DB.prepare("UPDATE employees SET need_profile = 0, site_id = COALESCE(site_id, ?) WHERE id = ?").bind(s ? s.id : null, emp.id).run();
   await audit(env, emp.name, "\u586B\u5BEB\u57FA\u672C\u8CC7\u6599", v.dept + "\uFF0F" + v.title + "\uFF0F" + v.site);
-  if (!String(emp.emp_no || "").trim()) {
+  const newNo = String(emp.emp_no || "").trim() ? "" : await autoEmpNo(env, emp.id, v.title, emp.name + "（填寫基本資料）");
+  if (newNo)
+    await DB.prepare("INSERT INTO admin_notices (ms, title, body, to_emp_nos, source, read_json) VALUES (?, ?, ?, ?, ?, '{}')").bind(now, "自動出編：" + emp.name + " " + newNo, emp.name + "　" + v.dept + "／" + v.title + "／" + v.site + "\n已依員編規則給號 " + newNo + "；NUEIP 尚未建帳號，請到人易建立。\n若此人其實已有人易員編（例如名字打錯字），請在後台改回原員編。", "Q103", "自動出編#" + emp.id).run();
+  if (!newNo && !String(emp.emp_no || "").trim()) {
     const dup = await DB.prepare("SELECT 1 FROM admin_notices WHERE source = ? LIMIT 1").bind("\u65B0\u4EBA\u767B\u9304#" + emp.id).first();
     if (!dup)
       await DB.prepare("INSERT INTO admin_notices (ms, title, body, to_emp_nos, source, read_json) VALUES (?, ?, ?, ?, ?, '{}')").bind(now, "\u65B0\u4EBA\u767B\u9304\uFF1A" + emp.name, emp.name + "\u3000" + v.dept + "\uFF0F" + v.title + "\uFF0F" + v.site + "\n\u624B\u6A5F " + v.phone + (hire ? "\u3000\u5230\u8077 " + hire : "") + "\n\u4EBA\u6613\u67E5\u7121\u6B64\u4EBA\u3001\u5C1A\u7121\u54E1\u7DE8\uFF0C\u8ACB\u5B89\u6392\u5EFA\u6A94\u8207\u7D66\u865F\u3002", "Q103", "\u65B0\u4EBA\u767B\u9304#" + emp.id).run();
