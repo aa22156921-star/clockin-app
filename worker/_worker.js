@@ -5816,9 +5816,9 @@ async function apiMe(req, env) {
     empNo: emp.emp_no || "",
     canOut: true,
     viewer: !!emp.viewer,
-    canReport: true, isSup: !!sup,
+    canReport: !!sup, isSup: !!sup,
     sites: (await activeSites(env)).map((s) => s.name),
-    reports: true ? (await env.DB.prepare("SELECT ms, type, place, gps_site, gps_addr, lat, lng FROM reports WHERE emp_id = ? AND ms >= ? ORDER BY ms DESC").bind(emp.id, Date.parse(twDate(now) + "T00:00:00Z") - TZ_OFFSET).all()).results.map((r) => ({ time: twClock(r.ms), type: r.type, place: r.place, at: r.gps_site || r.gps_addr || (r.lat != null ? r.lat.toFixed(5) + ", " + r.lng.toFixed(5) : "\u6C92\u6709\u5B9A\u4F4D") })) : void 0,
+    reports: sup ? (await env.DB.prepare("SELECT ms, type, place, gps_site, gps_addr, lat, lng FROM reports WHERE emp_id = ? AND ms >= ? ORDER BY ms DESC").bind(emp.id, Date.parse(twDate(now) + "T00:00:00Z") - TZ_OFFSET).all()).results.map((r) => ({ time: twClock(r.ms), type: r.type, place: r.place, at: r.gps_site || r.gps_addr || (r.lat != null ? r.lat.toFixed(5) + ", " + r.lng.toFixed(5) : "\u6C92\u6709\u5B9A\u4F4D") })) : void 0,
     now,
     windowMin: WINDOW_MIN,
     upcoming,
@@ -6067,7 +6067,7 @@ async function checkId(env, name, idRaw, ip) {
   return { name, ok: true, created: true };
 }
 __name(checkId, "checkId");
-var SUP_TITLE_RE = /經理|協理|襄理|督導|副理|幹部|主任|主管|處長|總經理|營運長|技術長|管理長/;
+var SUP_TITLE_RE = /副總|經理|協理|襄理|督導|副理|幹部|主任|主管|處長|總經理|營運長|技術長|管理長/;
 var SUP_DEPT_RE = /幹部|內勤|後勤|總管理處|財務|稽核|行政|人資|董事長/;
 async function supReason(DB, emp) {
   if (emp.supervisor === 0)
@@ -6115,7 +6115,7 @@ async function apiReport(req, env) {
     return json({ error: "\u9019\u652F\u624B\u6A5F\u9084\u6C92\u7D81\u5B9A" }, 401);
   if (await profileMissing(env, emp))
     return NEED_PF();
-  if (false)
+  if (!await supReason(env.DB, emp))
     return json({ error: "\u4F60\u7684\u8077\u52D9\u6C92\u6709\u958B\u653E\u5831\u73ED\uFF0C\u8ACB\u806F\u7D61\u7BA1\u7406\u54E1" }, 403);
   const b = await body(req);
   if (!b)
