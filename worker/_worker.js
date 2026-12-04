@@ -1635,6 +1635,9 @@ var ADMIN_HTML = `<!DOCTYPE html>
 
     <!-- \u7D50\u7B97\u7CFB\u7D71 -->
     <section class="sec" id="s-pay">
+      <div class="card"><div class="row"><b style="font-size:16px">試算到今日</b><button class="primary" id="ptLoad">計算</button><button id="ptXlsx">匯出 Excel</button><span class="muted" id="ptSum"></span></div>
+        <p class="muted" style="margin:6px 0">內勤＝月薪 ÷ 當月天數 × 本月已過天數。保全＝月薪（沒填用 38,200）÷ 20 × 本月出勤班數（打卡系統或人易有上班卡的天數）；超過 20 班的部分按個人約定日額，沒設就用同一班價。只是試算，不會寫入薪資。</p>
+        <div class="scroll" id="ptBox" style="display:none"><table><thead><tr><th>類別</th><th>部門</th><th>姓名</th><th>員編</th><th>月薪（來源）</th><th>天數／班數</th><th>超過 20 班</th><th>超過的日額</th><th>試算到今日</th><th>算式</th></tr></thead><tbody id="ptRows"></tbody></table></div></div>
       <div class="row" style="display:none"><button id="pyTabLv">\u85AA\u8CC7\u7D1A\u8DDD</button><button id="pyTabCa">\u6838\u7B97</button></div>
       <div class="card"><div class="row">
         <label>\u6708\u4EFD<select id="pyPeriod"></select></label>
@@ -2909,6 +2912,29 @@ var ADMIN_HTML = `<!DOCTYPE html>
 
   // ---------- \u532F\u5165 ----------
   var parsed = null, rawRows = null;
+  var PT = null;
+  $('ptLoad').onclick = function () {
+    $('ptSum').textContent = '計算中…';
+    api('/pay-today').then(function (d) {
+      PT = d; $('ptBox').style.display = ''; var tb = $('ptRows'); tb.innerHTML = '';
+      $('ptSum').textContent = d.month + '（1～' + d.day + ' 日，當月 ' + d.dim + ' 天）共 ' + d.rows.length + ' 人，合計 ' + d.total.toLocaleString() + ' 元';
+      d.rows.forEach(function (r) {
+        var tr = el('tr'); [r.kind, r.dept, r.name, r.empNo, r.base.toLocaleString() + '（' + r.baseSrc + '）', r.n, r.over || ''].forEach(function (v) { tr.appendChild(el('td', String(v))); });
+        var tdr = el('td');
+        if (r.kind === '保全') { var inp = el('input'); inp.type = 'number'; inp.style.width = '80px'; inp.value = r.rate; inp.title = '超過 20 班時每班的約定日額'; inp.onchange = function () { api('/pay-today/rate', { emp_no: r.empNo, rate: inp.value }).then(function () { $('ptLoad').click(); }).catch(function (x) { alert(x.message); }); }; tdr.appendChild(inp); }
+        tr.appendChild(tdr); var tp = el('td', r.pay.toLocaleString()); tp.style.textAlign = 'right'; tr.appendChild(tp); tr.appendChild(el('td', r.how)); tb.appendChild(tr);
+      });
+    }).catch(function (x) { $('ptSum').textContent = x.message; });
+  };
+  $('ptXlsx').onclick = function () {
+    if (!PT) { alert('先按「計算」'); return; }
+    loadXLSX().then(function () {
+      var rows = [['試算到今日', PT.month + '（1～' + PT.day + ' 日）'], [], ['類別', '部門', '姓名', '員編', '月薪', '月薪來源', '天數／班數', '超過20班', '超過的日額', '試算到今日', '算式']];
+      PT.rows.forEach(function (r) { rows.push([r.kind, r.dept, r.name, r.empNo, r.base, r.baseSrc, r.n, r.over, r.rate == null ? '' : r.rate, r.pay, r.how]); });
+      rows.push([], ['', '', '合計', '', '', '', '', '', '', PT.total]);
+      var wb = XLSX.utils.book_new(); XLSX.utils.book_append_sheet(wb, XLSX.utils.aoa_to_sheet(rows), '試算到今日'); XLSX.writeFile(wb, '薪資試算到今日_' + PT.today + '.xlsx');
+    });
+  };
   function loadXLSX() {
     if (window.XLSX) return Promise.resolve();
     return new Promise(function (res, rej) { var s = document.createElement('script'); s.src = 'https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js'; s.onload = res; s.onerror = function () { rej(new Error('Excel \u8B80\u53D6\u5143\u4EF6\u8F09\u5165\u5931\u6557\uFF0C\u8ACB\u6539\u7528\u8CBC\u4E0A')); }; document.head.appendChild(s); });
@@ -7791,6 +7817,39 @@ async function adminRoutes(req, env, url, p, M, DB, b) {
     else
       await DB.prepare("INSERT INTO att_review (emp_id, date, kind, minutes, amount, status, note, by, ms) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?) ON CONFLICT(emp_id, date, kind) DO UPDATE SET minutes = excluded.minutes, amount = excluded.amount, status = excluded.status, note = excluded.note, by = excluded.by, ms = excluded.ms").bind(b.emp_id, b.date, b.kind, row.minutes, row.amount, b.status, String(b.note || "").slice(0, 200) || null, "\u7BA1\u7406\u54E1", Date.now()).run();
     await audit(env, "\u7BA1\u7406\u54E1", b.status === "confirmed" ? "\u78BA\u8A8D\u51FA\u52E4\u7570\u5E38" : b.status === "waived" ? "\u51FA\u52E4\u4E0D\u7B97\u7570\u5E38" : "\u51FA\u52E4\u7570\u5E38\u6539\u56DE\u5F85\u78BA\u8A8D", row.name + "\uFF5C" + row.date + "\uFF5C" + row.verdict + (row.minutes ? " " + row.minutes + " \u5206" : "") + (b.note ? "\uFF5C" + b.note : ""));
+    return json({ ok: true });
+  }
+  /* 試算到今日（陳軒朋 12/04）：內勤＝月薪÷當月天數×已過天數；保全＝月薪(預設 38,200)÷20×出勤班數，超過 20 班的部分按個人約定日額（沒設就同一班價） */
+  if (p === "/pay-today" && M === "GET") {
+    const today = twDate(Date.now()), month = today.slice(0, 7), day = +today.slice(8, 10);
+    const dim = new Date(Date.UTC(+month.slice(0, 4), +month.slice(5, 7), 0)).getUTCDate(), t0 = twMs(month + "-01", "00:00");
+    const rates = JSON.parse((await DB.prepare("SELECT v FROM settings WHERE k = 'guard_day_rate'").first() || {}).v || "{}");
+    const emps = (await DB.prepare("SELECT e.id, e.name, e.emp_no, m.dept_name, p.pay_type, p.pay_amount, p.title FROM employees e LEFT JOIN dept_map m ON m.dept_id = e.nueip_dept LEFT JOIN profiles p ON p.emp_id = e.id WHERE e.active = 1").all()).results;
+    const days = new Map(), add = (k, d) => { if (!days.has(k)) days.set(k, new Set()); days.get(k).add(d); };
+    for (const r of (await DB.prepare("SELECT emp_id, ms FROM pings WHERE kind = 'in' AND ms >= ?").bind(t0).all()).results) add("#" + r.emp_id, twDate(r.ms));
+    for (const r of (await DB.prepare("SELECT UPPER(emp_no) AS no, date FROM nueip_diff WHERE date BETWEEN ? AND ? AND nueip_in IS NOT NULL AND nueip_in <> ''").bind(month + "-01", today).all()).results) add(r.no, r.date);
+    const rows = [];
+    for (const e of emps) {
+      const no = String(e.emp_no || "").toUpperCase(), set = new Set([...(days.get("#" + e.id) || []), ...(no && days.get(no) || [])]);
+      const office = e.pay_type === "月薪";
+      if (office) {
+        const amt = +e.pay_amount || 0;
+        rows.push({ name: e.name, empNo: e.emp_no || "", dept: e.dept_name || "", kind: "內勤", base: amt, baseSrc: amt ? "人事資料" : "未填月薪", n: day, over: 0, rate: null, pay: Math.round(amt / dim * day), how: amt ? amt + "÷" + dim + "×" + day : "" });
+      } else {
+        if (!set.size) continue;
+        const base = +e.pay_amount || 38200, per = base / 20, n = set.size, over = Math.max(0, n - 20), rate = +(rates[no] || 0) || Math.round(per);
+        rows.push({ name: e.name, empNo: e.emp_no || "", dept: e.dept_name || "", kind: "保全", base, baseSrc: e.pay_amount ? "人事資料" : "預設", n, over, rate, rateSet: !!rates[no], pay: Math.round(Math.min(n, 20) * per + over * rate), how: base + "÷20×" + Math.min(n, 20) + (over ? "＋" + over + "×" + rate : "") });
+      }
+    }
+    rows.sort((a, b) => a.kind.localeCompare(b.kind) || String(a.dept).localeCompare(String(b.dept)) || a.name.localeCompare(b.name));
+    return json({ month, today, day, dim, rows, total: rows.reduce((t, r) => t + r.pay, 0) });
+  }
+  if (p === "/pay-today/rate" && M === "POST") {
+    const no = String(b.emp_no || "").trim().toUpperCase(), v = Math.round(+b.rate || 0);
+    if (!no) return json({ error: "沒有員編，不能設定日額" }, 400);
+    const rates = JSON.parse((await DB.prepare("SELECT v FROM settings WHERE k = 'guard_day_rate'").first() || {}).v || "{}");
+    if (v > 0) rates[no] = v; else delete rates[no];
+    await DB.prepare("INSERT INTO settings (k, v) VALUES ('guard_day_rate', ?) ON CONFLICT(k) DO UPDATE SET v = excluded.v").bind(JSON.stringify(rates)).run();
     return json({ ok: true });
   }
   if (p === "/att-to-payroll" && M === "POST") {
