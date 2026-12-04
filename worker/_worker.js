@@ -1665,6 +1665,8 @@ var ADMIN_HTML = `<!DOCTYPE html>
         <button class="primary" id="rLoad">\u67E5\u8A62</button>
         <button class="primary" id="rXlsx">\u532F\u51FA Excel</button>
         <button id="rCsv">\u4E0B\u8F09 CSV</button>
+        <button id="rDay">下載今日出勤表</button>
+        <button id="rWeek">下載本週出勤表</button>
         <button class="primary" id="rNue" style="display:none">\u532F\u51FA NUEIP \u6A94</button>
       </div></div>
       <div class="card" style="display:none">
@@ -2712,7 +2714,7 @@ var ADMIN_HTML = `<!DOCTYPE html>
   $('rMonth').onclick = function () { monthOf(); };
   loaders.report = function () {
     var q = '?from=' + $('rFrom').value + '&to=' + ($('rTo').value || $('rFrom').value);
-    api('/report' + q).then(function (d) {
+    return api('/report' + q).then(function (d) {
       var name = $('rName').value.trim(), only = $('rOnly').value;
       var near = function (p, q) { if (p.length !== q.length) return false; var k = 0; for (var i = 0; i < p.length; i++) if (p[i] !== q[i]) k++; return k === 1; };
       var rows = d.report.filter(function (r) { return (!name || r.name.indexOf(name) >= 0 || near(r.name.replace(/\\(.*\\)$/, ""), name)) && (!only || isBad(r)); });
@@ -2738,6 +2740,10 @@ var ADMIN_HTML = `<!DOCTYPE html>
     }).catch(err('rStats'));
   };
   $('rLoad').onclick = loaders.report;
+  /* 快捷：今日／本週（週一到今天）出勤表，查詢後直接匯出 Excel */
+  function quickReport(from) { $('rFrom').value = from; $('rTo').value = today(); $('rName').value = ''; var p = loaders.report(); if (p && p.then) p.then(function () { if (lastReport.length) $('rXlsx').click(); else alert('這段期間沒有出勤資料'); }); }
+  $('rDay').onclick = function () { quickReport(today()); };
+  $('rWeek').onclick = function () { var t = today(), d = new Date(t + 'T12:00:00Z'), back = (d.getUTCDay() + 6) % 7; d.setUTCDate(d.getUTCDate() - back); quickReport(d.toISOString().slice(0, 10)); };
   // \u532F\u51FA Excel\uFF1A\u660E\u7D30\uFF08\u6BCF\u4EBA\u6BCF\u5929\u4E00\u5217\uFF09\uFF0B\u4EBA\u54E1\u7D71\u8A08\uFF08\u6BCF\u4EBA\u4E00\u5217\uFF09
   $('rXlsx').onclick = function () {
     if (!lastReport.length) { alert('\u5148\u6309\u300C\u67E5\u8A62\u300D\u627E\u51FA\u8981\u532F\u51FA\u7684\u8CC7\u6599'); return; }
