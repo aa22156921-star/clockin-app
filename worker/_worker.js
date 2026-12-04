@@ -218,7 +218,7 @@ var EMPLOYEE_HTML = `<!DOCTYPE html>
     <details class="card" id="supCard" style="display:none"><summary style="font-weight:700;font-size:17px;cursor:pointer">\u90E8\u5C6C\u51FA\u52E4\u6D88\u606F <span id="supN" class="muted"></span></summary>
       <div id="supToday" style="display:none;margin:8px 0;font-size:15px"></div>
       <div class="row2" style="margin:8px 0"><button id="supPdfD">今日考勤報表</button><button id="supPdfW">本週考勤報表</button></div>
-      <p class="muted" style="margin:6px 0">\u8FD1 14 \u5929\uFF0812/1 \u8D77\uFF09\uFF0C\u6709\u73ED\u8868\u7684\u90E8\u5C6C\u3002\u6253\u5361\u7CFB\u7D71\u70BA\u4E3B\u3001\u4EBA\u6613\u70BA\u8F14\uFF08\u542B\u88DC\u5361\u3001\u5916\u51FA\u3001\u5831\u73ED\uFF09\uFF1B\u4EBA\u6613\u8CC7\u6599\u532F\u5165\u5F8C\u624D\u5224\u5B9A\uFF0C\u8DDF\u6708\u7D50\u4E00\u81F4\u3002</p>
+      <p class="muted" style="margin:6px 0">只顯示今天（待核准的申請保留到處理完），\u6709\u73ED\u8868\u7684\u90E8\u5C6C\u3002\u6253\u5361\u7CFB\u7D71\u70BA\u4E3B\u3001\u4EBA\u6613\u70BA\u8F14\uFF08\u542B\u88DC\u5361\u3001\u5916\u51FA\u3001\u5831\u73ED\uFF09\uFF1B\u4EBA\u6613\u8CC7\u6599\u532F\u5165\u5F8C\u624D\u5224\u5B9A\uFF0C\u8DDF\u6708\u7D50\u4E00\u81F4\u3002</p>
       <div id="supList"></div></details>
     <details class="card" id="depCard" style="display:none"><summary style="font-weight:700;font-size:17px;cursor:pointer">\u4EE3\u7406\u4EBA</summary><div id="depBody" style="margin-top:8px"></div></details>
     <div class="row2"><button id="btnFix">\u88DC\u5361</button><button id="btnLeave">\u8ACB\u5047</button></div>
@@ -732,7 +732,7 @@ if (/\\bLine\\//i.test(navigator.userAgent) && location.search.indexOf('openExte
         sp.notices.forEach(function (n) { var x = el('div', n.text); x.style.cssText = 'padding:6px 0;border-top:1px solid var(--line);font-size:15px'; var t = el('span', n.kindName, 'tag ' + (n.kind === 'late' ? 't-pending' : 't-rejected')); t.style.marginRight = '6px'; x.insertBefore(t, x.firstChild); sl.appendChild(x); });
         sp.reqs.forEach(function (r) { var x = el('div', r.name + '\u3000' + r.kindName + '\uFF1A' + r.text); x.style.cssText = 'padding:6px 0;border-top:1px solid var(--line);font-size:15px'; var t = el('span', r.statusName, 'tag t-' + r.status); t.style.marginLeft = '6px'; x.appendChild(t); sl.appendChild(x); });
         var tdy = sp.today, te = $('supToday'); te.style.display = tdy ? '' : 'none'; if (tdy) { te.textContent = '\u4ECA\u65E5\uFF08' + tdy.date.slice(5).replace('-', '/') + '\uFF09\u5DF2\u6253\u5361 ' + tdy.punched + ' / ' + tdy.total + ' \u4EBA\u30FB\u8ACB\u5047 ' + tdy.leave.length + ' \u4EBA' + (tdy.leave.length ? '\uFF08' + tdy.leave.join('\u3001') + '\uFF09' : '') + '\u30FB\u6709\u6392\u73ED\u672A\u6253\u5361 ' + tdy.miss.length + ' \u4EBA' + (tdy.miss.length ? '\uFF1A' + tdy.miss.join('\u3001') : ''); }
-        if (!sp.notices.length && !sp.reqs.length) sl.appendChild(el('div', '\u8FD1 14 \u5929\u6C92\u6709\u9072\u5230\u3001\u7121\u4E0A\u73ED\u5361\u6216\u7533\u8ACB\u3002', 'muted'));
+        if (!sp.notices.length && !sp.reqs.length) sl.appendChild(el('div', '今天沒有遲到、無上班卡或申請。', 'muted'));
       }
       var dp = d.deputy, db = $('depBody'); $('depCard').style.display = 'none'; // \u4EE3\u7406\u4EBA\u4E0D\u5728\u9996\u9801\u986F\u793A\uFF08\u9673\u8ED2\u670B 12/01\uFF09
       if (dp) {
@@ -4169,7 +4169,7 @@ __name(supNoticeCalc, "supNoticeCalc");
 async function supFeed(env, me) {
   const DB = env.DB, today = twDate(Date.now());
   const sf = (await DB.prepare("SELECT v FROM settings WHERE k = 'sup_notice_from'").first() || {}).v || SUP_NOTICE_FROM;
-  let from = addDays(today, -13);
+  let from = today; /* 只顯示今天（陳虹村反映太多，陳軒朋 12/04）；待核准的申請保留到處理完 */
   if (from < sf)
     from = sf;
   const last = Number((await DB.prepare("SELECT v FROM settings WHERE k = 'sup_notice_ms'").first() || {}).v || 0);
@@ -4177,7 +4177,7 @@ async function supFeed(env, me) {
     await supNoticeCalc(env, "app").catch(() => {
     });
   const notes = (await DB.prepare("SELECT n.emp_id, n.date, n.kind, n.minutes, n.text FROM sup_notice n WHERE n.date BETWEEN ? AND ? ORDER BY n.date DESC").bind(from, today).all()).results;
-  const reqs = (await DB.prepare(`SELECT ${REQ_COLS} FROM requests r JOIN employees e ON e.id = r.emp_id WHERE r.kind IN ('leave', 'punch') AND r.emp_id <> ? AND (r.date >= ? OR r.created_ms >= ?) ORDER BY r.id DESC LIMIT 300`).bind(me.id, from, twMs(from, "00:00")).all()).results;
+  const reqs = (await DB.prepare(`SELECT ${REQ_COLS} FROM requests r JOIN employees e ON e.id = r.emp_id WHERE r.kind IN ('leave', 'punch') AND r.emp_id <> ? AND (r.date >= ? OR r.created_ms >= ? OR r.status = 'pending') ORDER BY r.id DESC LIMIT 300`).bind(me.id, from, twMs(from, "00:00")).all()).results;
   const mineSet = await myApprovees(env, me), mine = /* @__PURE__ */ __name(async (id) => mineSet.has(id), "mine");
   const out = { notices: [], reqs: [] };
   for (const n of notes)
@@ -5819,7 +5819,7 @@ async function apiNotices(req, env) {
     }
     return json({ ok: true });
   }
-  const rows = (await env.DB.prepare("SELECT id, ms, title, body, to_emp_nos, source, read_json FROM admin_notices WHERE ms >= ? ORDER BY ms DESC LIMIT 100").bind(Date.now() - 30 * 864e5).all()).results.filter(mine);
+  const rows = (await env.DB.prepare("SELECT id, ms, title, body, to_emp_nos, source, read_json FROM admin_notices WHERE ms >= ? ORDER BY ms DESC LIMIT 100").bind(Date.now() - 30 * 864e5).all()).results.filter(mine).filter((r) => r.ms >= Date.now() - 864e5 || !String(r.read_json || "").includes('"' + no + '"'));
   return json({ items: rows.map((r) => {
     let rd = {};
     try {
