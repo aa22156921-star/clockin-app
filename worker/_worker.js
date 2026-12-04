@@ -665,7 +665,7 @@ if (/\\bLine\\//i.test(navigator.userAgent) && location.search.indexOf('openExte
         var tt = el('b', x.title); if (x.read) tt.style.fontWeight = 'normal'; t.appendChild(tt); t.appendChild(el('span', '\u3000' + x.when, 'muted'));
         var bd = el('div', x.body); bd.style.cssText = 'display:none;white-space:pre-wrap;margin-top:6px;font-size:15px';
         d1.appendChild(t); d1.appendChild(bd);
-        d1.onclick = function () { bd.style.display = bd.style.display === 'none' ? 'block' : 'none';
+        d1.onclick = function () { if (x.go === 'appr') { var ac = $('apprCard'); if (ac && ac.style.display !== 'none') { $('ntcCard').open = false; ac.scrollIntoView({ behavior: 'smooth', block: 'start' }); } else { loadMy(); } return; } bd.style.display = bd.style.display === 'none' ? 'block' : 'none';
           if (!x.read) { x.read = true; dot.textContent = ''; tt.style.fontWeight = 'normal'; un--; $('ntcN').textContent = un > 0 ? '\u672A\u8B80 ' + un : '';
             api('/api/notices', { method: 'POST', body: JSON.stringify({ id: x.id }) }); } };
         box.appendChild(d1);
@@ -5820,7 +5820,19 @@ async function apiNotices(req, env) {
     return json({ ok: true });
   }
   const rows = (await env.DB.prepare("SELECT id, ms, title, body, to_emp_nos, source, read_json FROM admin_notices WHERE ms >= ? ORDER BY ms DESC LIMIT 100").bind(Date.now() - 30 * 864e5).all()).results.filter(mine).filter((r) => r.ms >= Date.now() - 864e5 || !String(r.read_json || "").includes('"' + no + '"'));
-  return json({ items: rows.map((r) => {
+  /* 有待我核准時，通知最上面放一則（陳軒朋 12/04），點了跳到「待我核准」 */
+  const top = [];
+  if (emp.nueip_uid) {
+    try {
+      const pend = (await env.DB.prepare("SELECT emp_id FROM requests WHERE status = 'pending' AND emp_id <> ? LIMIT 300").bind(emp.id).all()).results;
+      if (pend.length) {
+        const ms = await myApprovees(env, emp), n = pend.filter((r) => ms.has(r.emp_id)).length;
+        if (n) top.push({ id: "appr", when: "現在", title: "待我核准 " + n + " 筆", body: "點這裡到「待我核准」處理（請假、補卡）。", read: false, go: "appr" });
+      }
+    } catch (x) {
+    }
+  }
+  return json({ items: top.concat(rows.map((r) => {
     let rd = {};
     try {
       rd = JSON.parse(r.read_json || "{}") || {};
@@ -5828,7 +5840,7 @@ async function apiNotices(req, env) {
       rd = {};
     }
     return { id: r.id, when: twDate(r.ms).slice(5) + " " + twClock(r.ms), title: r.title, body: r.body, read: !!rd[no] };
-  }) });
+  })) });
 }
 __name(apiNotices, "apiNotices");
 async function apiMyAttendance(req, env, url) {
