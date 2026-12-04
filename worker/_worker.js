@@ -395,7 +395,7 @@ var EMPLOYEE_HTML = `<!DOCTYPE html>
       <label class="pfR" style="display:none"><span>Email</span><input id="pfEmail" type="email" inputmode="email" maxlength="80" autocomplete="email" placeholder="\u53EF\u4E0D\u586B"></label>
       <div class="pfH">\u4EFB\u8077\u8CC7\u6599</div>
       <label class="pfR" style="display:none"><span>\u90E8\u9580</span><input id="pfDept" maxlength="40" list="pfDepts" placeholder="\u4F8B\uFF1A\u4E00\u8655\u4EBA\u54E1"></label>
-      <label class="pfR"><span>職位<i>*</i></span><input id="pfTitle" maxlength="30" placeholder="例：保全、總幹事、督導"></label>
+      <label class="pfR"><span>職位<i>*</i></span><input id="pfTitle" maxlength="30" placeholder="例：日班保全、夜班保全、總幹事、秘書"></label>
       <label class="pfR"><span>案場或部處<i>*</i></span><input id="pfSite" maxlength="40" list="pfSites" placeholder="例：碧波白、一處(幹部)"></label>
       <label class="pfR" style="display:none"><span>\u5165\u8077\u65E5</span><input id="pfHire" type="date"></label>
       <label class="pfR" style="display:none"><span>\u4ECA\u5E74\u5DF2\u4F11\u7279\u4F11</span><input id="pfAl" inputmode="decimal" maxlength="4" placeholder="\u5929\uFF08\u6C92\u4F11\u904E\u586B 0\uFF09"></label>
@@ -9696,6 +9696,7 @@ body.night .dayonly{display:none} body.day .nightonly{display:none}
       if (typeof d.now === 'number') skew = d.now - Date.now();
       tick();
       if (d.disabled) { me = null; $('cName').textContent = ''; $('who').textContent = '這張卡已停用'; $('h1').textContent = '這張卡已停用'; $('h2').textContent = '請洽管理處'; miniRows(); return; }
+      if (d.bound && d.needProfile) { location.replace('/'); return; } /* 還沒員編的新同仁先到功能頁填案場＋職位 */
       if (d.bound) { me = d; $('cName').textContent = d.name; $('who').textContent = d.name + (d.empNo ? '　' + d.empNo : ''); }
       else { me = null; $('cName').textContent = ''; $('who').textContent = '新的卡'; }
       hints(); return loadAtt();
@@ -9709,8 +9710,13 @@ body.night .dayonly{display:none} body.day .nightonly{display:none}
 </html>
 `;
 
-// 打卡不再要求先填人員資料（資料由人事補齊，不是同仁的責任）
-profileMissing = async function () { return false; };
+// 打卡不再要求先填完整人員資料（資料由人事補齊）。
+// 例外（陳軒朋 12/04，以後的流程）：還沒有員編的新同仁，打開就先填「案場＋職位」，填完系統照職位自動給編號；已有員編的同仁不受影響
+profileMissing = async function (env, emp) {
+  if (!emp || String(emp.emp_no || "").trim() || /測試/.test(emp.name || "")) return false;
+  try { if ((await env.DB.prepare("SELECT pf_skip FROM employees WHERE id = ?").bind(emp.id).first() || {}).pf_skip) return false; } catch (e) { }
+  return !await env.DB.prepare("SELECT 1 FROM profiles WHERE emp_id = ? AND title IS NOT NULL AND title <> '' AND ((site IS NOT NULL AND site <> '') OR (dept IS NOT NULL AND dept <> ''))").bind(emp.id).first();
+};
 async function hysSupPayslip(req, env) {
   const emp = await currentEmployee(req, env);
   if (!emp || !emp.active) return json({ ok: false, error: "請先綁定" }, 401);
