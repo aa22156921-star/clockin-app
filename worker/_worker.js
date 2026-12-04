@@ -9086,8 +9086,8 @@ body.night .dayonly{display:none} body.day .nightonly{display:none}
    <span class="abs" style="left:23px;top:-4px;width:9px;height:9px;border-radius:50%;background:#1a1a1a"></span>
    <div style="position:relative;width:230px;border-radius:30px 30px 22px 22px;background:linear-gradient(90deg,#0b0b0b,#1c1c1c 40%,#121212);box-shadow:inset 2px 0 0 #333,0 24px 44px rgba(0,0,0,.7);padding:16px 16px 18px;display:flex;flex-direction:column;gap:12px">
     <div style="align-self:center;width:84px;height:30px;border-radius:10px;background:radial-gradient(circle,#4a4a4a 1.3px,transparent 1.6px) 0 0/6px 6px,#1e1e1e;box-shadow:inset 0 2px 4px rgba(0,0,0,.8)"></div>
-    <div id="lcd" class="dot" style="height:150px;border-radius:4px;background:#9FB28A;box-shadow:inset 0 0 0 4px #2a2a2a,inset 0 0 0 6px #7E8F6C,inset 0 4px 10px rgba(0,0,0,.25);padding:12px 14px;font-size:15px;line-height:21px;color:#1E2A1A;white-space:pre-line"></div>
-    <div style="text-align:center;font-size:10px;letter-spacing:5px;color:#8C8C8C">HYS</div>
+    <div id="lcd" class="dot" style="height:150px;overflow-y:auto;overscroll-behavior:contain;border-radius:4px;background:#9FB28A;box-shadow:inset 0 0 0 4px #2a2a2a,inset 0 0 0 6px #7E8F6C,inset 0 4px 10px rgba(0,0,0,.25);padding:12px 14px;font-size:15px;line-height:21px;color:#1E2A1A;white-space:pre-line"></div>
+    <div id="lcdHint" style="text-align:center;font-size:10px;letter-spacing:5px;color:#8C8C8C">HYS</div>
     <input id="pSay" class="dot" maxlength="60" placeholder="說說你現在在哪…" style="display:none;flex:none;height:44px;border:none;border-radius:4px;background:#B5C6A0;box-shadow:inset 0 0 0 2px #7E8F6C;padding:0 10px;font-size:15px;color:#1E2A1A;outline:none">
     <div style="display:grid;grid-template-columns:1fr 1fr;gap:10px"><button class="btn" id="pCall" style="min-height:44px;border:none;background:#2E2E2E;color:#7FD18E;box-shadow:inset 0 -3px 0 #000">通話</button><button class="btn" id="pEnd" style="min-height:44px;border:none;background:#2E2E2E;color:#F08A80;box-shadow:inset 0 -3px 0 #000">結束</button></div>
     <div id="keys" style="display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px"></div>
@@ -9597,7 +9597,20 @@ body.night .dayonly{display:none} body.day .nightonly{display:none}
       default: return presult;
     }
   }
-  function drawLcd() { var big = (st === 'menu' && apv) || st === 'apl' || st === 'apok' || st === 'apno'; $('lcd').style.fontSize = big ? '13px' : ''; $('lcd').style.lineHeight = big ? '18px' : ''; $('lcd').textContent = lcd(); var s = SAY[st]; $('pSay').style.display = s ? '' : 'none'; if (s) $('pSay').placeholder = s; }
+  function drawLcd() { var big = (st === 'menu' && apv) || st === 'apl' || st === 'apok' || st === 'apno'; $('lcd').style.fontSize = big ? '13px' : ''; $('lcd').style.lineHeight = big ? '18px' : ''; $('lcd').textContent = lcd(); $('lcd').scrollTop = 0; lcdHint(); var s = SAY[st]; $('pSay').style.display = s ? '' : 'none'; if (s) $('pSay').placeholder = s; }
+  /* 畫面字多（手機字體放大）時下面會被切掉：8 往下、2 往上（陳虹村 12/04 反映）；選單和輸入數字時 2 有別的用途，只用 8 看下面、到底再按回到最上面 */
+  var LCD_NUM = { menu: 1, sub: 1, date: 1, days: 1, ott: 1, otd: 1 };
+  function lcdMore() { var l = $('lcd'); return l.scrollHeight > l.clientHeight + 2; }
+  function lcdHint() { var h = $('lcdHint'), more = lcdMore(); h.textContent = !more ? 'HYS' : (st === 'menu' || st === 'sub') ? '▼ 按 8 看下面' : '▼ 8 往下　2 往上 ▲'; h.style.letterSpacing = more ? '1px' : '5px'; h.style.color = more ? '#C9D6B5' : '#8C8C8C'; }
+  function lcdScroll(k) {
+    if (!lcdMore()) return false;
+    var l = $('lcd'), step = 36, atEnd = l.scrollTop + l.clientHeight >= l.scrollHeight - 2;
+    if (st === 'menu' || st === 'sub') { if (k !== '8') return false; l.scrollTop = atEnd ? 0 : l.scrollTop + step; return true; }
+    if (LCD_NUM[st]) return false;
+    if (k === '8') { l.scrollTop += step; return true; }
+    if (k === '2') { l.scrollTop -= step; return true; }
+    return false;
+  }
   function say(next) { var v = $('pSay').value.trim(); if (v.length < 2) { $('pSay').focus(); return null; } $('pSay').value = ''; return v; }
   function ring() { var a = ac(); if (!a) return; [0, 1.2].forEach(function (o) { [440, 480].forEach(function (f) { var os = a.createOscillator(), g = a.createGain(); os.frequency.value = f; g.gain.setValueAtTime(.03, a.currentTime + o); g.gain.setValueAtTime(0, a.currentTime + o + .8); os.connect(g); g.connect(a.destination); os.start(a.currentTime + o); os.stop(a.currentTime + o + .85); }); }); }
   function beepKey() { var a = ac(); if (!a) return; var os = a.createOscillator(), g = a.createGain(); os.frequency.value = 1400; g.gain.value = .04; os.connect(g); g.connect(a.destination); os.start(); os.stop(a.currentTime + .06); }
@@ -9606,6 +9619,7 @@ body.night .dayonly{display:none} body.day .nightonly{display:none}
   $('keys').innerHTML = ['1', '2', '3', '4', '5', '6', '7', '8', '9', '*', '0', '#'].map(function (k) { return '<button class="key" data-k="' + k + '">' + k + '</button>'; }).join('');
   [].forEach.call(document.querySelectorAll('.key'), function (b) { b.onclick = function () {
     var k = b.getAttribute('data-k'); beepKey();
+    if ((k === '8' || k === '2') && lcdScroll(k)) return;
     if (k === '*') { st = 'menu'; kind = null; dig = ''; ndays = 1; tt = ''; $('pSay').value = ''; return drawLcd(); }
     if (st === 'menu') {
       if (k === '1') st = 'r5';
