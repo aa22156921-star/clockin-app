@@ -1534,6 +1534,10 @@ var ADMIN_HTML = `<!DOCTYPE html>
 
     <!-- \u64CD\u4F5C\u7D00\u9304 -->
     <section class="sec" id="s-staff">
+      <details class="card" id="hdCard"><summary style="font-weight:700;cursor:pointer">人事資料比對（每週五與人事資料後台互補） <span class="muted" id="hdN"></span></summary>
+        <p class="muted" style="margin:6px 0">每週五早上 6 點：兩邊一邊空白就補過去，兩邊都有但不一樣的列在這裡（不會自動改、不刪資料）；打卡系統有、人事資料後台沒有的在職員工會新增過去。</p>
+        <div class="row"><button id="hdLoad">重新整理</button><button class="primary" id="hdNow">立即同步（10 分鐘內執行）</button><span class="msg" id="hdMsg"></span></div>
+        <div class="scroll"><table><thead><tr><th>員編</th><th>姓名</th><th>欄位</th><th>人事資料後台</th><th>打卡系統</th><th>發現日</th></tr></thead><tbody id="hdRows"></tbody></table></div></details>
       <div class="card"><div class="row"><input id="stQ" placeholder="\u641C\u5C0B\u59D3\u540D\u3001\u54E1\u7DE8\u3001\u6848\u5834\u3001\u8077\u7A31" style="min-width:220px"><button class="primary" id="stLoad">\u91CD\u65B0\u6574\u7406</button>
         <button id="stMerge">\u540D\u518A\u5C0D\u61C9\u54E1\u5DE5</button><button id="stCsv" title="\u540D\u518A\u5168\u90E8\u6B04\u4F4D\uFF0B\u5E33\u865F\u3001\u7D81\u5B9A\u3001\u8FFD\u8E64\u3001\u6392\u73ED\u3001\u6700\u8FD1\u5B9A\u4F4D">\u532F\u51FA\u5B8C\u6574\u6E05\u518A\uFF08Excel\uFF09</button><span class="muted" id="stMsg"></span></div>
         <p class="muted" style="margin:8px 0 0">\u6BCF\u5929\u65E9\u4E0A\u5F9E NUEIP \u8907\u88FD\u4E00\u4EFD\uFF08\u54E1\u7DE8\u3001\u59D3\u540D\u3001\u90E8\u9580\u3001\u8077\u7A31\u3001\u5230\u8077\u65E5\uFF09\uFF0C\u53EA\u8B80\u4E0D\u6539 NUEIP\u3002\u54E1\u5DE5\u6253\u958B\u6253\u5361\u53EA\u8981\u8F38\u5165\u59D3\u540D\uFF1B\u540D\u518A\u88E1\u540C\u540D\u53EA\u6709\u4E00\u4F4D\u5C31\u81EA\u52D5\u5E36\u5165\u54E1\u7DE8\uFF0C\u5C0D\u4E0D\u5230\u7684\u6703\u5217\u5728\u4E0B\u9762\u300C\u5F85\u88DC\u54E1\u7DE8\u300D\u3002</p>
@@ -2678,6 +2682,13 @@ var ADMIN_HTML = `<!DOCTYPE html>
     });
   };
   $('stLoad').onclick = loaders.staff;
+  var HD_F = { phone: '電話', email: 'Email', addr: '地址', start: '到職日', site: '案場', salary: '薪資', ins: '投保' };
+  function hdLoad() { api('/hr-diff').then(function (d) { var tb = $('hdRows'); tb.innerHTML = ''; $('hdN').textContent = d.rows.length ? '（不一樣 ' + d.rows.length + ' 筆）' : ''; if (d.error) { $('hdMsg').textContent = d.error; return; }
+    d.rows.forEach(function (r) { var tr = el('tr'); [r.no, r.name, HD_F[r.field] || r.field, r.db_val, r.app_val, r.first_seen].forEach(function (v) { tr.appendChild(el('td', String(v == null ? '' : v))); }); tb.appendChild(tr); });
+    if (!d.rows.length) { var tr = el('tr'); tr.appendChild(el('td', d.last ? '目前兩邊一致（上次同步 ' + d.last + '）' : '還沒同步過')); tb.appendChild(tr); } }).catch(function (x) { $('hdMsg').textContent = x.message; }); }
+  $('hdCard').addEventListener('toggle', function () { if ($('hdCard').open) hdLoad(); });
+  $('hdLoad').onclick = hdLoad;
+  $('hdNow').onclick = function () { api('/hr-sync', {}).then(function () { $('hdMsg').textContent = '已排入，10 分鐘內會執行，完成後通知會收到結果'; }).catch(function (x) { $('hdMsg').textContent = x.message; }); };
   var HR_URL = /^hys\\./.test(location.hostname) ? '/hr/' : 'https://hr-scan.aa22156921.workers.dev/';
   loaders.hr = function () { $('hrOpen').href = HR_URL; if (!$('hrFrame').src) $('hrFrame').src = HR_URL; };
   $('stQ').oninput = staffRows;
@@ -6530,6 +6541,72 @@ async function autoEmpNo(env, empId, title, by) {
   return no;
 }
 __name(autoEmpNo, "autoEmpNo");
+/* 每週五：打卡系統 ↔ 人事資料後台（hr-database，綁定 NOS）互補空白（陳軒朋 12/04）
+   - 兩邊都有的人：一邊空白、另一邊有，就補過去；兩邊都有但不一樣 → 不改，寫進 hr-database 的 sync_diff 比對清單
+   - 打卡系統有員編、database 沒有的在職員工 → 新增到 database
+   - 不刪任何資料 */
+async function hrSync(env, why) {
+  if (!env.NOS) return { error: "沒有綁定人事資料庫（NOS）" };
+  const H = env.NOS, DB = env.DB, now = Date.now(), iso = new Date(now).toISOString(), day = twDate(now);
+  await H.prepare("CREATE TABLE IF NOT EXISTS sync_diff (no TEXT NOT NULL, name TEXT, field TEXT NOT NULL, db_val TEXT, app_val TEXT, first_seen TEXT, last_seen TEXT, resolved TEXT, PRIMARY KEY (no, field))").run();
+  const hr = (await H.prepare("SELECT * FROM emps").all()).results;
+  const app = (await DB.prepare("SELECT e.id, e.name, e.emp_no, p.title, p.site, p.phone, p.email, p.address, p.hire_date, p.pay_type, p.pay_amount, p.labor_ins, (p.emp_id IS NOT NULL) AS hasp FROM employees e LEFT JOIN profiles p ON p.emp_id = e.id WHERE e.active = 1 AND e.emp_no IS NOT NULL AND e.emp_no <> ''").all()).results
+    .filter((e) => !/測試|○/.test(e.name || ""));
+  const byNo = new Map(), byNm = new Map();
+  for (const h of hr) { if (h.no) byNo.set(String(h.no).toLowerCase(), h); if (h.name) byNm.set(h.name, h); }
+  const t = (v) => v == null ? "" : String(v).trim();
+  const num = (v) => { const m = t(v).replace(/,/g, "").match(/\d{3,7}/); return m ? +m[0] : null; };
+  const salTxt = (e) => e.pay_amount ? (e.pay_type && e.pay_type !== "月薪" ? e.pay_type + e.pay_amount : String(e.pay_amount)) : "";
+  const titleOf = (memo) => { const m = t(memo).match(/職稱[:：]\s*([^｜|;；\n]+)/); return m ? m[1].trim() : ""; };
+  const hs = [], as = [], seen = [], diffs = [];
+  let fillHr = 0, fillApp = 0, added = 0;
+  for (const e of app) {
+    const base = String(e.name).replace(/\(.*\)$/, "");
+    const h = byNo.get(String(e.emp_no).toLowerCase()) || byNm.get(e.name) || byNm.get(base);
+    const appV = { phone: t(e.phone), email: t(e.email), addr: t(e.address), start: t(e.hire_date), site: t(e.site), salary: salTxt(e), ins: e.labor_ins ? String(e.labor_ins) : "" };
+    if (!h) {
+      hs.push(H.prepare("INSERT INTO emps (id, no, name, idno, birth, phone, email, addr, start, site, salary, ins, bank, status, memo, updated_at) VALUES (?, ?, ?, '', '', ?, ?, ?, ?, ?, ?, ?, '', '在職', ?, ?)")
+        .bind(Date.now().toString(36) + Math.random().toString(36).slice(2, 8), e.emp_no, base, appV.phone, appV.email, appV.addr, appV.start, appV.site, appV.salary, appV.ins, "打卡系統週五同步新增（" + day + "）" + (e.title ? "｜職稱：" + e.title : ""), iso));
+      added++;
+      continue;
+    }
+    /* 打卡 → database：database 空白才補；兩邊都有但不同 → 比對清單 */
+    const set = {};
+    for (const k of Object.keys(appV)) {
+      const a = appV[k], d = t(h[k]);
+      if (!a) continue;
+      if (!d) { set[k] = a; fillHr++; continue; }
+      const same = k === "salary" || k === "ins" ? num(a) === num(d) && /時薪|日薪/.test(a) === /時薪|日薪/.test(d) : k === "site" ? d.replace(/[（(].*$/, "").includes(a.replace(/[（(].*$/, "")) || a.replace(/[（(].*$/, "").includes(d.replace(/[（(].*$/, "")) : a.replace(/\s/g, "") === d.replace(/\s/g, "");
+      if (!same) diffs.push([String(h.no || e.emp_no), e.name, k, d, a]);
+      seen.push(String(h.no || e.emp_no) + "|" + k);
+    }
+    if (!t(h.no)) set.no = e.emp_no;
+    if (Object.keys(set).length) hs.push(H.prepare("UPDATE emps SET " + Object.keys(set).map((k) => k + " = ?").join(", ") + ", updated_at = ? WHERE id = ?").bind(...Object.values(set), iso, h.id));
+    /* database → 打卡：打卡空白才補 */
+    const sal = t(h.salary), hm = sal.match(/^(時薪|日薪)\s*(\d+)/), sv = num(sal);
+    const fromDb = { site: t(h.site), hire_date: /^\d{4}-\d{2}-\d{2}$/.test(t(h.start)) ? t(h.start) : "", phone: t(h.phone), email: t(h.email), address: t(h.addr), title: titleOf(h.memo), pay_type: hm ? hm[1] : sv ? "月薪" : "", pay_amount: hm ? +hm[2] : sv || null, labor_ins: num(h.ins) };
+    const cur = { site: e.site, hire_date: e.hire_date, phone: e.phone, email: e.email, address: e.address, title: e.title, pay_type: e.pay_type, pay_amount: e.pay_amount, labor_ins: e.labor_ins };
+    const up = {};
+    for (const k of Object.keys(fromDb)) if (fromDb[k] && !t(cur[k])) up[k] = fromDb[k];
+    if (up.pay_amount && !up.pay_type && cur.pay_type && cur.pay_type !== (hm ? hm[1] : "月薪")) delete up.pay_amount;
+    if (Object.keys(up).length) {
+      fillApp += Object.keys(up).length;
+      if (e.hasp) as.push(DB.prepare("UPDATE profiles SET " + Object.keys(up).map((k) => k + " = ?").join(", ") + ", updated_ms = ? WHERE emp_id = ?").bind(...Object.values(up), now, e.id));
+      else as.push(DB.prepare("INSERT INTO profiles (emp_id, " + Object.keys(up).join(", ") + ", updated_ms) VALUES (?, " + Object.keys(up).map(() => "?").join(", ") + ", ?)").bind(e.id, ...Object.values(up), now));
+    }
+  }
+  for (const d of diffs) hs.push(H.prepare("INSERT INTO sync_diff (no, name, field, db_val, app_val, first_seen, last_seen, resolved) VALUES (?, ?, ?, ?, ?, ?, ?, NULL) ON CONFLICT(no, field) DO UPDATE SET name = excluded.name, db_val = excluded.db_val, app_val = excluded.app_val, last_seen = excluded.last_seen, resolved = NULL").bind(d[0], d[1], d[2], d[3], d[4], day, day));
+  const dk = new Set(diffs.map((d) => d[0] + "|" + d[2]));
+  for (const k of seen) if (!dk.has(k)) { const [no, f] = k.split("|"); hs.push(H.prepare("UPDATE sync_diff SET resolved = ? WHERE no = ? AND field = ? AND resolved IS NULL").bind(day, no, f)); }
+  for (let i = 0; i < hs.length; i += 80) await H.batch(hs.slice(i, i + 80));
+  for (let i = 0; i < as.length; i += 80) await DB.batch(as.slice(i, i + 80));
+  const open = (await H.prepare("SELECT COUNT(*) AS n FROM sync_diff WHERE resolved IS NULL").first() || {}).n || 0;
+  const msg = "補進 database " + fillHr + " 欄、補進打卡系統 " + fillApp + " 欄、database 新增 " + added + " 人；兩邊不一樣 " + open + " 筆（列在比對清單，沒有改）";
+  await audit(env, "系統排程", "人事資料週五同步", (why || "") + msg);
+  await DB.prepare("INSERT INTO admin_notices (ms, title, body, to_emp_nos, source, read_json) VALUES (?, ?, ?, 'Q103', ?, '{}')").bind(now, "人事資料同步（" + day + "）", msg + "\n比對清單在管理後台「人事名冊」最上面的「人事資料比對」。", "人事同步#" + day).run();
+  return { ok: true, fillHr, fillApp, added, open };
+}
+__name(hrSync, "hrSync");
 async function apiProfile(req, env) {
   const emp = await currentEmployee(req, env);
   if (!emp || !emp.active)
@@ -7891,6 +7968,17 @@ async function adminRoutes(req, env, url, p, M, DB, b) {
     return json({ ok: true });
   }
   /* 試算到今日（陳軒朋 12/04）：內勤＝月薪÷當月天數×已過天數；保全＝月薪(預設 38,200)÷20×出勤班數，超過 20 班的部分按個人約定日額（沒設就同一班價） */
+  if (p === "/hr-diff" && M === "GET") {
+    if (!env.NOS) return json({ rows: [], error: "沒有綁定人事資料庫" });
+    let rows = [];
+    try { rows = (await env.NOS.prepare("SELECT no, name, field, db_val, app_val, first_seen FROM sync_diff WHERE resolved IS NULL ORDER BY no, field").all()).results; } catch (x) { rows = []; }
+    const last = await DB.prepare("SELECT MAX(ms) AS ms FROM admin_notices WHERE source LIKE '人事同步#%'").first();
+    return json({ rows, last: last && last.ms ? twDate(last.ms) + " " + twClock(last.ms) : "" });
+  }
+  if (p === "/hr-sync" && M === "POST") {
+    await DB.prepare("INSERT INTO settings (k, v) VALUES ('hr_sync_now', '1') ON CONFLICT(k) DO UPDATE SET v = '1'").run();
+    return json({ ok: true });
+  }
   if (p === "/pay-today" && M === "GET") {
     const today = twDate(Date.now()), month = today.slice(0, 7), day = +today.slice(8, 10);
     const dim = new Date(Date.UTC(+month.slice(0, 4), +month.slice(5, 7), 0)).getUTCDate(), t0 = twMs(month + "-01", "00:00");
@@ -8395,8 +8483,17 @@ var worker_default = {
     await ensureSchema(env);
     await processLineQueue(env).catch(() => {
     });
+    /* 立即同步旗標（管理員按「立即同步」或首次上線用） */
+    const nowFlag = await env.DB.prepare("SELECT v FROM settings WHERE k = 'hr_sync_now'").first().catch(() => null);
+    if (nowFlag && nowFlag.v === "1") {
+      await env.DB.prepare("UPDATE settings SET v = '0' WHERE k = 'hr_sync_now'").run();
+      await hrSync(env, "立即同步：").catch((e) => audit(env, "系統排程", "人事資料同步失敗", String(e && e.message || e)));
+    }
     if (event && event.cron && event.cron !== "0 22 * * *")
       return;
+    /* 每週五台灣時間 06:00 */
+    if (new Date(Date.now() + 8 * 3600e3).getUTCDay() === 5)
+      await hrSync(env, "週五排程：").catch((e) => audit(env, "系統排程", "人事資料同步失敗", String(e && e.message || e)));
     await supNoticeCalc(env, "cron").catch((e) => audit(env, "\u7CFB\u7D71\u6392\u7A0B", "\u91CD\u7B97\u90E8\u5C6C\u51FA\u52E4\u6D88\u606F\u5931\u6557", String(e && e.message || e)));
     const merged = await mergeRoster(env.DB);
     const r = await newAccounts(env, 1);
