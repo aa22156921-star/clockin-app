@@ -1635,9 +1635,9 @@ var ADMIN_HTML = `<!DOCTYPE html>
 
     <!-- \u7D50\u7B97\u7CFB\u7D71 -->
     <section class="sec" id="s-pay">
-      <div class="card"><div class="row"><b style="font-size:16px">試算到今日</b><button class="primary" id="ptLoad">計算</button><button id="ptXlsx">匯出 Excel</button><span class="muted" id="ptSum"></span></div>
+      <div class="card"><div class="row"><b style="font-size:16px">試算到今日</b><button class="primary" id="ptLoad">計算</button><button id="ptXlsx">匯出 Excel</button><input id="ptQ" placeholder="查詢：部、案場或姓名" size="16"><span class="muted" id="ptSum"></span></div>
         <p class="muted" style="margin:6px 0">內勤＝月薪 ÷ 當月天數 × 本月已過天數。保全＝38,200 ÷ 20 × 本月出勤班數（最多 20 班，打卡系統或人易有上班卡的天數）；超過 20 班的部分按約定日額＝（本薪 − 38,200）÷ 4，本薪取人事資料或最近一期薪資草稿，日額可逐人修改。只是試算，不會寫入薪資。</p>
-        <div class="scroll" id="ptBox" style="display:none"><table><thead><tr><th>類別</th><th>部門</th><th>姓名</th><th>員編</th><th>月薪（來源）</th><th>天數／班數</th><th>超過 20 班</th><th>超過的日額</th><th>試算到今日</th><th>算式</th></tr></thead><tbody id="ptRows"></tbody></table></div></div>
+        <div class="scroll" id="ptBox" style="display:none"><table><thead><tr><th>類別</th><th>部／案場</th><th>姓名</th><th>員編</th><th>月薪（來源）</th><th>天數／班數</th><th>超過 20 班</th><th>超過的日額</th><th>試算到今日</th><th>算式</th></tr></thead><tbody id="ptRows"></tbody></table></div></div>
       <div class="row" style="display:none"><button id="pyTabLv">\u85AA\u8CC7\u7D1A\u8DDD</button><button id="pyTabCa">\u6838\u7B97</button></div>
       <div class="card"><div class="row">
         <label>\u6708\u4EFD<select id="pyPeriod"></select></label>
@@ -2913,25 +2913,31 @@ var ADMIN_HTML = `<!DOCTYPE html>
   // ---------- \u532F\u5165 ----------
   var parsed = null, rawRows = null;
   var PT = null;
-  $('ptLoad').onclick = function () {
-    $('ptSum').textContent = '計算中…';
-    api('/pay-today').then(function (d) {
-      PT = d; $('ptBox').style.display = ''; var tb = $('ptRows'); tb.innerHTML = '';
-      $('ptSum').textContent = d.month + '（1～' + d.day + ' 日，當月 ' + d.dim + ' 天）共 ' + d.rows.length + ' 人，合計 ' + d.total.toLocaleString() + ' 元';
-      d.rows.forEach(function (r) {
-        var tr = el('tr'); [r.kind, r.dept, r.name, r.empNo, r.base.toLocaleString() + '（' + r.baseSrc + '）', r.n, r.over || ''].forEach(function (v) { tr.appendChild(el('td', String(v))); });
+  function ptLabel(r) { return (r.bu ? r.bu + '｜' : '') + (r.dept || ''); }
+  function ptShow() {
+    var d = PT; if (!d) return; var q = $('ptQ').value.trim(), tb = $('ptRows'); tb.innerHTML = '';
+    var rows = d.rows.filter(function (r) { return !q || (ptLabel(r) + ' ' + r.name + ' ' + r.empNo).indexOf(q) >= 0; });
+    var tot = rows.reduce(function (t, r) { return t + r.pay; }, 0);
+    $('ptSum').textContent = d.month + '（1～' + d.day + ' 日，當月 ' + d.dim + ' 天）' + (q ? '查詢「' + q + '」' : '') + '共 ' + rows.length + ' 人，合計 ' + tot.toLocaleString() + ' 元';
+    rows.forEach(function (r) {
+        var tr = el('tr'); [r.kind, ptLabel(r), r.name, r.empNo, r.base.toLocaleString() + '（' + r.baseSrc + '）', r.n, r.over || ''].forEach(function (v) { tr.appendChild(el('td', String(v))); });
         var tdr = el('td');
         if (r.kind === '保全') { var inp = el('input'); inp.type = 'number'; inp.style.width = '80px'; inp.value = r.rate; inp.title = '超過 20 班時每班的約定日額'; inp.onchange = function () { api('/pay-today/rate', { emp_no: r.empNo, rate: inp.value }).then(function () { $('ptLoad').click(); }).catch(function (x) { alert(x.message); }); }; tdr.appendChild(inp); }
         tr.appendChild(tdr); var tp = el('td', r.pay.toLocaleString()); tp.style.textAlign = 'right'; tr.appendChild(tp); tr.appendChild(el('td', r.how)); tb.appendChild(tr);
-      });
-    }).catch(function (x) { $('ptSum').textContent = x.message; });
+    });
+  }
+  $('ptQ').oninput = ptShow;
+  $('ptLoad').onclick = function () {
+    $('ptSum').textContent = '計算中…'; $('ptLoad').disabled = true;
+    api('/pay-today').then(function (d) { $('ptLoad').disabled = false; PT = d; $('ptBox').style.display = ''; ptShow(); })
+      .catch(function (x) { $('ptLoad').disabled = false; $('ptSum').textContent = '計算失敗：' + x.message; });
   };
   $('ptXlsx').onclick = function () {
     if (!PT) { alert('先按「計算」'); return; }
     loadXLSX().then(function () {
-      var rows = [['試算到今日', PT.month + '（1～' + PT.day + ' 日）'], [], ['類別', '部門', '姓名', '員編', '月薪', '月薪來源', '天數／班數', '超過20班', '超過的日額', '試算到今日', '算式']];
-      PT.rows.forEach(function (r) { rows.push([r.kind, r.dept, r.name, r.empNo, r.base, r.baseSrc, r.n, r.over, r.rate == null ? '' : r.rate, r.pay, r.how]); });
-      rows.push([], ['', '', '合計', '', '', '', '', '', '', PT.total]);
+      var rows = [['試算到今日', PT.month + '（1～' + PT.day + ' 日）'], [], ['類別', '部', '案場／部門', '姓名', '員編', '月薪', '月薪來源', '天數／班數', '超過20班', '超過的日額', '試算到今日', '算式']];
+      var q = $('ptQ').value.trim(); PT.rows.filter(function (r) { return !q || (ptLabel(r) + ' ' + r.name + ' ' + r.empNo).indexOf(q) >= 0; }).forEach(function (r) { rows.push([r.kind, r.bu, r.dept, r.name, r.empNo, r.base, r.baseSrc, r.n, r.over, r.rate == null ? '' : r.rate, r.pay, r.how]); });
+      var tot = rows.slice(3).reduce(function (t, r) { return t + (r[10] || 0); }, 0); rows.push([], ['', '', '', '合計', '', '', '', '', '', '', tot]);
       var wb = XLSX.utils.book_new(); XLSX.utils.book_append_sheet(wb, XLSX.utils.aoa_to_sheet(rows), '試算到今日'); XLSX.writeFile(wb, '薪資試算到今日_' + PT.today + '.xlsx');
     });
   };
@@ -7827,7 +7833,13 @@ async function adminRoutes(req, env, url, p, M, DB, b) {
     const today = twDate(Date.now()), month = today.slice(0, 7), day = +today.slice(8, 10);
     const dim = new Date(Date.UTC(+month.slice(0, 4), +month.slice(5, 7), 0)).getUTCDate(), t0 = twMs(month + "-01", "00:00");
     const rates = JSON.parse((await DB.prepare("SELECT v FROM settings WHERE k = 'guard_day_rate'").first() || {}).v || "{}");
-    const emps = (await DB.prepare("SELECT e.id, e.name, e.emp_no, m.dept_name, p.pay_type, p.pay_amount, p.title FROM employees e LEFT JOIN dept_map m ON m.dept_id = e.nueip_dept LEFT JOIN profiles p ON p.emp_id = e.id WHERE e.active = 1").all()).results;
+    const emps0 = (await DB.prepare("SELECT e.id, e.name, e.emp_no, e.nueip_dept, p.pay_type, p.pay_amount, p.title FROM employees e LEFT JOIN profiles p ON p.emp_id = e.id WHERE e.active = 1").all()).results;
+    /* 部門前面加上所屬部（綜管一／二／三部），案場看打卡地點，沒打卡用人易部門 */
+    const dn = new Map((await DB.prepare("SELECT dept_id, dept_name FROM dept_map").all()).results.map((x) => [x.dept_id, x.dept_name]));
+    const gOf = new Map();
+    for (const g of await signGroups(env)) for (const d of g.depts || []) gOf.set(d, String(g.name || "").replace(/（.*$/, ""));
+    const pdm = await punchDepts(env);
+    const emps = emps0.map((e) => { const d = pdm.get(e.id) || e.nueip_dept; return { ...e, dept_name: dn.get(d) || dn.get(e.nueip_dept) || "", bu: gOf.get(d) || gOf.get(e.nueip_dept) || "" }; });
     const days = new Map(), add = (k, d) => { if (!days.has(k)) days.set(k, new Set()); days.get(k).add(d); };
     for (const r of (await DB.prepare("SELECT emp_id, ms FROM pings WHERE kind = 'in' AND ms >= ?").bind(t0).all()).results) add("#" + r.emp_id, twDate(r.ms));
     for (const r of (await DB.prepare("SELECT UPPER(emp_no) AS no, date FROM nueip_diff WHERE date BETWEEN ? AND ? AND nueip_in IS NOT NULL AND nueip_in <> ''").bind(month + "-01", today).all()).results) add(r.no, r.date);
@@ -7839,16 +7851,16 @@ async function adminRoutes(req, env, url, p, M, DB, b) {
       const office = e.pay_type === "月薪";
       if (office) {
         const amt = +e.pay_amount || 0;
-        rows.push({ name: e.name, empNo: e.emp_no || "", dept: e.dept_name || "", kind: "內勤", base: amt, baseSrc: amt ? "人事資料" : "未填月薪", n: day, over: 0, rate: null, pay: Math.round(amt / dim * day), how: amt ? amt + "÷" + dim + "×" + day : "" });
+        rows.push({ name: e.name, empNo: e.emp_no || "", bu: e.bu, dept: e.dept_name || "", kind: "內勤", base: amt, baseSrc: amt ? "人事資料" : "未填月薪", n: day, over: 0, rate: null, pay: Math.round(amt / dim * day), how: amt ? amt + "÷" + dim + "×" + day : "" });
       } else {
         if (!set.size) continue;
         /* 本薪：人事資料 → 最近一期薪資草稿 → 預設 38,200。20 班內每班 38,200÷20；超過 20 班的約定日額＝(本薪−38,200)÷4（陳軒朋 12/04），可逐人改 */
         const base = +e.pay_amount || pb.get(no) || 38200, src = e.pay_amount ? "人事資料" : pb.get(no) ? "薪資草稿" : "預設";
         const per = Math.min(base, 38200) / 20, n = set.size, over = Math.max(0, n - 20), rate = +(rates[no] || 0) || Math.round(base > 38200 ? (base - 38200) / 4 : per);
-        rows.push({ name: e.name, empNo: e.emp_no || "", dept: e.dept_name || "", kind: "保全", base, baseSrc: src, n, over, rate, rateSet: !!rates[no], pay: Math.round(Math.min(n, 20) * per + over * rate), how: Math.min(base, 38200) + "÷20×" + Math.min(n, 20) + (over ? "＋" + over + "×" + rate + (rates[no] ? "（自訂日額）" : base > 38200 ? "（(" + base + "−38200)÷4）" : "") : "") });
+        rows.push({ name: e.name, empNo: e.emp_no || "", bu: e.bu, dept: e.dept_name || "", kind: "保全", base, baseSrc: src, n, over, rate, rateSet: !!rates[no], pay: Math.round(Math.min(n, 20) * per + over * rate), how: Math.min(base, 38200) + "÷20×" + Math.min(n, 20) + (over ? "＋" + over + "×" + rate + (rates[no] ? "（自訂日額）" : base > 38200 ? "（(" + base + "−38200)÷4）" : "") : "") });
       }
     }
-    rows.sort((a, b) => a.kind.localeCompare(b.kind) || String(a.dept).localeCompare(String(b.dept)) || a.name.localeCompare(b.name));
+    rows.sort((a, b) => a.kind.localeCompare(b.kind) || String(a.bu || "～").localeCompare(String(b.bu || "～")) || String(a.dept).localeCompare(String(b.dept)) || a.name.localeCompare(b.name));
     return json({ month, today, day, dim, rows, total: rows.reduce((t, r) => t + r.pay, 0) });
   }
   if (p === "/pay-today/rate" && M === "POST") {
