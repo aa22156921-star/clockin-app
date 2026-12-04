@@ -4259,9 +4259,12 @@ async function attSheet(env, emp, range) {
   const noSet = new Set(emps.filter((e) => e.emp_no).map((e) => String(e.emp_no).toUpperCase())), nmSet = new Set(emps.map((e) => e.name));
   const inScope = (no, name) => sc.all || (no ? noSet.has(String(no).toUpperCase()) : nmSet.has(name));
   const ids = JSON.stringify(emps.map((e) => e.id)), nm = new Map(emps.map((e) => [e.id, e]));
+  const dates = [];
+  for (let d = from; d <= to; d = addDays(d, 1)) dates.push(d);
+  const xs = await Promise.all(dates.map((d) => exceptionsData(env, d))); /* 一週各天同時算，縮短等待 */
   const days = [];
-  for (let d = from; d <= to; d = addDays(d, 1)) {
-    const x = await exceptionsData(env, d);
+  for (let k = 0; k < dates.length; k++) {
+    const d = dates[k], x = xs[k];
     const punched = (x.punched || []).filter((p) => inScope(p.empNo, p.name)).map((p) => ({ name: p.name, empNo: p.empNo || "", dept: deptOf(p.empNo, p.name, p.dept), in: p.in ? p.in.time + (p.in.at ? " " + p.in.at : "") : p.nueip && p.nueip.in ? p.nueip.in + "（人易）" : "", out: p.out ? p.out.time : p.nueip && p.nueip.out ? p.nueip.out + "（人易）" : "" }));
     const items = (x.items || []).filter((i) => i.date === d && inScope(i.empNo, i.name)).map((i) => ({ name: i.name, empNo: i.empNo || "", dept: deptOf(i.empNo, i.name, i.site), what: i.what, shift: (i.start || "") + (i.end ? "-" + i.end : ""), site: i.site || "" }));
     const lv = (await DB.prepare("SELECT emp_id, leave_type, status, time, time_to FROM requests WHERE kind = 'leave' AND status IN ('approved', 'pending') AND date <= ? AND COALESCE(date_to, date) >= ? AND emp_id IN (SELECT value FROM json_each(?))").bind(d, d, ids).all()).results;
