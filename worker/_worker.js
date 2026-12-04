@@ -6528,10 +6528,36 @@ async function allocEmpNo(env, p) {
   return p + n;
 }
 __name(allocEmpNo, "allocEmpNo");
+/* 先查人事資料後台（database）有沒有同名、已有員編的人：剛好一位、且號碼沒被打卡系統別人用 → 用那個號碼（陳軒朋 12/04） */
+async function empNoFromHr(env, e) {
+  if (!env.NOS || !e || String(e.emp_no || "").trim()) return "";
+  const nm = String(e.name || "").replace(/\(.*\)$/, "").trim();
+  if (!nm || /測試|○/.test(nm)) return "";
+  let rows = [];
+  try { rows = (await env.NOS.prepare("SELECT no FROM emps WHERE name = ? AND no IS NOT NULL AND no <> '' AND (status IS NULL OR status <> '離職')").bind(nm).all()).results; } catch (x) { return ""; }
+  const nos = [...new Set(rows.map((r) => String(r.no).trim()))];
+  if (nos.length !== 1) return "";
+  const used = await env.DB.prepare("SELECT id FROM employees WHERE lower(emp_no) = lower(?) AND id <> ?").bind(nos[0], e.id).first();
+  if (used) return "";
+  const r = await env.DB.prepare("UPDATE employees SET emp_no = ? WHERE id = ? AND (emp_no IS NULL OR emp_no = '')").bind(nos[0], e.id).run();
+  if (!r.meta || !r.meta.changes) return "";
+  await audit(env, "系統自動出編", "從人事資料後台帶入員編", e.name + "：" + nos[0]);
+  return nos[0];
+}
+__name(empNoFromHr, "empNoFromHr");
+async function fillEmpNosFromHr(env) {
+  const list = (await env.DB.prepare("SELECT id, name, emp_no FROM employees WHERE active = 1 AND (emp_no IS NULL OR emp_no = '')").all()).results;
+  const done = [];
+  for (const e of list) { const no = await empNoFromHr(env, e); if (no) done.push(e.name + " " + no); }
+  return done;
+}
+__name(fillEmpNosFromHr, "fillEmpNosFromHr");
 /* 沒有員編、姓名完整、職稱對得到規則 → 直接給號；回傳新員編或 "" */
 async function autoEmpNo(env, empId, title, by) {
   const e = await env.DB.prepare("SELECT id, name, emp_no FROM employees WHERE id = ?").bind(empId).first();
   if (!e || String(e.emp_no || "").trim() || /測試|○|\(\d\)$/.test(e.name || "")) return "";
+  const fromHr = await empNoFromHr(env, e);
+  if (fromHr) return fromHr;
   const p = noPrefix(title);
   if (!p) return "";
   const no = await allocEmpNo(env, p);
@@ -6671,10 +6697,13 @@ async function apiProfile(req, env) {
   const s = await DB.prepare("SELECT id FROM sites WHERE name = ? AND active = 1").bind(v.site).first();
   await DB.prepare("UPDATE employees SET need_profile = 0, site_id = COALESCE(site_id, ?) WHERE id = ?").bind(s ? s.id : null, emp.id).run();
   await audit(env, emp.name, "\u586B\u5BEB\u57FA\u672C\u8CC7\u6599", v.dept + "\uFF0F" + v.title + "\uFF0F" + v.site);
-  const newNo = String(emp.emp_no || "").trim() ? "" : await autoEmpNo(env, emp.id, v.title, emp.name + "（填寫基本資料）");
+  const hrNo = String(emp.emp_no || "").trim() ? "" : await empNoFromHr(env, emp);
+  if (hrNo)
+    await DB.prepare("INSERT INTO admin_notices (ms, title, body, to_emp_nos, source, read_json) VALUES (?, ?, ?, ?, ?, '{}')").bind(now, "帶入員編：" + emp.name + " " + hrNo, emp.name + "　" + v.dept + "／" + v.title + "／" + v.site + "\n人事資料後台已有此人員編 " + hrNo + "，已自動帶入打卡系統。", "Q103", "帶入員編#" + emp.id).run();
+  const newNo = hrNo || String(emp.emp_no || "").trim() ? "" : await autoEmpNo(env, emp.id, v.title, emp.name + "（填寫基本資料）");
   if (newNo)
     await DB.prepare("INSERT INTO admin_notices (ms, title, body, to_emp_nos, source, read_json) VALUES (?, ?, ?, ?, ?, '{}')").bind(now, "自動出編：" + emp.name + " " + newNo, emp.name + "　" + v.dept + "／" + v.title + "／" + v.site + "\n已依員編規則給號 " + newNo + "；NUEIP 尚未建帳號，請到人易建立。\n若此人其實已有人易員編（例如名字打錯字），請在後台改回原員編。", "Q103", "自動出編#" + emp.id).run();
-  if (!newNo && !String(emp.emp_no || "").trim()) {
+  if (!newNo && !hrNo && !String(emp.emp_no || "").trim()) {
     const dup = await DB.prepare("SELECT 1 FROM admin_notices WHERE source = ? LIMIT 1").bind("\u65B0\u4EBA\u767B\u9304#" + emp.id).first();
     if (!dup)
       await DB.prepare("INSERT INTO admin_notices (ms, title, body, to_emp_nos, source, read_json) VALUES (?, ?, ?, ?, ?, '{}')").bind(now, "\u65B0\u4EBA\u767B\u9304\uFF1A" + emp.name, emp.name + "\u3000" + v.dept + "\uFF0F" + v.title + "\uFF0F" + v.site + "\n\u624B\u6A5F " + v.phone + (hire ? "\u3000\u5230\u8077 " + hire : "") + "\n\u4EBA\u6613\u67E5\u7121\u6B64\u4EBA\u3001\u5C1A\u7121\u54E1\u7DE8\uFF0C\u8ACB\u5B89\u6392\u5EFA\u6A94\u8207\u7D66\u865F\u3002", "Q103", "\u65B0\u4EBA\u767B\u9304#" + emp.id).run();
@@ -8485,6 +8514,9 @@ var worker_default = {
       return;
     await ensureSchema(env);
     await processLineQueue(env).catch(() => {
+    });
+    /* 沒員編的人，先看人事資料後台有沒有同名的號碼（每 10 分鐘檢查，只處理沒員編的人） */
+    await fillEmpNosFromHr(env).then((d) => d.length && audit(env, "系統排程", "從人事資料後台帶入員編", d.join("、"))).catch(() => {
     });
     /* 立即同步旗標（管理員按「立即同步」或首次上線用） */
     const nowFlag = await env.DB.prepare("SELECT v FROM settings WHERE k = 'hr_sync_now'").first().catch(() => null);
