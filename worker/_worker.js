@@ -7848,7 +7848,7 @@ async function adminRoutes(req, env, url, p, M, DB, b) {
     const rows = [];
     for (const e of emps) {
       const no = String(e.emp_no || "").toUpperCase(), set = new Set([...(days.get("#" + e.id) || []), ...(no && days.get(no) || [])]);
-      const office = e.pay_type === "月薪";
+      const office = e.pay_type === "月薪" || /內勤|幹部|協理|總公司|財務|稽核|管理|董事|營運長|技術長|^綜管/.test(e.dept_name || ""); /* 幹部、內勤按月薪比例 */
       if (office) {
         const amt = +e.pay_amount || 0;
         rows.push({ name: e.name, empNo: e.emp_no || "", bu: e.bu, dept: e.dept_name || "", kind: "內勤", base: amt, baseSrc: amt ? "人事資料" : "未填月薪", n: day, over: 0, rate: null, pay: Math.round(amt / dim * day), how: amt ? amt + "÷" + dim + "×" + day : "" });
