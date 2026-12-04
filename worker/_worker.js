@@ -4414,6 +4414,18 @@ async function punchDepts(env, empId) {
   return out;
 }
 __name(punchDepts, "punchDepts");
+/* 照架構表分部（陳軒朋 12/04）：案場在哪一部，就由那一部的長官／幹部簽；人易登記的案場主管要也在那一部才算。
+   不在架構表上的案場 → 管理後台簽；sign_exclude 列的人（不在現有架構）不當簽核主管 */
+async function signExclude(env) {
+  try { const r = await env.DB.prepare("SELECT v FROM settings WHERE k = 'sign_exclude'").first(); const a = r && r.v ? JSON.parse(r.v) : []; return new Set(Array.isArray(a) ? a : []); } catch (x) { return /* @__PURE__ */ new Set(); }
+}
+__name(signExclude, "signExclude");
+function routeLeaders(leaders, grp, isSiteDept, excl) {
+  if (grp) { const f = leaders.filter((u) => (grp.signers || []).includes(u)); return f.length ? f : (grp.signers || []).slice(); }
+  if (isSiteDept) return [];
+  return leaders.filter((u) => u && !excl.has(u));
+}
+__name(routeLeaders, "routeLeaders");
 async function approverInfo(env, empId, date) {
   const DB = env.DB, d = date || twDate(Date.now());
   const e = await DB.prepare("SELECT id, name, nueip_dept FROM employees WHERE id = ?").bind(empId).first();
@@ -4430,7 +4442,13 @@ async function approverInfo(env, empId, date) {
   /* 打卡在哪個案場，就由那個案場的主管簽（陳軒朋 12/04）；案場還沒設主管 → 管理後台簽；沒打卡紀錄才看人易部門 */
   const pdx = ov ? null : await punchDepts(env, e.id), pSite = pdx ? pdx.site.get(e.id) : null, pNo = !!(pdx && pdx.unmapped.has(e.id));
   const effDept = pSite ? pdx.get(e.id) : pNo ? null : e.nueip_dept;
-  const uids = ov ? [ov.approver_uid] : pSite ? [...new Set((await DB.prepare("SELECT leader_uid FROM dept_map WHERE site_id = ? AND leader_uid IS NOT NULL").bind(pSite).all()).results.map((x) => x.leader_uid))] : effDept ? (await DB.prepare("SELECT leader_uid FROM dept_map WHERE dept_id = ? AND leader_uid IS NOT NULL").bind(effDept).all()).results.map((x) => x.leader_uid) : [];
+  const uids0 = ov ? [ov.approver_uid] : pSite ? [...new Set((await DB.prepare("SELECT leader_uid FROM dept_map WHERE site_id = ? AND leader_uid IS NOT NULL").bind(pSite).all()).results.map((x) => x.leader_uid))] : effDept ? (await DB.prepare("SELECT leader_uid FROM dept_map WHERE dept_id = ? AND leader_uid IS NOT NULL").bind(effDept).all()).results.map((x) => x.leader_uid) : [];
+  let uids = uids0;
+  if (!ov && effDept) {
+    const grp = (await signGroups(env)).find((g) => (g.depts || []).includes(effDept)) || null;
+    const isSite = !!(await DB.prepare("SELECT 1 FROM dept_map WHERE dept_id = ? AND site_id IS NOT NULL").bind(effDept).first());
+    uids = routeLeaders(uids0, grp, isSite, await signExclude(env));
+  }
   const who = /* @__PURE__ */ __name(async (uid) => {
     const s = await DB.prepare("SELECT s.name, (SELECT id FROM employees WHERE nueip_uid = s.uid AND active = 1 LIMIT 1) AS emp_id FROM staff s WHERE s.uid = ?").bind(uid).first();
     return { uid, name: s ? s.name : uid, emp_id: s ? s.emp_id : null };
@@ -4579,13 +4597,18 @@ async function myApprovees(env, me) {
     return awayCache.get(uid);
   }, "away");
   const depSet = new Set(dep);
+  const excl = await signExclude(env), grpOf = /* @__PURE__ */ new Map(), siteDept = new Set(dmRows.filter((x) => x.site_id != null).map((x) => x.dept_id));
+  for (const g of await signGroups(env))
+    for (const dd of g.depts || [])
+      if (!grpOf.has(dd))
+        grpOf.set(dd, g);
   for (const e of all) {
     if (ov.has(e.id))
       continue;
     const ef = effOf(e);
     if (!ef)
       continue;
-    const appr = pd.site.has(e.id) ? siteLeaders.get(pd.site.get(e.id)) || [] : [leaders.get(ef)].filter(Boolean);
+    const appr = routeLeaders(pd.site.has(e.id) ? siteLeaders.get(pd.site.get(e.id)) || [] : [leaders.get(ef)].filter(Boolean), grpOf.get(ef) || null, siteDept.has(ef), excl);
     if (appr.includes(me.nueip_uid))
       out.add(e.id);
     else if (depSet.has(ef)) {
