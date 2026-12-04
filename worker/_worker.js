@@ -583,6 +583,7 @@ if (/\\bLine\\//i.test(navigator.userAgent) && location.search.indexOf('openExte
   }
   // \u7BA1\u7406\u8655\u9996\u9801\u51FA\u52E4\u63D0\u9192\uFF1A\u4EA4\u73ED\u8207\u9EDE\u540D\u6642\u6BB5\uFF0806:30\u201308:00\u300109:30\u201310:30\u300117:30\u201319:45\uFF09\u9192\u76EE\u63D0\u9192\u67E5\u770B\uFF0C\u5E73\u6642\u986F\u793A\u4ECA\u65E5\u6578\u5B57\uFF1B\u6BCF 10 \u5206\u9418\u66F4\u65B0
   function peek() {
+    return; /* 首頁不顯示「今日出勤／現在是查看出勤時間」卡片（陳軒朋 12/04：影響視覺，刪掉；要看請按「部門出勤」） */
     api('/api/boss?peek=1').then(function (d) {
       if (!d || d.error || !d.peek) return;
       var t = new Date(now() + 8 * 3600e3), m = t.getUTCHours() * 60 + t.getUTCMinutes();
