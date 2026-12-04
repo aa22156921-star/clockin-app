@@ -6592,7 +6592,10 @@ async function hrSync(env, why) {
     if (Object.keys(up).length) {
       fillApp += Object.keys(up).length;
       if (e.hasp) as.push(DB.prepare("UPDATE profiles SET " + Object.keys(up).map((k) => k + " = ?").join(", ") + ", updated_ms = ? WHERE emp_id = ?").bind(...Object.values(up), now, e.id));
-      else as.push(DB.prepare("INSERT INTO profiles (emp_id, " + Object.keys(up).join(", ") + ", updated_ms) VALUES (?, " + Object.keys(up).map(() => "?").join(", ") + ", ?)").bind(e.id, ...Object.values(up), now));
+      else {
+        as.push(DB.prepare("INSERT INTO profiles (emp_id, " + Object.keys(up).join(", ") + ", updated_ms) VALUES (?, " + Object.keys(up).map(() => "?").join(", ") + ", ?)").bind(e.id, ...Object.values(up), now));
+        as.push(DB.prepare("UPDATE employees SET need_profile = 1 WHERE id = ?").bind(e.id)); /* 代填的資料不算本人填過，打卡前仍要自己確認基本資料 */
+      }
     }
   }
   for (const d of diffs) hs.push(H.prepare("INSERT INTO sync_diff (no, name, field, db_val, app_val, first_seen, last_seen, resolved) VALUES (?, ?, ?, ?, ?, ?, ?, NULL) ON CONFLICT(no, field) DO UPDATE SET name = excluded.name, db_val = excluded.db_val, app_val = excluded.app_val, last_seen = excluded.last_seen, resolved = NULL").bind(d[0], d[1], d[2], d[3], d[4], day, day));
