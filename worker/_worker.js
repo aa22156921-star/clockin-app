@@ -217,6 +217,7 @@ var EMPLOYEE_HTML = `<!DOCTYPE html>
     <div class="card" id="myCard" style="display:none"><h2>\u6211\u7684\u7533\u8ACB</h2><div id="myRecent"></div></div>
     <details class="card" id="supCard" style="display:none"><summary style="font-weight:700;font-size:17px;cursor:pointer">\u90E8\u5C6C\u51FA\u52E4\u6D88\u606F <span id="supN" class="muted"></span></summary>
       <div id="supToday" style="display:none;margin:8px 0;font-size:15px"></div>
+      <div class="row2" style="margin:8px 0"><button id="supPdfD">今日考勤 PDF</button><button id="supPdfW">本週考勤 PDF</button></div>
       <p class="muted" style="margin:6px 0">\u8FD1 14 \u5929\uFF0812/1 \u8D77\uFF09\uFF0C\u6709\u73ED\u8868\u7684\u90E8\u5C6C\u3002\u6253\u5361\u7CFB\u7D71\u70BA\u4E3B\u3001\u4EBA\u6613\u70BA\u8F14\uFF08\u542B\u88DC\u5361\u3001\u5916\u51FA\u3001\u5831\u73ED\uFF09\uFF1B\u4EBA\u6613\u8CC7\u6599\u532F\u5165\u5F8C\u624D\u5224\u5B9A\uFF0C\u8DDF\u6708\u7D50\u4E00\u81F4\u3002</p>
       <div id="supList"></div></details>
     <details class="card" id="depCard" style="display:none"><summary style="font-weight:700;font-size:17px;cursor:pointer">\u4EE3\u7406\u4EBA</summary><div id="depBody" style="margin-top:8px"></div></details>
@@ -303,6 +304,7 @@ var EMPLOYEE_HTML = `<!DOCTYPE html>
     <h1 class="big">\u8003\u52E4\u67E5\u6838</h1>
     <div class="row2"><input type="date" id="bDate" class="fin"><button id="bLoad">\u67E5\u8A62</button></div>
     <div class="muted" id="bSum" style="margin:6px 0 10px;font-size:15px"></div>
+    <div class="row2" style="margin:8px 0"><button id="bPdfD">今日考勤 PDF</button><button id="bPdfW">本週考勤 PDF</button></div>
     <input id="bQ" class="fin" placeholder="\u641C\u5C0B\u59D3\u540D\u3001\u6848\u5834" style="margin-bottom:10px">
     <div class="card"><h2>\u9700\u6CE8\u610F\uFF08\u9072\u5230\u30FB\u4E0D\u5728\u6848\u5834\uFF09</h2><div id="bItems"></div></div>
     <div class="card"><h2>\u4ECA\u65E5\u5831\u73ED</h2><div id="bReps"></div></div>
@@ -1117,6 +1119,19 @@ if (/\\bLine\\//i.test(navigator.userAgent) && location.search.indexOf('openExte
     }).catch(function () { $('bSum').textContent = '\u7DB2\u8DEF\u932F\u8AA4'; });
   }
   $('peekCard').onclick = function () { $('btnBoss').click(); };
+  /* 今日／本週考勤 PDF：App 內不能下載，改用 Chrome 開一次性連結（15 分鐘有效） */
+  function attPdf(range, btn) {
+    btn.disabled = true;
+    api('/api/att-pdf-link?range=' + range, { method: 'POST', body: '{}' }).then(function (d) {
+      btn.disabled = false; if (!d || d.error) { alert((d && d.error) || '產生失敗'); return; }
+      if (/ClockinApp/.test(navigator.userAgent)) {
+        location.href = 'googlechrome://navigate?url=' + encodeURIComponent(d.url);
+        setTimeout(function () { if (document.visibilityState === 'visible') prompt('請複製這個連結，用瀏覽器開啟就會產生 PDF（15 分鐘內有效）', d.url); }, 2000);
+      } else { var w = window.open(d.url, '_blank'); if (!w) location.href = d.url; }
+    }).catch(function () { btn.disabled = false; alert('網路錯誤'); });
+  }
+  ['supPdfD', 'bPdfD'].forEach(function (id) { $(id).onclick = function () { attPdf('day', this); }; });
+  ['supPdfW', 'bPdfW'].forEach(function (id) { $(id).onclick = function () { attPdf('week', this); }; });
   $('btnBoss').onclick = function () { $('bDate').value = new Date(now() + 8 * 3600e3).toISOString().slice(0, 10); show('vBoss'); window.scrollTo(0, 0); bossLoad(); };
   $('bLoad').onclick = bossLoad; $('bQ').oninput = function () { bossRender(); alRender(); };
   // 特休・代金（考勤查核）
@@ -4195,6 +4210,99 @@ async function supFeed(env, me) {
 __name(supFeed, "supFeed");
 /* 簽核群組（陳軒朋 12/04）：同一部的最大主管與幹部，都能簽這個部底下所有案場人員的申請。
    設定放在 settings 的 sign_groups：[{ name, signers: [幹部 nueip_uid], depts: [案場部門 dept_id] }] */
+/* 今日／本週考勤 PDF（陳軒朋 12/04）：查核權限（viewer）看全公司；主管・幹部看自己可核准的部屬。
+   App 內 WebView 不能下載檔案，所以先拿一次性連結，再用瀏覽器開 /att-pdf/<token> 產生 PDF。 */
+async function attScope(env, emp) {
+  if (emp.viewer) return { all: true, label: "全公司" };
+  const set = await myApprovees(env, emp);
+  if (!set.size) return null;
+  let label = "我的部屬";
+  for (const g of await signGroups(env)) if ((g.signers || []).includes(emp.nueip_uid)) { label = String(g.name || label).replace(/（.*$/, ""); break; }
+  return { all: false, ids: set, label };
+}
+__name(attScope, "attScope");
+async function attSheet(env, emp, range) {
+  const sc = await attScope(env, emp);
+  if (!sc) return { error: "沒有查看考勤的權限" };
+  const DB = env.DB, to = twDate(Date.now());
+  let from = to;
+  if (range === "week") { const d = new Date(to + "T12:00:00Z"); from = addDays(to, -((d.getUTCDay() + 6) % 7)); }
+  const emps = (await DB.prepare("SELECT id, name, emp_no FROM employees WHERE active = 1").all()).results.filter((e) => sc.all || sc.ids.has(e.id));
+  const noSet = new Set(emps.filter((e) => e.emp_no).map((e) => String(e.emp_no).toUpperCase())), nmSet = new Set(emps.map((e) => e.name));
+  const inScope = (no, name) => sc.all || (no ? noSet.has(String(no).toUpperCase()) : nmSet.has(name));
+  const ids = JSON.stringify(emps.map((e) => e.id)), nm = new Map(emps.map((e) => [e.id, e]));
+  const days = [];
+  for (let d = from; d <= to; d = addDays(d, 1)) {
+    const x = await exceptionsData(env, d);
+    const punched = (x.punched || []).filter((p) => inScope(p.empNo, p.name)).map((p) => ({ name: p.name, empNo: p.empNo || "", dept: p.dept || "", in: p.in ? p.in.time + (p.in.at ? " " + p.in.at : "") : p.nueip && p.nueip.in ? p.nueip.in + "（人易）" : "", out: p.out ? p.out.time : p.nueip && p.nueip.out ? p.nueip.out + "（人易）" : "" }));
+    const items = (x.items || []).filter((i) => i.date === d && inScope(i.empNo, i.name)).map((i) => ({ name: i.name, empNo: i.empNo || "", what: i.what, shift: (i.start || "") + (i.end ? "-" + i.end : ""), site: i.site || "" }));
+    const lv = (await DB.prepare("SELECT emp_id, leave_type, status, time, time_to FROM requests WHERE kind = 'leave' AND status IN ('approved', 'pending') AND date <= ? AND COALESCE(date_to, date) >= ? AND emp_id IN (SELECT value FROM json_each(?))").bind(d, d, ids).all()).results;
+    const leaves = lv.map((l) => { const e = nm.get(l.emp_id) || {}; return { name: e.name || "", empNo: e.emp_no || "", type: l.leave_type || "請假", time: l.time ? l.time + (l.time_to ? "-" + l.time_to : "") : "全天", status: l.status === "approved" ? "已核准" : "待核准" }; });
+    days.push({ date: d, punched, items, leaves });
+  }
+  await audit(env, emp.name + "（考勤報表）", "產生考勤 PDF", from + "～" + to + "／" + sc.label);
+  return { title: (range === "week" ? "本週" : "今日") + "考勤", scope: sc.label, from, to, total: emps.length, by: emp.name, at: twDate(Date.now()) + " " + twClock(Date.now()), days };
+}
+__name(attSheet, "attSheet");
+async function apiAttLink(req, env, url) {
+  const emp = await currentEmployee(req, env);
+  if (!emp || !emp.active) return json({ error: "這支手機尚未綁定" }, 401);
+  if (!await attScope(env, emp)) return json({ error: "沒有查看考勤的權限" }, 403);
+  const range = url.searchParams.get("range") === "week" ? "week" : "day";
+  await env.DB.prepare("CREATE TABLE IF NOT EXISTS att_link (token TEXT PRIMARY KEY, emp_id INTEGER NOT NULL, range TEXT NOT NULL, exp_ms INTEGER NOT NULL)").run();
+  await env.DB.prepare("DELETE FROM att_link WHERE exp_ms < ?").bind(Date.now()).run();
+  const b = new Uint8Array(18); crypto.getRandomValues(b);
+  const token = btoa(String.fromCharCode(...b)).replace(/\+/g, "-").replace(/\//g, "_").replace(/=+$/, "");
+  await env.DB.prepare("INSERT INTO att_link (token, emp_id, range, exp_ms) VALUES (?, ?, ?, ?)").bind(token, emp.id, range, Date.now() + 15 * 6e4).run();
+  return json({ url: url.origin + "/att-pdf/" + token });
+}
+__name(apiAttLink, "apiAttLink");
+async function apiAttData(env, token) {
+  let l = null;
+  try { l = await env.DB.prepare("SELECT emp_id, range FROM att_link WHERE token = ? AND exp_ms >= ?").bind(token, Date.now()).first(); } catch (x) { l = null; }
+  if (!l) return json({ error: "連結已過期，請回 App 重新按一次" }, 403);
+  const emp = await env.DB.prepare("SELECT id, name, emp_no, nueip_uid, viewer, active FROM employees WHERE id = ?").bind(l.emp_id).first();
+  if (!emp || !emp.active) return json({ error: "帳號已停用" }, 403);
+  const r = await attSheet(env, emp, l.range);
+  return json(r, r.error ? 403 : 200);
+}
+__name(apiAttData, "apiAttData");
+var ATT_PDF_HTML = `<!DOCTYPE html><html lang="zh-Hant"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>考勤報表</title>
+<style>body{margin:0;background:#f3f4f6;color:#1f2937;font-family:-apple-system,"PingFang TC","Noto Sans TC","Microsoft JhengHei",sans-serif}#bar{position:sticky;top:0;background:#fff;padding:12px 16px;border-bottom:1px solid #e5e7eb;display:flex;gap:10px;align-items:center;flex-wrap:wrap}button{font:inherit;font-size:16px;padding:10px 16px;border:0;border-radius:8px;background:#007aff;color:#fff}#msg{font-size:14px;color:#6b7280}#pages{padding:12px;overflow-x:auto}.pg{width:794px;min-height:1123px;box-sizing:border-box;background:#fff;margin:0 auto 12px;padding:36px 34px;font-size:12px}.pg h1{font-size:20px;margin:0 0 4px}.pg h2{font-size:15px;margin:14px 0 6px}.mu{color:#6b7280}table{width:100%;border-collapse:collapse}th{background:#007aff;color:#fff;font-weight:600}th,td{border:1px solid #dde3ec;padding:4px 6px;text-align:left}.red{color:#b42318;font-weight:700}</style></head><body>
+<div id="bar"><button id="dl" disabled>下載 PDF</button><span id="msg">產生中…</span></div><div id="pages"></div>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/html2canvas/1.4.1/html2canvas.min.js"></script><script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
+<script>
+var tk = location.pathname.split('/').pop(), pdf = null, fname = '';
+function esc(s) { return String(s == null ? '' : s).replace(/[&<>"]/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]; }); }
+function tbl(head, rows) { return '<table><tr>' + head.map(function (h) { return '<th>' + h + '</th>'; }).join('') + '</tr>' + rows.map(function (r) { return '<tr>' + r.map(function (c) { return '<td>' + c + '</td>'; }).join('') + '</tr>'; }).join('') + '</table>'; }
+function build(d) {
+  var blocks = [], head = '<h1>洪英物業集團　' + esc(d.title) + '（' + esc(d.scope) + '）</h1><div class="mu">' + esc(d.from === d.to ? d.from : d.from + ' ～ ' + d.to) + '　範圍 ' + d.total + ' 人　製表：' + esc(d.by) + '　' + esc(d.at) + '</div>';
+  d.days.forEach(function (x) {
+    blocks.push({ h: '<h2>' + esc(x.date) + '　已打卡 ' + x.punched.length + ' 人・請假 ' + x.leaves.length + ' 人・需注意 <span class="' + (x.items.length ? 'red' : '') + '">' + x.items.length + '</span> 筆</h2>' });
+    var P = function (t, hd, rows) { if (!rows.length) return; for (var i = 0; i < rows.length; i += 30) blocks.push({ t: (i ? t + '（續）' : t), hd: hd, rows: rows.slice(i, i + 30) }); };
+    P('需注意', ['姓名', '員編', '狀況', '表定', '案場'], x.items.map(function (r) { return [esc(r.name), esc(r.empNo), '<span class="red">' + esc(r.what) + '</span>', esc(r.shift), esc(r.site)]; }));
+    P('請假', ['姓名', '員編', '假別', '時間', '狀態'], x.leaves.map(function (r) { return [esc(r.name), esc(r.empNo), esc(r.type), esc(r.time), esc(r.status)]; }));
+    P('打卡紀錄', ['姓名', '員編', '部門', '上班', '下班'], x.punched.map(function (r) { return [esc(r.name), esc(r.empNo), esc(r.dept), esc(r.in), esc(r.out)]; }));
+  });
+  var pages = [], cur = head, n = 2;
+  blocks.forEach(function (b) {
+    var cost = b.h ? 2 : 2 + b.rows.length;
+    if ((n + cost > 40 || (b.h && n + 8 > 40)) && n > 2) { pages.push(cur); cur = ''; n = 0; }
+    cur += b.h ? b.h : '<div class="mu" style="margin:6px 0 2px">' + b.t + '</div>' + tbl(b.hd, b.rows); n += cost;
+  });
+  if (!blocks.length || cur) pages.push(cur || head + '<p>這段期間沒有資料</p>');
+  var box = document.getElementById('pages'); box.innerHTML = pages.map(function (h, i) { return '<div class="pg">' + h + '<div class="mu" style="text-align:right;margin-top:10px">第 ' + (i + 1) + ' / ' + pages.length + ' 頁</div></div>'; }).join('');
+  fname = '洪英物業集團_' + d.title + '_' + d.scope + '_' + d.from + (d.from === d.to ? '' : '_' + d.to) + '.pdf';
+  var els = box.querySelectorAll('.pg'), doc = new jspdf.jsPDF({ unit: 'mm', format: 'a4' }), i = 0;
+  (function next() {
+    if (i >= els.length) { pdf = doc; var b = document.getElementById('dl'); b.disabled = false; document.getElementById('msg').textContent = '共 ' + els.length + ' 頁，按「下載 PDF」存檔'; save(); return; }
+    html2canvas(els[i], { scale: 2, backgroundColor: '#ffffff' }).then(function (cv) { if (i) doc.addPage(); doc.addImage(cv.toDataURL('image/jpeg', 0.9), 'JPEG', 0, 0, 210, Math.min(297, cv.height * 210 / cv.width)); i++; next(); });
+  })();
+}
+function save() { if (pdf) pdf.save(fname); }
+document.getElementById('dl').onclick = save;
+fetch('/api/att-pdf-data?tk=' + encodeURIComponent(tk)).then(function (r) { return r.json(); }).then(function (d) { if (d.error) { document.getElementById('msg').textContent = d.error; return; } build(d); }).catch(function () { document.getElementById('msg').textContent = '載入失敗，請重新整理'; });
+</script></body></html>`;
 async function signGroups(env) {
   try {
     const r = await env.DB.prepare("SELECT v FROM settings WHERE k = 'sign_groups'").first();
@@ -8198,6 +8306,12 @@ var worker_default = {
         return apiApprove(req, env);
       if (p === "/api/deputy" && M === "POST")
         return apiSetDeputy(req, env);
+      if (p === "/api/att-pdf-link" && M === "POST")
+        return apiAttLink(req, env, url);
+      if (p === "/api/att-pdf-data" && M === "GET")
+        return apiAttData(env, url.searchParams.get("tk") || "");
+      if (p.startsWith("/att-pdf/") && M === "GET")
+        return new Response(ATT_PDF_HTML, { headers: { "content-type": "text/html; charset=utf-8", "cache-control": "no-store", "referrer-policy": "no-referrer" } });
       if (p === "/api/boss")
         return apiBoss(req, env, url);
       if (p === "/api/notices")
