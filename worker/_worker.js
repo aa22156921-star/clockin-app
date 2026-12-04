@@ -213,14 +213,7 @@ var EMPLOYEE_HTML = `<!DOCTYPE html>
     <div class="row2" style="margin-bottom:14px"><button class="main" id="btnClockIn" style="font-size:22px;padding:16px 0;color:#fff">\u4E0A\u73ED</button><button class="main" id="btnClockOut" style="font-size:22px;padding:16px 0;color:#fff">\u4E0B\u73ED</button></div>
         <button class="main" id="btnRetry" style="display:none">\u91CD\u65B0\u6253\u5361</button>
     <details class="card" id="ntcCard" style="display:none;padding:10px 14px;border-left:4px solid var(--warn)"><summary style="cursor:pointer;font-size:15px;font-weight:700">\uD83D\uDD14 \u901A\u77E5 <span id="ntcN" style="color:var(--bad)"></span><span class="muted" style="float:right;font-weight:normal;font-size:13px">\u9EDE\u958B\u770B \u203A</span><div id="ntcPeek" style="font-size:14px;font-weight:normal"></div></summary><div id="ntcList" style="margin-top:8px"></div></details>
-    <div class="card" id="apprCard" style="display:none"><h2>\u5F85\u6211\u6838\u51C6 <span id="apprN"></span></h2><div id="apprList"></div></div>
     <div class="card" id="myCard" style="display:none"><h2>\u6211\u7684\u7533\u8ACB</h2><div id="myRecent"></div></div>
-    <details class="card" id="supCard" style="display:none"><summary style="font-weight:700;font-size:17px;cursor:pointer">\u90E8\u5C6C\u51FA\u52E4\u6D88\u606F <span id="supN" class="muted"></span></summary>
-      <div id="supToday" style="display:none;margin:8px 0;font-size:15px"></div>
-      <div class="row2" style="margin:8px 0"><button id="supPdfD">今日考勤報表</button><button id="supPdfW">本週考勤報表</button></div>
-      <p class="muted" style="margin:6px 0">只顯示今天（待核准的申請保留到處理完），\u6709\u73ED\u8868\u7684\u90E8\u5C6C\u3002\u6253\u5361\u7CFB\u7D71\u70BA\u4E3B\u3001\u4EBA\u6613\u70BA\u8F14\uFF08\u542B\u88DC\u5361\u3001\u5916\u51FA\u3001\u5831\u73ED\uFF09\uFF1B\u4EBA\u6613\u8CC7\u6599\u532F\u5165\u5F8C\u624D\u5224\u5B9A\uFF0C\u8DDF\u6708\u7D50\u4E00\u81F4\u3002</p>
-      <div id="supList"></div></details>
-    <details class="card" id="depCard" style="display:none"><summary style="font-weight:700;font-size:17px;cursor:pointer">\u4EE3\u7406\u4EBA</summary><div id="depBody" style="margin-top:8px"></div></details>
     <div class="row2"><button id="btnFix">\u88DC\u5361</button><button id="btnLeave">\u8ACB\u5047</button></div>
     <div class="row2"><button id="btnCheck">\u7C3D\u5230<small style="display:block;font-size:12px;font-weight:normal;opacity:.75;margin-top:2px">\uFF08\u5916\u52D9\u53EF\u6253\u5361\u7D00\u9304\uFF09</small></button><button id="btnOt">\u52A0\u73ED<small style="display:block;font-size:12px;font-weight:normal;opacity:.75;margin-top:2px">\uFF08\u5047\u65E5\u652F\u63F4\uFF09</small></button></div>
     <div class="row2"><button id="btnOut">\u5916\u51FA</button><button id="btnMine">\u6838\u51C6\u67E5\u8A62</button></div>
@@ -228,6 +221,13 @@ var EMPLOYEE_HTML = `<!DOCTYPE html>
     <div class="row2" id="payRow"><button id="btnPay">\u85AA\u8CC7\u55AE</button><button id="btnReport" class="main" style="color:#fff;visibility:hidden">\u5831\u73ED<small style="display:block;font-size:12px;font-weight:normal;opacity:.85;margin-top:2px">\uFF08\u8A18\u9304\u73FE\u5728\u4F4D\u7F6E\uFF09</small></button></div>
     <div class="row2" id="bossRow" style="display:none"><button id="btnBoss">\u8003\u52E4\u67E5\u6838</button><button style="visibility:hidden" tabindex="-1" aria-hidden="true">\u3000</button></div>
     <div class="row2" id="msgRow"><button id="msgBtn" type="button">\u554F\u984C\u53CD\u6620<small style="display:block;font-size:12px;font-weight:normal;opacity:.75;margin-top:2px">\uFF08\u8A0A\u606F\u30FB\u56DE\u8986\uFF09</small><span id="msgDot" style="display:none;margin-left:5px;font-size:11px;color:#fff;background:var(--bad);border-radius:8px;padding:0 5px;vertical-align:top"></span></button><button style="visibility:hidden" tabindex="-1" aria-hidden="true">\u3000</button></div>
+    <div class="card" id="apprCard" style="display:none"><h2>\u5F85\u6211\u6838\u51C6 <span id="apprN"></span></h2><div id="apprList"></div></div>
+    <details class="card" id="supCard" style="display:none"><summary style="font-weight:700;font-size:17px;cursor:pointer">\u90E8\u5C6C\u51FA\u52E4\u6D88\u606F <span id="supN" class="muted"></span></summary>
+      <div id="supToday" style="display:none;margin:8px 0;font-size:15px"></div>
+      <div class="row2" style="margin:8px 0"><button id="supPdfD">今日考勤報表</button><button id="supPdfW">本週考勤報表</button></div>
+      <p class="muted" style="margin:6px 0">只顯示今天（待核准的申請保留到處理完），\u6709\u73ED\u8868\u7684\u90E8\u5C6C\u3002\u6253\u5361\u7CFB\u7D71\u70BA\u4E3B\u3001\u4EBA\u6613\u70BA\u8F14\uFF08\u542B\u88DC\u5361\u3001\u5916\u51FA\u3001\u5831\u73ED\uFF09\uFF1B\u4EBA\u6613\u8CC7\u6599\u532F\u5165\u5F8C\u624D\u5224\u5B9A\uFF0C\u8DDF\u6708\u7D50\u4E00\u81F4\u3002</p>
+      <div id="supList"></div></details>
+    <details class="card" id="depCard" style="display:none"><summary style="font-weight:700;font-size:17px;cursor:pointer">\u4EE3\u7406\u4EBA</summary><div id="depBody" style="margin-top:8px"></div></details>
     <div class="card" id="shiftCard">
       <h2>\u6211\u7684\u73ED</h2>
       <div id="shifts"></div>
