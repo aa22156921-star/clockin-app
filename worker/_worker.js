@@ -203,7 +203,7 @@ var EMPLOYEE_HTML = `<!DOCTYPE html>
       <div id="date"></div>
       <div class="sync-note">\u51FA\u52E4\u7D00\u9304\u540C\u6B65\u532F\u5165\u4EBA\u6613\uFF08NUEIP\uFF09\u7CFB\u7D71</div>
     </header>
-    <div class="card" id="peekCard" style="display:none;cursor:pointer"><h2 id="peekT">\u4ECA\u65E5\u51FA\u52E4</h2><div id="peekD" style="font-size:16px"></div><div class="muted" style="font-size:13px;margin-top:4px">\u9EDE\u9019\u88E1\u6253\u958B\u8003\u52E4\u67E5\u6838 \u203A</div></div>
+    <div class="card" id="peekCard" style="display:none;cursor:pointer"><h2 id="peekT">\u4ECA\u65E5\u51FA\u52E4</h2><div id="peekD" style="font-size:16px"></div><div class="muted" style="font-size:13px;margin-top:4px">點這裡打開部門出勤 ›</div></div>
     <div class="card" id="status">
       <div id="sTitle">\u5B9A\u4F4D\u4E2D</div>
       <div id="sDetail"></div>
@@ -219,7 +219,7 @@ var EMPLOYEE_HTML = `<!DOCTYPE html>
     <div class="row2"><button id="btnOut">\u5916\u51FA</button><button id="btnMine">\u6838\u51C6\u67E5\u8A62</button></div>
     <div class="row2"><button id="btnAtt">\u6211\u7684\u51FA\u52E4\u7D00\u9304</button><button id="btnBal">\u5047\u671F\u9918\u984D</button></div>
     <div class="row2" id="payRow"><button id="btnPay">\u85AA\u8CC7\u55AE</button><button id="btnReport" class="main" style="color:#fff;visibility:hidden">\u5831\u73ED<small style="display:block;font-size:12px;font-weight:normal;opacity:.85;margin-top:2px">\uFF08\u8A18\u9304\u73FE\u5728\u4F4D\u7F6E\uFF09</small></button></div>
-    <div class="row2" id="bossRow" style="display:none"><button id="btnBoss">\u8003\u52E4\u67E5\u6838</button><button style="visibility:hidden" tabindex="-1" aria-hidden="true">\u3000</button></div>
+    <div class="row2" id="bossRow" style="display:none"><button id="btnBoss">\u90E8\u9580\u51FA\u52E4</button><button style="visibility:hidden" tabindex="-1" aria-hidden="true">\u3000</button></div>
     <div class="row2" id="msgRow"><button id="msgBtn" type="button">\u554F\u984C\u53CD\u6620<small style="display:block;font-size:12px;font-weight:normal;opacity:.75;margin-top:2px">\uFF08\u8A0A\u606F\u30FB\u56DE\u8986\uFF09</small><span id="msgDot" style="display:none;margin-left:5px;font-size:11px;color:#fff;background:var(--bad);border-radius:8px;padding:0 5px;vertical-align:top"></span></button><button style="visibility:hidden" tabindex="-1" aria-hidden="true">\u3000</button></div>
     <div class="card" id="apprCard" style="display:none"><h2>\u5F85\u6211\u6838\u51C6 <span id="apprN"></span></h2><div id="apprList"></div></div>
     <details class="card" id="supCard" style="display:none"><summary style="font-weight:700;font-size:17px;cursor:pointer">\u90E8\u5C6C\u51FA\u52E4\u6D88\u606F <span id="supN" class="muted"></span></summary>
@@ -301,7 +301,7 @@ var EMPLOYEE_HTML = `<!DOCTYPE html>
   <!-- \u8ACB\u5047 -->
   <section class="view" id="vBoss">
     <button class="link" data-back style="width:auto">\u2190 \u8FD4\u56DE</button>
-    <h1 class="big">\u8003\u52E4\u67E5\u6838</h1>
+    <h1 class="big">\u90E8\u9580\u51FA\u52E4</h1>
     <div class="row2"><input type="date" id="bDate" class="fin"><button id="bLoad">\u67E5\u8A62</button></div>
     <div class="muted" id="bSum" style="margin:6px 0 10px;font-size:15px"></div>
     <div class="row2" style="margin:8px 0"><button id="bPdfD">今日考勤報表</button><button id="bPdfW">本週考勤報表</button></div>
