@@ -216,6 +216,7 @@ var EMPLOYEE_HTML = `<!DOCTYPE html>
     <div class="card" id="apprCard" style="display:none"><h2>\u5F85\u6211\u6838\u51C6 <span id="apprN"></span></h2><div id="apprList"></div></div>
     <div class="card" id="myCard" style="display:none"><h2>\u6211\u7684\u7533\u8ACB</h2><div id="myRecent"></div></div>
     <details class="card" id="supCard" style="display:none"><summary style="font-weight:700;font-size:17px;cursor:pointer">\u90E8\u5C6C\u51FA\u52E4\u6D88\u606F <span id="supN" class="muted"></span></summary>
+      <div id="supToday" style="display:none;margin:8px 0;font-size:15px"></div>
       <p class="muted" style="margin:6px 0">\u8FD1 14 \u5929\uFF0812/1 \u8D77\uFF09\uFF0C\u6709\u73ED\u8868\u7684\u90E8\u5C6C\u3002\u6253\u5361\u7CFB\u7D71\u70BA\u4E3B\u3001\u4EBA\u6613\u70BA\u8F14\uFF08\u542B\u88DC\u5361\u3001\u5916\u51FA\u3001\u5831\u73ED\uFF09\uFF1B\u4EBA\u6613\u8CC7\u6599\u532F\u5165\u5F8C\u624D\u5224\u5B9A\uFF0C\u8DDF\u6708\u7D50\u4E00\u81F4\u3002</p>
       <div id="supList"></div></details>
     <details class="card" id="depCard" style="display:none"><summary style="font-weight:700;font-size:17px;cursor:pointer">\u4EE3\u7406\u4EBA</summary><div id="depBody" style="margin-top:8px"></div></details>
@@ -728,6 +729,7 @@ if (/\\bLine\\//i.test(navigator.userAgent) && location.search.indexOf('openExte
         var sl = $('supList'); sl.innerHTML = ''; $('supN').textContent = '\uFF08\u9072\u5230\uFF0F\u7121\u5361 ' + sp.notices.length + '\u3001\u7533\u8ACB ' + sp.reqs.length + '\uFF09';
         sp.notices.forEach(function (n) { var x = el('div', n.text); x.style.cssText = 'padding:6px 0;border-top:1px solid var(--line);font-size:15px'; var t = el('span', n.kindName, 'tag ' + (n.kind === 'late' ? 't-pending' : 't-rejected')); t.style.marginRight = '6px'; x.insertBefore(t, x.firstChild); sl.appendChild(x); });
         sp.reqs.forEach(function (r) { var x = el('div', r.name + '\u3000' + r.kindName + '\uFF1A' + r.text); x.style.cssText = 'padding:6px 0;border-top:1px solid var(--line);font-size:15px'; var t = el('span', r.statusName, 'tag t-' + r.status); t.style.marginLeft = '6px'; x.appendChild(t); sl.appendChild(x); });
+        var tdy = sp.today, te = $('supToday'); te.style.display = tdy ? '' : 'none'; if (tdy) { te.textContent = '\u4ECA\u65E5\uFF08' + tdy.date.slice(5).replace('-', '/') + '\uFF09\u5DF2\u6253\u5361 ' + tdy.punched + ' / ' + tdy.total + ' \u4EBA\u30FB\u8ACB\u5047 ' + tdy.leave.length + ' \u4EBA' + (tdy.leave.length ? '\uFF08' + tdy.leave.join('\u3001') + '\uFF09' : '') + '\u30FB\u6709\u6392\u73ED\u672A\u6253\u5361 ' + tdy.miss.length + ' \u4EBA' + (tdy.miss.length ? '\uFF1A' + tdy.miss.join('\u3001') : ''); }
         if (!sp.notices.length && !sp.reqs.length) sl.appendChild(el('div', '\u8FD1 14 \u5929\u6C92\u6709\u9072\u5230\u3001\u7121\u4E0A\u73ED\u5361\u6216\u7533\u8ACB\u3002', 'muted'));
       }
       var dp = d.deputy, db = $('depBody'); $('depCard').style.display = 'none'; // \u4EE3\u7406\u4EBA\u4E0D\u5728\u9996\u9801\u986F\u793A\uFF08\u9673\u8ED2\u670B 12/01\uFF09
@@ -4170,6 +4172,20 @@ async function supFeed(env, me) {
     if (await mine(r.emp_id))
       out.reqs.push({ date: r.date, name: r.name, kindName: KIND_NAME[r.kind], text: reqText(r), statusName: STATUS_NAME[r.status], status: r.status });
   out.show = mineSet.size > 0;
+  if (mineSet.size) {
+    /* 今日部屬出勤（陳軒朋 12/04）：打卡都算；請假含待核准 */
+    try {
+      const ids = JSON.stringify([...mineSet]), t0 = twMs(today, "00:00");
+      const nm = new Map((await DB.prepare("SELECT id, name FROM employees WHERE id IN (SELECT value FROM json_each(?))").bind(ids).all()).results.map((x) => [x.id, x.name]));
+      const pin = new Set((await DB.prepare("SELECT DISTINCT emp_id FROM pings WHERE kind = 'in' AND ms >= ? AND emp_id IN (SELECT value FROM json_each(?))").bind(t0, ids).all()).results.map((x) => x.emp_id));
+      const lv = new Set((await DB.prepare("SELECT DISTINCT emp_id FROM requests WHERE kind = 'leave' AND status IN ('approved', 'pending') AND date <= ? AND COALESCE(date_to, date) >= ? AND emp_id IN (SELECT value FROM json_each(?))").bind(today, today, ids).all()).results.map((x) => x.emp_id));
+      const sch = (await DB.prepare("SELECT emp_id FROM schedule WHERE date = ? AND emp_id IN (SELECT value FROM json_each(?))").bind(today, ids).all()).results.map((x) => x.emp_id);
+      const miss = sch.filter((i) => !pin.has(i) && !lv.has(i)).map((i) => nm.get(i) || "");
+      out.today = { date: today, total: mineSet.size, punched: pin.size, leave: [...lv].map((i) => nm.get(i) || ""), miss };
+    } catch (x) {
+      out.today = null;
+    }
+  }
   if (!out.show) {
     const lead = me.nueip_uid ? await DB.prepare("SELECT 1 FROM dept_map WHERE leader_uid = ? UNION SELECT 1 FROM approver_override WHERE approver_uid = ? LIMIT 1").bind(me.nueip_uid, me.nueip_uid).first().catch(() => null) : null;
     out.show = !!lead;
@@ -4189,6 +4205,33 @@ async function signGroups(env) {
   }
 }
 __name(signGroups, "signGroups");
+/* 打卡在哪就算哪（陳軒朋 12/04）：近 30 天最後一次上班打卡的案場 → 對應的部門；沒有打卡紀錄才用人易部門 */
+async function punchDepts(env, empId) {
+  const DB = env.DB, out = /* @__PURE__ */ new Map(), since = Date.now() - 30 * 864e5;
+  try {
+    const rows = (await DB.prepare(`SELECT emp_id, lat, lng, MAX(ms) AS ms FROM pings WHERE kind = 'in' AND lat IS NOT NULL AND ms >= ?${empId ? " AND emp_id = ?" : ""} GROUP BY emp_id`).bind(...empId ? [since, empId] : [since]).all()).results;
+    if (!rows.length)
+      return out;
+    const sites = await activeSites(env);
+    const sd = /* @__PURE__ */ new Map();
+    for (const x of (await DB.prepare("SELECT site_id, dept_id FROM dept_map WHERE site_id IS NOT NULL").all()).results)
+      if (!sd.has(x.site_id))
+        sd.set(x.site_id, x.dept_id);
+    for (const r of rows) {
+      let best = null;
+      for (const st of sites) {
+        const d = distanceM(st.lat, st.lng, r.lat, r.lng);
+        if (d <= st.radius && (!best || d < best.d))
+          best = { id: st.id, d };
+      }
+      if (best && sd.has(best.id))
+        out.set(r.emp_id, sd.get(best.id));
+    }
+  } catch (x) {
+  }
+  return out;
+}
+__name(punchDepts, "punchDepts");
 async function approverInfo(env, empId, date) {
   const DB = env.DB, d = date || twDate(Date.now());
   const e = await DB.prepare("SELECT id, name, nueip_dept FROM employees WHERE id = ?").bind(empId).first();
@@ -4226,9 +4269,10 @@ async function approverInfo(env, empId, date) {
   const allowed = new Set(approvers.map((a) => a.uid));
   if (away)
     deputies.forEach((x) => allowed.add(x.uid));
-  if (e.nueip_dept && !(ov && ov.approver_uid === "ADMIN_ONLY")) {
+  const gd = (await punchDepts(env, e.id)).get(e.id) || e.nueip_dept;
+  if (gd && !(ov && ov.approver_uid === "ADMIN_ONLY")) {
     for (const g of await signGroups(env))
-      if ((g.depts || []).includes(e.nueip_dept))
+      if ((g.depts || []).includes(gd))
         (g.signers || []).forEach((u) => allowed.add(u));
   }
   return { mode: ov ? "override" : "leader", note: ov ? ov.note : null, approvers, deputies, away, allowed };
@@ -4323,8 +4367,9 @@ async function myApprovees(env, me) {
     if ((g.signers || []).includes(me.nueip_uid))
       gDepts.push(...(g.depts || []));
   if (gDepts.length) {
-    for (const x of (await DB.prepare(`SELECT id FROM employees WHERE nueip_dept IN (${gDepts.map(() => "?").join(",")})`).bind(...gDepts).all()).results)
-      if (ov.get(x.id) !== "ADMIN_ONLY")
+    const gs = new Set(gDepts), pd = await punchDepts(env);
+    for (const x of (await DB.prepare("SELECT id, nueip_dept FROM employees WHERE active = 1").all()).results)
+      if (gs.has(pd.get(x.id) || x.nueip_dept) && ov.get(x.id) !== "ADMIN_ONLY")
         out.add(x.id);
   }
   const depts = [.../* @__PURE__ */ new Set([...led, ...dep])];
