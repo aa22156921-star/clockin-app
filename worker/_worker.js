@@ -6720,14 +6720,14 @@ async function autoEmpNo(env, empId, title, by) {
 __name(autoEmpNo, "autoEmpNo");
 /* 每週五：打卡系統 ↔ 人事資料後台（hr-database，綁定 NOS）互補空白（陳軒朋 12/04）
    - 兩邊都有的人：一邊空白、另一邊有，就補過去；兩邊都有但不一樣 → 不改，寫進 hr-database 的 sync_diff 比對清單
-   - 打卡系統有員編、database 沒有的在職員工 → 新增到 database
+   - 打卡系統有員編、database 沒有的員工 → 新增到 database；有登入過打卡系統才寫在職，沒登入過寫離職（只留檔，陳軒朋 12/04）
    - 不刪任何資料 */
 async function hrSync(env, why) {
   if (!env.NOS) return { error: "沒有綁定人事資料庫（NOS）" };
   const H = env.NOS, DB = env.DB, now = Date.now(), iso = new Date(now).toISOString(), day = twDate(now);
   await H.prepare("CREATE TABLE IF NOT EXISTS sync_diff (no TEXT NOT NULL, name TEXT, field TEXT NOT NULL, db_val TEXT, app_val TEXT, first_seen TEXT, last_seen TEXT, resolved TEXT, PRIMARY KEY (no, field))").run();
   const hr = (await H.prepare("SELECT * FROM emps").all()).results;
-  const app = (await DB.prepare("SELECT e.id, e.name, e.emp_no, p.title, p.site, p.phone, p.email, p.address, p.hire_date, p.pay_type, p.pay_amount, p.labor_ins, (p.emp_id IS NOT NULL) AS hasp FROM employees e LEFT JOIN profiles p ON p.emp_id = e.id WHERE e.active = 1 AND e.emp_no IS NOT NULL AND e.emp_no <> ''").all()).results
+  const app = (await DB.prepare("SELECT e.id, e.name, e.emp_no, p.title, p.site, p.phone, p.email, p.address, p.hire_date, p.pay_type, p.pay_amount, p.labor_ins, (p.emp_id IS NOT NULL) AS hasp, (EXISTS (SELECT 1 FROM devices d WHERE d.emp_id = e.id) OR EXISTS (SELECT 1 FROM pings g WHERE g.emp_id = e.id)) AS used FROM employees e LEFT JOIN profiles p ON p.emp_id = e.id WHERE e.active = 1 AND e.emp_no IS NOT NULL AND e.emp_no <> ''").all()).results
     .filter((e) => !/測試|○/.test(e.name || ""));
   const byNo = new Map(), byNm = new Map();
   for (const h of hr) { if (h.no) byNo.set(String(h.no).toLowerCase(), h); if (h.name) byNm.set(h.name, h); }
@@ -6742,8 +6742,8 @@ async function hrSync(env, why) {
     const h = byNo.get(String(e.emp_no).toLowerCase()) || byNm.get(e.name) || byNm.get(base);
     const appV = { phone: t(e.phone), email: t(e.email), addr: t(e.address), start: t(e.hire_date), site: t(e.site), salary: salTxt(e), ins: e.labor_ins ? String(e.labor_ins) : "" };
     if (!h) {
-      hs.push(H.prepare("INSERT INTO emps (id, no, name, idno, birth, phone, email, addr, start, site, salary, ins, bank, status, memo, updated_at) VALUES (?, ?, ?, '', '', ?, ?, ?, ?, ?, ?, ?, '', '在職', ?, ?)")
-        .bind(Date.now().toString(36) + Math.random().toString(36).slice(2, 8), e.emp_no, base, appV.phone, appV.email, appV.addr, appV.start, appV.site, appV.salary, appV.ins, "打卡系統週五同步新增（" + day + "）" + (e.title ? "｜職稱：" + e.title : ""), iso));
+      hs.push(H.prepare("INSERT INTO emps (id, no, name, idno, birth, phone, email, addr, start, site, salary, ins, bank, status, memo, updated_at) VALUES (?, ?, ?, '', '', ?, ?, ?, ?, ?, ?, ?, '', ?, ?, ?)")
+        .bind(Date.now().toString(36) + Math.random().toString(36).slice(2, 8), e.emp_no, base, appV.phone, appV.email, appV.addr, appV.start, appV.site, appV.salary, appV.ins, e.used ? "在職" : "離職", "打卡系統週五同步新增（" + day + "）" + (e.title ? "｜職稱：" + e.title : ""), iso));
       added++;
       continue;
     }
