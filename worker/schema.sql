@@ -204,3 +204,23 @@ CREATE TABLE IF NOT EXISTS emp_employment (name TEXT NOT NULL, emp_no TEXT NOT N
 CREATE TABLE IF NOT EXISTS approver_override (emp_id INTEGER PRIMARY KEY, approver_uid TEXT NOT NULL, note TEXT, updated_ms INTEGER);
 CREATE TABLE IF NOT EXISTS dept_deputy (dept_id TEXT NOT NULL, uid TEXT NOT NULL, start TEXT NOT NULL, end TEXT, PRIMARY KEY (dept_id, uid));
 CREATE TABLE IF NOT EXISTS sup_notice (id INTEGER PRIMARY KEY AUTOINCREMENT, emp_id INTEGER NOT NULL, date TEXT NOT NULL, kind TEXT NOT NULL, minutes INTEGER, text TEXT, created_ms INTEGER NOT NULL, UNIQUE (emp_id, date, kind));
+
+-- 人易打卡只保留最早上班、最晚下班（陳軒朋 12/04）：每次匯入的時間都記在 nueip_punch_log，nueip_diff 由觸發器自動改成最早／最晚
+-- 夜班：下班時間早於上班時間的視為隔天，算最晚
+CREATE TABLE IF NOT EXISTS nueip_punch_log (date TEXT NOT NULL, emp_no TEXT NOT NULL, kind TEXT NOT NULL, t TEXT NOT NULL, first_ms INTEGER, PRIMARY KEY (date, emp_no, kind, t));
+CREATE TRIGGER IF NOT EXISTS nueip_keep_ins AFTER INSERT ON nueip_diff BEGIN
+  INSERT OR IGNORE INTO nueip_punch_log SELECT NEW.date, UPPER(NEW.emp_no), 'in', substr(NEW.nueip_in,1,5), CAST(strftime('%s','now') AS INTEGER)*1000 WHERE NEW.nueip_in GLOB '[0-2][0-9]:[0-5][0-9]*';
+  INSERT OR IGNORE INTO nueip_punch_log SELECT NEW.date, UPPER(NEW.emp_no), 'out', substr(NEW.nueip_out,1,5), CAST(strftime('%s','now') AS INTEGER)*1000 WHERE NEW.nueip_out GLOB '[0-2][0-9]:[0-5][0-9]*';
+  UPDATE nueip_diff SET
+    nueip_in = COALESCE((SELECT MIN(t) FROM nueip_punch_log WHERE date = NEW.date AND emp_no = UPPER(NEW.emp_no) AND kind = 'in'), nueip_in),
+    nueip_out = COALESCE((SELECT substr(MAX(CASE WHEN t < COALESCE((SELECT MIN(t) FROM nueip_punch_log WHERE date = NEW.date AND emp_no = UPPER(NEW.emp_no) AND kind = 'in'), '00:00') THEN '1' ELSE '0' END || t), 2) FROM nueip_punch_log WHERE date = NEW.date AND emp_no = UPPER(NEW.emp_no) AND kind = 'out'), nueip_out)
+  WHERE date = NEW.date AND emp_no = NEW.emp_no;
+END;
+CREATE TRIGGER IF NOT EXISTS nueip_keep_upd AFTER UPDATE OF nueip_in, nueip_out ON nueip_diff BEGIN
+  INSERT OR IGNORE INTO nueip_punch_log SELECT NEW.date, UPPER(NEW.emp_no), 'in', substr(NEW.nueip_in,1,5), CAST(strftime('%s','now') AS INTEGER)*1000 WHERE NEW.nueip_in GLOB '[0-2][0-9]:[0-5][0-9]*';
+  INSERT OR IGNORE INTO nueip_punch_log SELECT NEW.date, UPPER(NEW.emp_no), 'out', substr(NEW.nueip_out,1,5), CAST(strftime('%s','now') AS INTEGER)*1000 WHERE NEW.nueip_out GLOB '[0-2][0-9]:[0-5][0-9]*';
+  UPDATE nueip_diff SET
+    nueip_in = COALESCE((SELECT MIN(t) FROM nueip_punch_log WHERE date = NEW.date AND emp_no = UPPER(NEW.emp_no) AND kind = 'in'), nueip_in),
+    nueip_out = COALESCE((SELECT substr(MAX(CASE WHEN t < COALESCE((SELECT MIN(t) FROM nueip_punch_log WHERE date = NEW.date AND emp_no = UPPER(NEW.emp_no) AND kind = 'in'), '00:00') THEN '1' ELSE '0' END || t), 2) FROM nueip_punch_log WHERE date = NEW.date AND emp_no = UPPER(NEW.emp_no) AND kind = 'out'), nueip_out)
+  WHERE date = NEW.date AND emp_no = NEW.emp_no;
+END;
