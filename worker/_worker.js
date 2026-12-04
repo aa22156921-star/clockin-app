@@ -1636,7 +1636,7 @@ var ADMIN_HTML = `<!DOCTYPE html>
     <!-- \u7D50\u7B97\u7CFB\u7D71 -->
     <section class="sec" id="s-pay">
       <div class="card"><div class="row"><b style="font-size:16px">試算到今日</b><button class="primary" id="ptLoad">計算</button><button id="ptXlsx">匯出 Excel</button><span class="muted" id="ptSum"></span></div>
-        <p class="muted" style="margin:6px 0">內勤＝月薪 ÷ 當月天數 × 本月已過天數。保全＝月薪（沒填用 38,200）÷ 20 × 本月出勤班數（打卡系統或人易有上班卡的天數）；超過 20 班的部分按個人約定日額，沒設就用同一班價。只是試算，不會寫入薪資。</p>
+        <p class="muted" style="margin:6px 0">內勤＝月薪 ÷ 當月天數 × 本月已過天數。保全＝38,200 ÷ 20 × 本月出勤班數（最多 20 班，打卡系統或人易有上班卡的天數）；超過 20 班的部分按約定日額＝（本薪 − 38,200）÷ 4，本薪取人事資料或最近一期薪資草稿，日額可逐人修改。只是試算，不會寫入薪資。</p>
         <div class="scroll" id="ptBox" style="display:none"><table><thead><tr><th>類別</th><th>部門</th><th>姓名</th><th>員編</th><th>月薪（來源）</th><th>天數／班數</th><th>超過 20 班</th><th>超過的日額</th><th>試算到今日</th><th>算式</th></tr></thead><tbody id="ptRows"></tbody></table></div></div>
       <div class="row" style="display:none"><button id="pyTabLv">\u85AA\u8CC7\u7D1A\u8DDD</button><button id="pyTabCa">\u6838\u7B97</button></div>
       <div class="card"><div class="row">
@@ -7828,6 +7828,8 @@ async function adminRoutes(req, env, url, p, M, DB, b) {
     const days = new Map(), add = (k, d) => { if (!days.has(k)) days.set(k, new Set()); days.get(k).add(d); };
     for (const r of (await DB.prepare("SELECT emp_id, ms FROM pings WHERE kind = 'in' AND ms >= ?").bind(t0).all()).results) add("#" + r.emp_id, twDate(r.ms));
     for (const r of (await DB.prepare("SELECT UPPER(emp_no) AS no, date FROM nueip_diff WHERE date BETWEEN ? AND ? AND nueip_in IS NOT NULL AND nueip_in <> ''").bind(month + "-01", today).all()).results) add(r.no, r.date);
+    const pb = new Map();
+    for (const r of (await DB.prepare("SELECT UPPER(emp_no) AS no, base FROM payroll_draft WHERE base > 0 ORDER BY period").all()).results) pb.set(r.no, r.base);
     const rows = [];
     for (const e of emps) {
       const no = String(e.emp_no || "").toUpperCase(), set = new Set([...(days.get("#" + e.id) || []), ...(no && days.get(no) || [])]);
@@ -7837,8 +7839,10 @@ async function adminRoutes(req, env, url, p, M, DB, b) {
         rows.push({ name: e.name, empNo: e.emp_no || "", dept: e.dept_name || "", kind: "內勤", base: amt, baseSrc: amt ? "人事資料" : "未填月薪", n: day, over: 0, rate: null, pay: Math.round(amt / dim * day), how: amt ? amt + "÷" + dim + "×" + day : "" });
       } else {
         if (!set.size) continue;
-        const base = +e.pay_amount || 38200, per = base / 20, n = set.size, over = Math.max(0, n - 20), rate = +(rates[no] || 0) || Math.round(per);
-        rows.push({ name: e.name, empNo: e.emp_no || "", dept: e.dept_name || "", kind: "保全", base, baseSrc: e.pay_amount ? "人事資料" : "預設", n, over, rate, rateSet: !!rates[no], pay: Math.round(Math.min(n, 20) * per + over * rate), how: base + "÷20×" + Math.min(n, 20) + (over ? "＋" + over + "×" + rate : "") });
+        /* 本薪：人事資料 → 最近一期薪資草稿 → 預設 38,200。20 班內每班 38,200÷20；超過 20 班的約定日額＝(本薪−38,200)÷4（陳軒朋 12/04），可逐人改 */
+        const base = +e.pay_amount || pb.get(no) || 38200, src = e.pay_amount ? "人事資料" : pb.get(no) ? "薪資草稿" : "預設";
+        const per = Math.min(base, 38200) / 20, n = set.size, over = Math.max(0, n - 20), rate = +(rates[no] || 0) || Math.round(base > 38200 ? (base - 38200) / 4 : per);
+        rows.push({ name: e.name, empNo: e.emp_no || "", dept: e.dept_name || "", kind: "保全", base, baseSrc: src, n, over, rate, rateSet: !!rates[no], pay: Math.round(Math.min(n, 20) * per + over * rate), how: Math.min(base, 38200) + "÷20×" + Math.min(n, 20) + (over ? "＋" + over + "×" + rate + (rates[no] ? "（自訂日額）" : base > 38200 ? "（(" + base + "−38200)÷4）" : "") : "") });
       }
     }
     rows.sort((a, b) => a.kind.localeCompare(b.kind) || String(a.dept).localeCompare(String(b.dept)) || a.name.localeCompare(b.name));
