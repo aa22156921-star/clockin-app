@@ -6413,6 +6413,8 @@ async function apiPing(req, env) {
   const ok = isNum(b.lat) && isNum(b.lng) && Math.abs(b.lat) <= 90 && Math.abs(b.lng) <= 180;
   const err = ok ? null : String(b.err || "no_location").slice(0, 40);
   let kind = b.kind === "in" || b.kind === "out" || b.kind === "check" ? b.kind : null;
+  if (kind === "check" && !await supReason(env.DB, emp))
+    return json({ error: "\u4F60\u7684\u8077\u52D9\u6C92\u6709\u958B\u653E\u7C3D\u5230\uFF0C\u8ACB\u7528\u4E0A\u73ED\uFF0F\u4E0B\u73ED\u6253\u5361" }, 403);
   if (false && !kind && ok && !(emp.roam || emp.auto_ping)) { // 自動定位只當定位，不自動記上班
     const W0 = WINDOW_MIN * 6e4, sh = (await shiftsAround(env, emp.id, now)).find((x) => now >= x.start - W0 && now < x.end - W0);
     if (sh) {
