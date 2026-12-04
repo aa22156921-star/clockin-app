@@ -1831,6 +1831,7 @@ var ADMIN_HTML = `<!DOCTYPE html>
     <section class="sec" id="s-ping">
       <div class="card"><div class="row">
         <label>\u65E5\u671F<input type="date" id="pDate"></label>
+        <label>部門<select id="pBu"><option value="">全部</option><option>綜管一部</option><option>綜管二部</option><option>綜管三部</option><option>幹部</option><option>內勤</option><option>其他</option></select></label>
         <button class="primary" id="pLoad">\u67E5\u8A62</button>
       </div></div>
       <div class="card scroll"><table><thead><tr><th>\u6642\u9593</th><th>\u59D3\u540D</th><th>\u5C0D\u61C9\u4E0A\u73ED\u5730\u9EDE</th><th>\u4F4D\u7F6E</th><th>\u8AA4\u5DEE</th><th>IP</th></tr></thead><tbody id="pRows"></tbody></table></div>
@@ -3272,9 +3273,13 @@ var ADMIN_HTML = `<!DOCTYPE html>
   $('pDate').value = today();
   var ERR = { denied: '\u62D2\u7D55\u5B9A\u4F4D', timeout: '\u5B9A\u4F4D\u903E\u6642', unavailable: '\u7121\u6CD5\u5B9A\u4F4D', unsupported: '\u4E0D\u652F\u63F4\u5B9A\u4F4D', no_location: '\u7121\u4F4D\u7F6E' };
   loaders.ping = function () {
-    api('/pings?date=' + $('pDate').value).then(function (d) {
+    api('/pings?date=' + $('pDate').value).then(function (d) { PINGS = d; pingDraw(); });
+  };
+  var PINGS = null;
+  function pingDraw() {
+    var d = PINGS; if (!d) return; var bu = $('pBu').value;
       var tb = $('pRows'); tb.innerHTML = '';
-      d.pings.forEach(function (p) {
+      d.pings.filter(function (p) { return !bu || p.bu === bu; }).forEach(function (p) {
         var tr = el('tr'); td(tr, p.time); td(tr, p.name);
         if (p.lat == null) td(tr, '\u2014');
         else if (p.at) td(tr, el('span', p.at.name + '\uFF08' + p.at.dist + ' m\uFF09', 'tag t-ok'));
@@ -3282,9 +3287,9 @@ var ADMIN_HTML = `<!DOCTYPE html>
         td(tr, p.lat != null ? mapLink(p.lat, p.lng, p.lat.toFixed(5) + ', ' + p.lng.toFixed(5)) : el('span', ERR[p.err] || p.err, 'tag t-missing'));
         td(tr, p.acc != null ? '\xB1' + Math.round(p.acc) + ' m' : ''); td(tr, p.ip); tb.appendChild(tr);
       });
-      if (!d.pings.length) { var tr = el('tr'); var c = td(tr, '\u9019\u5929\u6C92\u6709\u7D00\u9304'); c.colSpan = 6; c.className = 'muted'; tb.appendChild(tr); }
-    });
-  };
+      if (!tb.children.length) { var tr = el('tr'); var c = td(tr, '\u9019\u5929\u6C92\u6709\u7D00\u9304'); c.colSpan = 6; c.className = 'muted'; tb.appendChild(tr); }
+  }
+  $('pBu').onchange = pingDraw;
   $('pLoad').onclick = loaders.ping;
 
   // ---------- \u5B89\u5353 App \u4EBA\u54E1\u5B9A\u4F4D ----------
@@ -8441,12 +8446,25 @@ async function adminRoutes(req, env, url, p, M, DB, b) {
   if (p === "/pings" && M === "GET") {
     const date = DATE_RE.test(url.searchParams.get("date") || "") ? url.searchParams.get("date") : twDate(Date.now());
     const emp = Number(url.searchParams.get("emp")) || 0;
-    const { results } = await DB.prepare(`SELECT p.ms, e.name, p.lat, p.lng, p.acc, p.err, p.ip FROM pings p JOIN employees e ON e.id = p.emp_id
+    const { results } = await DB.prepare(`SELECT p.ms, e.name, e.nueip_dept, p.lat, p.lng, p.acc, p.err, p.ip FROM pings p JOIN employees e ON e.id = p.emp_id
       WHERE ${emp ? "p.emp_id = ? AND " : ""}(p.kind IS NOT NULL OR e.roam = 1 OR COALESCE(e.auto_ping, '') <> '') AND p.ms BETWEEN ? AND ? ORDER BY p.ms DESC LIMIT 2000`).bind(...emp ? [emp] : [], twMs(date, "00:00"), twMs(date, "00:00") + 864e5 - 1).all();
     const sites = await activeSites(env);
+    /* 部門分類（陳軒朋 12/04）：內勤、幹部看人易部門；其他看打卡案場屬於綜管一／二／三部，沒對到用人易部門 */
+    const dm = (await DB.prepare("SELECT dept_id, dept_name, site_id FROM dept_map").all()).results;
+    const dName = new Map(dm.map((x) => [x.dept_id, x.dept_name])), siteDept = new Map();
+    for (const x of dm) if (x.site_id && !siteDept.has(x.site_id)) siteDept.set(x.site_id, x.dept_id);
+    const siteId = new Map(sites.map((x) => [x.name, x.id])), gOf = new Map();
+    for (const g of await signGroups(env)) for (const d of g.depts || []) gOf.set(d, String(g.name || "").replace(/（.*$/, ""));
+    const buOf = (r, m) => {
+      const dn = dName.get(r.nueip_dept) || "";
+      if (/內勤|總管理處|財務|稽核|董事|營運長|技術長|品保/.test(dn)) return "內勤";
+      if (/幹部|協理|^綜管/.test(dn)) return "幹部";
+      const sd = m.at ? siteDept.get(siteId.get(m.at.name)) : null;
+      return (sd && gOf.get(sd)) || gOf.get(r.nueip_dept) || "其他";
+    };
     return json({ pings: results.map((r) => {
       const m = matchSite(sites, r.lat, r.lng);
-      return { ...r, time: twClock(r.ms), at: m.at, nearest: m.nearest };
+      return { ...r, time: twClock(r.ms), at: m.at, nearest: m.nearest, bu: buOf(r, m) };
     }) });
   }
   return json({ error: "Not found" }, 404);
