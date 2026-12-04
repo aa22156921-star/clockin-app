@@ -5099,6 +5099,33 @@ async function attMonth(env, month, scope) {
   const nAll = await nueipPunches(env, addDays(from, -1), to), impM = await nueipImports(env, addDays(from, -1));
   const sib = await empSiblings(env), roll = await rollCalls(env, from, to), doneNo = /* @__PURE__ */ new Set(), sitesA = await activeSites(env);
   emps.sort((a, b) => (b.nueip_uid ? 1 : 0) - (a.nueip_uid ? 1 : 0) || (a.name < b.name ? -1 : a.name > b.name ? 1 : 0));
+  /* 一次先讀好主管判定、班表、最後定位，避免每人好幾個查詢超過 Worker 查詢上限（後台顯示 Failed to fetch）（12/04） */
+  const stM = new Map((await DB.prepare("SELECT uid, title, dept_name FROM staff").all()).results.map((x) => [x.uid, x]));
+  const ldM = new Map((await DB.prepare("SELECT leader_uid AS u, COUNT(*) AS n FROM dept_map WHERE leader_uid IS NOT NULL GROUP BY leader_uid").all()).results.map((x) => [x.u, x.n]));
+  const pfM = new Map((await DB.prepare("SELECT emp_id, title, dept FROM profiles").all()).results.map((x) => [x.emp_id, x]));
+  const supR = (emp) => {
+    if (emp.supervisor === 0) return null;
+    if (emp.supervisor === 1) return "後台加入";
+    const st = emp.nueip_uid ? stM.get(emp.nueip_uid) : null;
+    if (st && SUP_TITLE_RE.test(st.title || "")) return "職稱：" + st.title;
+    const ln = emp.nueip_uid ? ldM.get(emp.nueip_uid) : 0;
+    if (ln) return "NUEIP 部門主管（" + ln + " 個部門）";
+    if (st && SUP_DEPT_RE.test(st.dept_name || "")) return "部門：" + st.dept_name;
+    const pf = pfM.get(emp.id);
+    if (pf && (SUP_TITLE_RE.test(pf.title || "") || SUP_DEPT_RE.test(pf.dept || ""))) return "自填：" + (pf.dept || "") + " " + (pf.title || "");
+    if (emp.viewer) return "考勤查核帳號";
+    return null;
+  };
+  const schM = /* @__PURE__ */ new Map();
+  for (const x of (await DB.prepare("SELECT s.emp_id, s.date, sh.start, sh.end FROM schedule s JOIN shifts sh ON sh.code = s.shift_code WHERE s.date BETWEEN ? AND ?").bind(from, monthEnd).all()).results) {
+    if (!schM.has(x.emp_id)) schM.set(x.emp_id, []);
+    schM.get(x.emp_id).push(x);
+  }
+  const lpM = /* @__PURE__ */ new Map(), fpM = /* @__PURE__ */ new Map();
+  for (const x of (await DB.prepare("SELECT emp_id, MAX(ms) AS mx, MIN(ms) AS mn FROM pings GROUP BY emp_id").all()).results) { lpM.set(x.emp_id, x.mx); fpM.set(x.emp_id, x.mn); }
+  const bdM = new Map((await DB.prepare("SELECT emp_id, MIN(bound_at) AS b FROM devices GROUP BY emp_id").all()).results.map((x) => [x.emp_id, x.b]));
+  const minOf = (M, ids) => { let v = null; for (const id of ids) { const x = M.get(id); if (x != null && (v == null || x < v)) v = x; } return v; };
+  const guardOf = (e) => /保全/.test(((pfM.get(e.id) || {}).title || "") + " " + ((stM.get(e.nueip_uid || "") || {}).title || ""));
   const rows = [], people = [];
   for (const e of emps) {
     const no = e.emp_no ? String(e.emp_no).trim().toUpperCase() : "";
@@ -5108,13 +5135,13 @@ async function attMonth(env, month, scope) {
       doneNo.add(no);
     }
     const G = sib.get(e.id) || { ids: [e.id], names: [baseName(e.name)] }, idsJ = JSON.stringify(G.ids);
-    const sup = await supReason(DB, e);
-    const sched = (await DB.prepare("SELECT s.date, sh.start, sh.end FROM schedule s JOIN shifts sh ON sh.code = s.shift_code WHERE s.emp_id IN (SELECT value FROM json_each(?)) AND s.date BETWEEN ? AND ? GROUP BY s.date").bind(idsJ, from, to).all()).results;
+    const sup = supR(e);
+    const sched = (() => { const seen = /* @__PURE__ */ new Set(), out = []; for (const id of G.ids) for (const x of schM.get(id) || []) if (x.date <= to && !seen.has(x.date)) { seen.add(x.date); out.push({ date: x.date, start: x.start, end: x.end }); } return out.sort((a, b) => a.date < b.date ? -1 : 1); })();
     if (!sup && schedLive && e.active === 1) {
-      const any = await DB.prepare("SELECT 1 FROM schedule WHERE emp_id = ? AND date BETWEEN ? AND ? LIMIT 1").bind(e.id, from, monthEnd).first();
+      const any = (schM.get(e.id) || []).length;
       if (!any) {
-        const st = await DB.prepare("SELECT s.title, s.dept_name FROM staff s WHERE s.uid = ?").bind(e.nueip_uid || "").first() || {};
-        const lp = await DB.prepare("SELECT MAX(ms) AS ms FROM pings WHERE emp_id = ?").bind(e.id).first();
+        const st = stM.get(e.nueip_uid || "") || {};
+        const lp = { ms: lpM.get(e.id) || null };
         noSched.push({ id: e.id, name: e.name, emp_no: e.emp_no, title: st.title || "", dept: st.dept_name || "", last: lp && lp.ms ? twDate(lp.ms) : "" });
       }
     }
@@ -5122,8 +5149,8 @@ async function attMonth(env, month, scope) {
       continue;
     if (!sup && !sched.length)
       continue;
-    const first = await DB.prepare("SELECT MIN(ms) AS ms FROM pings WHERE emp_id IN (SELECT value FROM json_each(?))").bind(idsJ).first();
-    const bound = await DB.prepare("SELECT MIN(bound_at) AS b FROM devices WHERE emp_id IN (SELECT value FROM json_each(?))").bind(idsJ).first();
+    const first = { ms: minOf(fpM, G.ids) };
+    const bound = { b: minOf(bdM, G.ids) };
     let start = first && first.ms ? twDate(first.ms) : bound && bound.b ? String(bound.b).slice(0, 10) : null;
     if (!start && no && sched.length && to >= NUEIP_CMP_FROM)
       start = NUEIP_CMP_FROM > from ? NUEIP_CMP_FROM : from;
@@ -5188,7 +5215,7 @@ async function attMonth(env, month, scope) {
     }, "repWhere");
     const repValid = /* @__PURE__ */ __name((ms) => repAt.has(ms), "repValid");
     const leaves = (await DB.prepare("SELECT date, date_to, time, time_to, leave_type FROM requests WHERE emp_id IN (SELECT value FROM json_each(?)) AND kind = 'leave' AND status = 'approved' AND date <= ? AND date_to >= ?").bind(idsJ, to, from).all()).results;
-    const pay = await monthlyPay(env, e), perHour = pay ? pay.month / 30 / 8 : null, guard = await isGuard(env, e.id);
+    const pay = await monthlyPay(env, e), perHour = pay ? pay.month / 30 / 8 : null, guard = guardOf(e);
     const ots = (await DB.prepare("SELECT date, time, time_to FROM requests WHERE emp_id IN (SELECT value FROM json_each(?)) AND kind = 'ot' AND status = 'approved' AND date BETWEEN ? AND ?").bind(idsJ, from, to).all()).results;
     let otMin = 0, otPay = 0;
     for (const x of ots) {
