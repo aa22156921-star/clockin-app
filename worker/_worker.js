@@ -542,7 +542,7 @@ if (/\\bLine\\//i.test(navigator.userAgent) && location.search.indexOf('openExte
   var pfNeedId = false, pfDeptList = [];
   function showProfile(d) {
     var f = d.form || {};
-    $('pfName').textContent = d.name; $('pfWho').textContent = '\u7B2C\u4E00\u6B21\u4F7F\u7528\u8ACB\u586B\u4E00\u6B21\uFF0C\u4E4B\u5F8C\u6253\u5361\u4E0D\u7528\u518D\u586B';
+    $('pfName').textContent = d.name; $('pfWho').style.textAlign = d.note ? 'left' : 'center'; $('pfWho').textContent = d.note || '\u7B2C\u4E00\u6B21\u4F7F\u7528\u8ACB\u586B\u4E00\u6B21\uFF0C\u4E4B\u5F8C\u6253\u5361\u4E0D\u7528\u518D\u586B';
     $('pfIdBox').style.display = f.needId ? 'flex' : 'none'; $('pfId5').value = ''; pfNeedId = !!f.needId;
     $('pfDept').value = f.dept || ''; $('pfTitle').value = f.title || ''; $('pfSite').value = f.site || ''; $('pfPhone').value = f.phone || ''; $('pfEmail').value = f.email || ''; $('pfAddr').value = f.address || ''; $('pfHire').value = f.hireDate || ''; $('pfAl').value = f.alUsed === '' || f.alUsed == null ? '' : f.alUsed; $('pfTrue').checked = false;
     $('pfPay').value = f.payAmount || ''; $('pfLabor').value = f.laborIns || ''; $('pfHealth').value = f.healthIns || '';
@@ -6195,6 +6195,8 @@ a{color:var(--pri)}
   load();
 })();
 </script></body></html>`;
+/* 還沒員編的同仁打開時，填寫畫面上方的提醒與致歉（陳軒朋 12/04） */
+var PF_SORRY = "您好，辛苦了！填寫案場和職位本來就是加入時的流程，因為我們系統建置時的作業疏失，之前沒有請您填，造成流程有變動，真的很抱歉。麻煩您補填這兩欄，填完就能照常打卡，系統也會自動幫您建立員編。之後我們會避免這類情況再發生，謝謝您！";
 async function apiMe(req, env) {
   const now = Date.now();
   const emp = await currentEmployee(req, env);
@@ -6203,7 +6205,7 @@ async function apiMe(req, env) {
   if (!emp.active)
     return json({ bound: false, disabled: true, now });
   if (await profileMissing(env, emp))
-    return json({ bound: true, needProfile: true, name: emp.name, now, form: await profileForm(env, emp) });
+    return json({ bound: true, needProfile: true, name: emp.name, now, form: await profileForm(env, emp), note: String(emp.emp_no || "").trim() ? "" : PF_SORRY });
   const shifts = emp.roam || emp.auto_ping ? await shiftsAround(env, emp.id, now) : [];
   const upcoming = shifts.filter((s) => s.end + WINDOW_MIN * 6e4 >= now).slice(0, 2).map((s) => ({ date: s.date, name: s.name, start: s.start, end: s.end }));
   const track = await trackState(env, emp, now);
