@@ -221,7 +221,7 @@ var EMPLOYEE_HTML = `<!DOCTYPE html>
     <div class="row2" id="payRow"><button id="btnPay">\u85AA\u8CC7\u55AE</button><button id="btnReport" class="main" style="color:#fff;visibility:hidden">\u5831\u73ED<small style="display:block;font-size:12px;font-weight:normal;opacity:.85;margin-top:2px">\uFF08\u8A18\u9304\u73FE\u5728\u4F4D\u7F6E\uFF09</small></button></div>
     <div class="row2" id="bossRow" style="display:none"><button id="btnBoss">\u90E8\u9580\u51FA\u52E4</button><button style="visibility:hidden" tabindex="-1" aria-hidden="true">\u3000</button></div>
     <div class="row2" id="msgRow"><button id="msgBtn" type="button">\u554F\u984C\u53CD\u6620<small style="display:block;font-size:12px;font-weight:normal;opacity:.75;margin-top:2px">\uFF08\u8A0A\u606F\u30FB\u56DE\u8986\uFF09</small><span id="msgDot" style="display:none;margin-left:5px;font-size:11px;color:#fff;background:var(--bad);border-radius:8px;padding:0 5px;vertical-align:top"></span></button><button style="visibility:hidden" tabindex="-1" aria-hidden="true">\u3000</button></div>
-    <div class="card" id="apprCard" style="display:none"><h2>\u5F85\u6211\u6838\u51C6 <span id="apprN"></span></h2><div id="apprList"></div></div>
+    <div class="card" id="apprCard" style="display:none"><h2>\u5F85\u6211\u6838\u51C6 <span id="apprN"></span><a href="/sign" style="float:right;font-size:13px;font-weight:400">簽核後台 ›</a></h2><div id="apprList"></div></div>
     <details class="card" id="supCard" style="display:none"><summary style="font-weight:700;font-size:17px;cursor:pointer">\u90E8\u5C6C\u51FA\u52E4\u6D88\u606F <span id="supN" class="muted"></span></summary>
       <div id="supToday" data-off="1" style="display:none;margin:8px 0;font-size:15px"></div>
       <div class="row2" style="margin:8px 0;display:none"><button id="supPdfD">今日考勤報表</button><button id="supPdfW">本週考勤報表</button></div>
@@ -1421,6 +1421,7 @@ var ADMIN_HTML = `<!DOCTYPE html>
       <button class="primary" id="loginBtn">\u767B\u5165</button>
     </div>
     <div class="msg err" id="loginMsg"></div>
+    <p class="muted" style="margin:8px 0 0">主管簽核（不用密碼）請按：<a href="/sign">簽核後台 ›</a></p>
   </div>
 
   <div id="qrBox" style="display:none;position:fixed;inset:0;background:#fff;z-index:50;overflow:auto;text-align:center;padding:24px 16px">
@@ -4384,6 +4385,8 @@ __name(signGroups, "signGroups");
 /* 打卡在哪就算哪（陳軒朋 12/04）：近 30 天最後一次上班打卡的案場 → 對應的部門；沒有打卡紀錄才用人易部門 */
 async function punchDepts(env, empId) {
   const DB = env.DB, out = /* @__PURE__ */ new Map(), since = Date.now() - 30 * 864e5;
+  out.site = /* @__PURE__ */ new Map();
+  out.unmapped = /* @__PURE__ */ new Set();
   try {
     const rows = (await DB.prepare(`SELECT emp_id, lat, lng, MAX(ms) AS ms FROM pings WHERE kind = 'in' AND lat IS NOT NULL AND ms >= ?${empId ? " AND emp_id = ?" : ""} GROUP BY emp_id`).bind(...empId ? [since, empId] : [since]).all()).results;
     if (!rows.length)
@@ -4400,8 +4403,11 @@ async function punchDepts(env, empId) {
         if (d <= st.radius && (!best || d < best.d))
           best = { id: st.id, d };
       }
-      if (best && sd.has(best.id))
+      if (best && sd.has(best.id)) {
         out.set(r.emp_id, sd.get(best.id));
+        out.site.set(r.emp_id, best.id);
+      } else if (best)
+        out.unmapped.add(r.emp_id);
     }
   } catch (x) {
   }
@@ -4421,7 +4427,10 @@ async function approverInfo(env, empId, date) {
   }
   if (ov && ov.approver_uid === "ADMIN_ONLY")
     return { mode: "admin", note: ov.note, approvers: [], deputies: [], away: false, allowed: /* @__PURE__ */ new Set() };
-  const uids = ov ? [ov.approver_uid] : e.nueip_dept ? (await DB.prepare("SELECT leader_uid FROM dept_map WHERE dept_id = ? AND leader_uid IS NOT NULL").bind(e.nueip_dept).all()).results.map((x) => x.leader_uid) : [];
+  /* 打卡在哪個案場，就由那個案場的主管簽（陳軒朋 12/04）；案場還沒設主管 → 管理後台簽；沒打卡紀錄才看人易部門 */
+  const pdx = ov ? null : await punchDepts(env, e.id), pSite = pdx ? pdx.site.get(e.id) : null, pNo = !!(pdx && pdx.unmapped.has(e.id));
+  const effDept = pSite ? pdx.get(e.id) : pNo ? null : e.nueip_dept;
+  const uids = ov ? [ov.approver_uid] : pSite ? [...new Set((await DB.prepare("SELECT leader_uid FROM dept_map WHERE site_id = ? AND leader_uid IS NOT NULL").bind(pSite).all()).results.map((x) => x.leader_uid))] : effDept ? (await DB.prepare("SELECT leader_uid FROM dept_map WHERE dept_id = ? AND leader_uid IS NOT NULL").bind(effDept).all()).results.map((x) => x.leader_uid) : [];
   const who = /* @__PURE__ */ __name(async (uid) => {
     const s = await DB.prepare("SELECT s.name, (SELECT id FROM employees WHERE nueip_uid = s.uid AND active = 1 LIMIT 1) AS emp_id FROM staff s WHERE s.uid = ?").bind(uid).first();
     return { uid, name: s ? s.name : uid, emp_id: s ? s.emp_id : null };
@@ -4431,7 +4440,7 @@ async function approverInfo(env, empId, date) {
     approvers.push(await who(u));
   let deps = [];
   try {
-    deps = e.nueip_dept ? (await DB.prepare("SELECT uid FROM dept_deputy WHERE dept_id = ? AND start <= ? AND (end IS NULL OR end = '' OR end >= ?)").bind(e.nueip_dept, d, d).all()).results.map((x) => x.uid) : [];
+    deps = (ov ? e.nueip_dept : effDept) ? (await DB.prepare("SELECT uid FROM dept_deputy WHERE dept_id = ? AND start <= ? AND (end IS NULL OR end = '' OR end >= ?)").bind(ov ? e.nueip_dept : effDept, d, d).all()).results.map((x) => x.uid) : [];
   } catch (x) {
     deps = [];
   }
@@ -4445,7 +4454,7 @@ async function approverInfo(env, empId, date) {
   const allowed = new Set(approvers.map((a) => a.uid));
   if (away)
     deputies.forEach((x) => allowed.add(x.uid));
-  const gd = (await punchDepts(env, e.id)).get(e.id) || e.nueip_dept;
+  const gd = ov ? (await punchDepts(env, e.id)).get(e.id) || e.nueip_dept : effDept;
   if (gd && !(ov && ov.approver_uid === "ADMIN_ONLY")) {
     for (const g of await signGroups(env))
       if ((g.depts || []).includes(gd))
@@ -4538,23 +4547,30 @@ async function myApprovees(env, me) {
   for (const [emp, uid] of ov)
     if (uid === me.nueip_uid)
       out.add(emp);
+  /* 打卡在哪個案場，就由那個案場的主管簽（陳軒朋 12/04）；案場沒設主管 → 管理後台；沒打卡紀錄才看人易部門 */
   const gDepts = [];
   for (const g of await signGroups(env))
     if ((g.signers || []).includes(me.nueip_uid))
       gDepts.push(...(g.depts || []));
-  if (gDepts.length) {
-    const gs = new Set(gDepts), pd = await punchDepts(env);
-    for (const x of (await DB.prepare("SELECT id, nueip_dept FROM employees WHERE active = 1").all()).results)
-      if (gs.has(pd.get(x.id) || x.nueip_dept) && ov.get(x.id) !== "ADMIN_ONLY")
-        out.add(x.id);
-  }
-  const depts = [.../* @__PURE__ */ new Set([...led, ...dep])];
-  if (!depts.length) {
+  if (!led.size && !dep.length && !gDepts.length) {
     out.delete(me.id);
     return out;
   }
-  const emps = (await DB.prepare(`SELECT id, nueip_dept FROM employees WHERE nueip_dept IN (${depts.map(() => "?").join(",")})`).bind(...depts).all()).results;
-  const leaders = new Map((await DB.prepare(`SELECT dept_id, leader_uid FROM dept_map WHERE dept_id IN (${depts.map(() => "?").join(",")})`).bind(...depts).all()).results.map((x) => [x.dept_id, x.leader_uid]));
+  const pd = await punchDepts(env);
+  const effOf = /* @__PURE__ */ __name((x) => pd.site.has(x.id) ? pd.get(x.id) : pd.unmapped.has(x.id) ? null : x.nueip_dept, "effOf");
+  const all = (await DB.prepare("SELECT id, nueip_dept, active FROM employees").all()).results;
+  if (gDepts.length) {
+    const gs = new Set(gDepts);
+    for (const x of all)
+      if (x.active === 1 && gs.has(ov.has(x.id) ? pd.get(x.id) || x.nueip_dept : effOf(x)) && ov.get(x.id) !== "ADMIN_ONLY")
+        out.add(x.id);
+  }
+  const dmRows = (await DB.prepare("SELECT dept_id, site_id, leader_uid FROM dept_map").all()).results;
+  const leaders = new Map(dmRows.map((x) => [x.dept_id, x.leader_uid]));
+  const siteLeaders = /* @__PURE__ */ new Map();
+  for (const x of dmRows)
+    if (x.site_id != null && x.leader_uid)
+      (siteLeaders.get(x.site_id) || siteLeaders.set(x.site_id, []).get(x.site_id)).push(x.leader_uid);
   const awayCache = /* @__PURE__ */ new Map(), away = /* @__PURE__ */ __name(async (uid) => {
     if (!uid || uid === "ADMIN_ONLY")
       return false;
@@ -4563,14 +4579,22 @@ async function myApprovees(env, me) {
     return awayCache.get(uid);
   }, "away");
   const depSet = new Set(dep);
-  for (const e of emps) {
-    const appr = ov.has(e.id) ? ov.get(e.id) : leaders.get(e.nueip_dept);
-    if (appr === "ADMIN_ONLY")
+  for (const e of all) {
+    if (ov.has(e.id))
       continue;
-    if (appr === me.nueip_uid)
+    const ef = effOf(e);
+    if (!ef)
+      continue;
+    const appr = pd.site.has(e.id) ? siteLeaders.get(pd.site.get(e.id)) || [] : [leaders.get(ef)].filter(Boolean);
+    if (appr.includes(me.nueip_uid))
       out.add(e.id);
-    else if (depSet.has(e.nueip_dept) && await away(appr))
-      out.add(e.id);
+    else if (depSet.has(ef)) {
+      for (const u of appr)
+        if (await away(u)) {
+          out.add(e.id);
+          break;
+        }
+    }
   }
   out.delete(me.id);
   return out;
@@ -6075,6 +6099,102 @@ async function apiApprove(req, env) {
   return json(out, out.code || 200);
 }
 __name(apiApprove, "apiApprove");
+/* 主管簽核後台 /sign（陳軒朋 12/04）：只有簽核，只看自己負責案場的同仁；可以詢問同仁、互相留言 */
+async function apiSign(req, env, url) {
+  const emp = await currentEmployee(req, env);
+  if (!emp || !emp.active)
+    return json({ error: "請先在這支手機打開洪英夥伴並綁定", login: true }, 401);
+  const DB = env.DB, set = await myApprovees(env, emp);
+  set.delete(emp.id);
+  if (!set.size)
+    return json({ sup: false, name: emp.name });
+  const st = url.searchParams.get("status") === "done" ? "done" : "pending";
+  const rows = st === "pending"
+    ? (await DB.prepare(`SELECT ${REQ_COLS} FROM requests r JOIN employees e ON e.id = r.emp_id WHERE r.status = 'pending' ORDER BY r.id LIMIT 500`).all()).results
+    : (await DB.prepare(`SELECT ${REQ_COLS} FROM requests r JOIN employees e ON e.id = r.emp_id WHERE r.status IN ('approved', 'rejected') AND r.decided_ms >= ? ORDER BY r.decided_ms DESC LIMIT 500`).bind(Date.now() - 14 * 864e5).all()).results;
+  const mine = rows.filter((r) => set.has(r.emp_id)).slice(0, 100);
+  let sites = [];
+  if (emp.nueip_uid)
+    sites = (await DB.prepare("SELECT DISTINCT s.name FROM dept_map m JOIN sites s ON s.id = m.site_id WHERE m.leader_uid = ? ORDER BY s.name").bind(emp.nueip_uid).all()).results.map((x) => x.name);
+  const groups = (await signGroups(env)).filter((g) => (g.signers || []).includes(emp.nueip_uid)).map((g) => String(g.name || "").replace(/（.*$/, ""));
+  return json({ sup: true, name: emp.name, status: st, sites, groups, people: set.size, requests: await decorate(env, mine) });
+}
+__name(apiSign, "apiSign");
+var SIGN_HTML = `<!DOCTYPE html>
+<html lang="zh-Hant"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>簽核後台</title>
+<style>
+:root{--bg:#f6f7f9;--card:#fff;--ink:#1f2328;--mute:#6b7280;--line:#e5e7eb;--pri:#2563eb;--ok:#16a34a;--bad:#dc2626}
+*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.5 -apple-system,"PingFang TC","Noto Sans TC",sans-serif}
+header{background:#fff;border-bottom:1px solid var(--line);padding:14px 16px}header h1{margin:0;font-size:18px}
+.muted{color:var(--mute);font-size:13px}main{max-width:760px;margin:0 auto;padding:12px 16px 40px}
+.tabs{display:flex;gap:8px;margin:4px 0 12px}.tabs button{flex:1;padding:9px;border:1px solid var(--line);background:#fff;border-radius:10px;font-size:15px}
+.tabs button.on{background:var(--pri);color:#fff;border-color:var(--pri)}
+.card{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:12px 14px;margin-bottom:10px}
+.top{display:flex;justify-content:space-between;gap:8px;align-items:baseline}.nm{font-weight:700;font-size:16px}
+.tag{display:inline-block;font-size:12px;padding:1px 8px;border-radius:999px;background:#eef2ff;color:#3730a3}
+.tag.ok{background:#dcfce7;color:#166534}.tag.bad{background:#fee2e2;color:#991b1b}.tag.wait{background:#fef3c7;color:#92400e}
+.msg{font-size:13px;margin-top:6px;padding:5px 8px;border-radius:8px;background:#fff7e6}.msg.emp{background:#ecfdf5}
+.act{display:flex;gap:8px;margin-top:10px;flex-wrap:wrap}.act button{padding:8px 14px;border-radius:9px;border:1px solid var(--line);background:#fff;font-size:15px}
+.act .yes{background:var(--ok);color:#fff;border-color:var(--ok)}.act .no{color:var(--bad)}
+.ask{display:none;margin-top:8px;gap:6px}.ask textarea{flex:1;min-height:56px;border:1px solid var(--line);border-radius:8px;padding:6px;font:inherit}
+.ask button{padding:6px 12px;border-radius:8px;border:0;background:var(--pri);color:#fff}
+a{color:var(--pri)}
+</style></head><body>
+<header><h1>簽核後台</h1><div class="muted" id="who">載入中…</div></header>
+<main>
+<div class="tabs"><button id="tP" class="on">待核准</button><button id="tD">已處理（14 天）</button></div>
+<div id="list"></div>
+<p class="muted" style="text-align:center;margin-top:20px"><a href="/">回洪英夥伴</a></p>
+</main>
+<script>
+(function () {
+  var st = 'pending';
+  function $(i) { return document.getElementById(i); }
+  function el(t, x, c) { var e = document.createElement(t); if (x != null) e.textContent = x; if (c) e.className = c; return e; }
+  function api(u, b) { return fetch(u, b ? { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(b), credentials: 'same-origin' } : { credentials: 'same-origin' }).then(function (r) { return r.json().then(function (d) { if (!r.ok) { var e = new Error(d.error || '錯誤'); e.d = d; throw e; } return d; }); }); }
+  function load() {
+    var L = $('list'); L.innerHTML = ''; L.appendChild(el('p', '載入中…', 'muted'));
+    api('/api/sign?status=' + st).then(function (d) {
+      L.innerHTML = '';
+      if (!d.sup) { $('who').textContent = d.name + '：目前沒有需要你簽核的同仁'; L.appendChild(el('p', '這裡只給要簽核的主管使用。', 'muted')); return; }
+      var w = d.name + '｜負責 ' + d.people + ' 位同仁';
+      if (d.groups.length) w += '｜' + d.groups.join('、');
+      if (d.sites.length) w += '｜案場：' + d.sites.slice(0, 6).join('、') + (d.sites.length > 6 ? ' 等 ' + d.sites.length + ' 個' : '');
+      $('who').textContent = w;
+      if (!d.requests.length) { L.appendChild(el('p', st === 'pending' ? '目前沒有待核准的申請 👍' : '最近 14 天沒有處理過的申請', 'muted')); return; }
+      d.requests.forEach(function (r) { L.appendChild(card(r)); });
+    }).catch(function (e) { L.innerHTML = ''; L.appendChild(el('p', e.message, 'muted')); if (e.d && e.d.login) { var a = el('a', '打開洪英夥伴'); a.href = '/'; L.appendChild(a); } });
+  }
+  function card(r) {
+    var c = el('div', null, 'card'), top = el('div', null, 'top');
+    var l = el('div'); l.appendChild(el('span', r.name + (r.emp_no ? '　' + r.emp_no : ''), 'nm')); top.appendChild(l);
+    top.appendChild(el('span', r.kindName, 'tag')); c.appendChild(top);
+    c.appendChild(el('div', r.text));
+    if (r.reason) c.appendChild(el('div', '原因：' + r.reason, 'muted'));
+    c.appendChild(el('div', '送出位置：' + (r.at || (r.lat != null ? '無對應案場' : '沒有定位')) + (r.created ? '｜' + r.created : ''), 'muted'));
+    if (r.lv && r.lv.text) c.appendChild(el('div', r.lv.text, 'muted'));
+    if (r.check && r.check.text) c.appendChild(el('div', r.check.text, 'muted'));
+    (r.msgs || []).forEach(function (m) { c.appendChild(el('div', (m.who === 'emp' ? r.name : m.who === 'admin' ? '管理處' : '主管 ' + (m.name || '')) + '（' + m.at + '）：' + m.text, 'msg' + (m.who === 'emp' ? ' emp' : ''))); });
+    if (r.status !== 'pending') { c.appendChild(el('div', r.statusName + (r.decided_by ? '（' + r.decided_by + '）' : ''), 'tag ' + (r.status === 'approved' ? 'ok' : 'bad'))); return c; }
+    if (r.waiting) c.appendChild(el('div', '等同仁回覆', 'tag wait'));
+    var act = el('div', null, 'act'), ok = el('button', '核准', 'yes'), no = el('button', '退回', 'no'), ask = el('button', '詢問／留言');
+    var box = el('div', null, 'ask'), ta = el('textarea'), send = el('button', '送出');
+    ta.placeholder = '要問 ' + r.name + ' 什麼？（同仁打開手機會看到並回覆）';
+    box.appendChild(ta); box.appendChild(send);
+    function go(yes) { ok.disabled = no.disabled = true; api('/api/approve', { id: r.id, ok: yes, note: '' }).then(load).catch(function (e) { alert(e.message); load(); }); }
+    ok.onclick = function () { go(true); };
+    no.onclick = function () { if (no.textContent !== '確定退回') { no.textContent = '確定退回'; return; } go(false); };
+    ask.onclick = function () { box.style.display = box.style.display === 'flex' ? 'none' : 'flex'; if (box.style.display === 'flex') ta.focus(); };
+    send.onclick = function () { var t = ta.value.trim(); if (!t) return; send.disabled = true; api('/api/request/msg', { id: r.id, text: t }).then(load).catch(function (e) { send.disabled = false; alert(e.message); }); };
+    act.appendChild(ok); act.appendChild(no); act.appendChild(ask); c.appendChild(act); c.appendChild(box);
+    return c;
+  }
+  $('tP').onclick = function () { st = 'pending'; $('tP').className = 'on'; $('tD').className = ''; load(); };
+  $('tD').onclick = function () { st = 'done'; $('tD').className = 'on'; $('tP').className = ''; load(); };
+  load();
+})();
+</script></body></html>`;
 async function apiMe(req, env) {
   const now = Date.now();
   const emp = await currentEmployee(req, env);
@@ -8578,6 +8698,10 @@ var worker_default = {
         return html(EMPLOYEE_HTML);
       if (p === "/admin" && M === "GET")
         return html(ADMIN_HTML);
+      if (p === "/sign" && M === "GET")
+        return html(SIGN_HTML);
+      if (p === "/api/sign" && M === "GET")
+        return apiSign(req, env, url);
       if (ICONS[p] && M === "GET")
         return new Response(Uint8Array.from(atob(ICONS[p]), (c) => c.charCodeAt(0)), { headers: { "Content-Type": "image/png", "Cache-Control": "public, max-age=86400" } });
       if (p === "/manifest.json" && M === "GET")
