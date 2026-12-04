@@ -7919,7 +7919,8 @@ async function adminRoutes(req, env, url, p, M, DB, b) {
       } else {
         if (!set.size) continue;
         /* 本薪：人事資料 → 最近一期薪資草稿 → 預設 38,200。20 班內每班 38,200÷20；超過 20 班的約定日額＝(本薪−38,200)÷4（陳軒朋 12/04），可逐人改 */
-        const base = +e.pay_amount || pb.get(no) || 38200, src = e.pay_amount ? "人事資料" : pb.get(no) ? "薪資草稿" : "預設";
+        const pa = e.pay_type && e.pay_type !== "月薪" ? 0 : +e.pay_amount || 0; /* 時薪、日薪的人不拿來當月薪 */
+        const base = pa || pb.get(no) || 38200, src = pa ? "人事資料" : pb.get(no) ? "薪資草稿" : "預設" + (e.pay_type && e.pay_type !== "月薪" ? "（" + e.pay_type + " " + e.pay_amount + "，請另算）" : "");
         const per = Math.min(base, 38200) / 20, n = set.size, over = Math.max(0, n - 20), rate = +(rates[no] || 0) || Math.round(base > 38200 ? (base - 38200) / 4 : per);
         rows.push({ name: e.name, empNo: e.emp_no || "", bu: e.bu, dept: e.dept_name || "", kind: "保全", base, baseSrc: src, n, over, rate, rateSet: !!rates[no], pay: Math.round(Math.min(n, 20) * per + over * rate), how: Math.min(base, 38200) + "÷20×" + Math.min(n, 20) + (over ? "＋" + over + "×" + rate + (rates[no] ? "（自訂日額）" : base > 38200 ? "（(" + base + "−38200)÷4）" : "") : "") });
       }
