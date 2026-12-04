@@ -7910,7 +7910,8 @@ async function adminRoutes(req, env, url, p, M, DB, b) {
     const rows = [];
     for (const e of emps) {
       const no = String(e.emp_no || "").toUpperCase(), set = new Set([...(days.get("#" + e.id) || []), ...(no && days.get(no) || [])]);
-      const office = e.pay_type === "月薪" || /內勤|幹部|協理|總公司|財務|稽核|管理|董事|營運長|技術長|^綜管/.test(e.dept_name || ""); /* 幹部、內勤按月薪比例 */
+      /* 員編字首 x／t／w 是保全；其餘看薪資類型或部門（管理委員會是案場，不算內勤） */
+      const office = !/^[xtw]\d/i.test(no) && (e.pay_type === "月薪" || /內勤|幹部|協理|總公司|總管理處|財務|稽核|董事|營運長|技術長|^綜管/.test(e.dept_name || ""));
       if (office) {
         if (!set.size) continue;
         const amt = +e.pay_amount || pb.get(no) || 0, n = set.size; /* 內勤：月薪 ÷ 當月天數 × 實際出勤天數（陳軒朋 12/04） */
