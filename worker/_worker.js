@@ -1636,7 +1636,7 @@ var ADMIN_HTML = `<!DOCTYPE html>
     <!-- \u7D50\u7B97\u7CFB\u7D71 -->
     <section class="sec" id="s-pay">
       <div class="card"><div class="row"><b style="font-size:16px">試算到今日</b><button class="primary" id="ptLoad">計算</button><button id="ptXlsx">匯出 Excel</button><input id="ptQ" placeholder="查詢：部、案場或姓名" size="16"><span class="muted" id="ptSum"></span></div>
-        <p class="muted" style="margin:6px 0">依本月 1 日到今天<b>實際出勤天數</b>（打卡系統或人易有上班卡的天數）計算。內勤、幹部＝月薪 ÷ 當月天數 × 出勤天數。保全＝38,200 ÷ 20 × 本月出勤班數（最多 20 班，打卡系統或人易有上班卡的天數）；超過 20 班的部分按約定日額＝（本薪 − 38,200）÷ 4，本薪取人事資料或最近一期薪資草稿，日額可逐人修改。只是試算，不會寫入薪資。</p>
+        <p class="muted" style="margin:6px 0">依本月 1 日到今天<b>實際出勤天數</b>（打卡系統或人易有上班卡的天數）計算。內勤、幹部＝月薪 ÷ 30 × 出勤天數（不分大小月，跟出勤月結扣薪一致）。保全＝38,200 ÷ 20 × 本月出勤班數（最多 20 班，打卡系統或人易有上班卡的天數）；超過 20 班的部分按約定日額＝（本薪 − 38,200）÷ 4，本薪取人事資料或最近一期薪資草稿，日額可逐人修改。只是試算，不會寫入薪資。</p>
         <div class="scroll" id="ptBox" style="display:none"><table><thead><tr><th>類別</th><th>部／案場</th><th>姓名</th><th>員編</th><th>月薪（來源）</th><th>出勤天數</th><th>超過 20 班</th><th>日薪／超過的日額</th><th>試算到今日</th><th>算式</th></tr></thead><tbody id="ptRows"></tbody></table></div></div>
       <div class="row" style="display:none"><button id="pyTabLv">\u85AA\u8CC7\u7D1A\u8DDD</button><button id="pyTabCa">\u6838\u7B97</button></div>
       <div class="card"><div class="row">
@@ -2918,7 +2918,7 @@ var ADMIN_HTML = `<!DOCTYPE html>
     var d = PT; if (!d) return; var q = $('ptQ').value.trim(), tb = $('ptRows'); tb.innerHTML = '';
     var rows = d.rows.filter(function (r) { return !q || (ptLabel(r) + ' ' + r.name + ' ' + r.empNo).indexOf(q) >= 0; });
     var tot = rows.reduce(function (t, r) { return t + r.pay; }, 0);
-    $('ptSum').textContent = d.month + '（1～' + d.day + ' 日，當月 ' + d.dim + ' 天）' + (q ? '查詢「' + q + '」' : '') + '共 ' + rows.length + ' 人，合計 ' + tot.toLocaleString() + ' 元';
+    $('ptSum').textContent = d.month + '（1～' + d.day + ' 日）' + (q ? '查詢「' + q + '」' : '') + '共 ' + rows.length + ' 人，合計 ' + tot.toLocaleString() + ' 元';
     rows.forEach(function (r) {
         var tr = el('tr'); [r.kind, ptLabel(r), r.name, r.empNo, r.base.toLocaleString() + '（' + r.baseSrc + '）', r.n, r.over || ''].forEach(function (v) { tr.appendChild(el('td', String(v))); });
         var tdr = el('td');
@@ -7914,7 +7914,7 @@ async function adminRoutes(req, env, url, p, M, DB, b) {
       if (office) {
         if (!set.size) continue;
         const amt = +e.pay_amount || pb.get(no) || 0, n = set.size; /* 內勤：月薪 ÷ 當月天數 × 實際出勤天數（陳軒朋 12/04） */
-        rows.push({ name: e.name, empNo: e.emp_no || "", bu: e.bu, dept: e.dept_name || "", kind: "內勤", base: amt, baseSrc: e.pay_amount ? "人事資料" : amt ? "薪資草稿" : "未填月薪", n, over: 0, rate: amt ? Math.round(amt / dim) : null, pay: Math.round(amt / dim * n), how: amt ? amt + "÷" + dim + "×" + n : "沒有月薪資料" });
+        rows.push({ name: e.name, empNo: e.emp_no || "", bu: e.bu, dept: e.dept_name || "", kind: "內勤", base: amt, baseSrc: e.pay_amount ? "人事資料" : amt ? "薪資草稿" : "未填月薪", n, over: 0, rate: amt ? Math.round(amt / 30) : null, pay: Math.round(amt / 30 * n), how: amt ? amt + "÷30×" + n : "沒有月薪資料" });
       } else {
         if (!set.size) continue;
         /* 本薪：人事資料 → 最近一期薪資草稿 → 預設 38,200。20 班內每班 38,200÷20；超過 20 班的約定日額＝(本薪−38,200)÷4（陳軒朋 12/04），可逐人改 */
