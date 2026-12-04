@@ -4177,6 +4177,18 @@ async function supFeed(env, me) {
   return out;
 }
 __name(supFeed, "supFeed");
+/* 簽核群組（陳軒朋 12/04）：同一部的最大主管與幹部，都能簽這個部底下所有案場人員的申請。
+   設定放在 settings 的 sign_groups：[{ name, signers: [幹部 nueip_uid], depts: [案場部門 dept_id] }] */
+async function signGroups(env) {
+  try {
+    const r = await env.DB.prepare("SELECT v FROM settings WHERE k = 'sign_groups'").first();
+    const g = r && r.v ? JSON.parse(r.v) : [];
+    return Array.isArray(g) ? g : [];
+  } catch (x) {
+    return [];
+  }
+}
+__name(signGroups, "signGroups");
 async function approverInfo(env, empId, date) {
   const DB = env.DB, d = date || twDate(Date.now());
   const e = await DB.prepare("SELECT id, name, nueip_dept FROM employees WHERE id = ?").bind(empId).first();
@@ -4214,6 +4226,11 @@ async function approverInfo(env, empId, date) {
   const allowed = new Set(approvers.map((a) => a.uid));
   if (away)
     deputies.forEach((x) => allowed.add(x.uid));
+  if (e.nueip_dept && !(ov && ov.approver_uid === "ADMIN_ONLY")) {
+    for (const g of await signGroups(env))
+      if ((g.depts || []).includes(e.nueip_dept))
+        (g.signers || []).forEach((u) => allowed.add(u));
+  }
   return { mode: ov ? "override" : "leader", note: ov ? ov.note : null, approvers, deputies, away, allowed };
 }
 __name(approverInfo, "approverInfo");
@@ -4301,6 +4318,15 @@ async function myApprovees(env, me) {
   for (const [emp, uid] of ov)
     if (uid === me.nueip_uid)
       out.add(emp);
+  const gDepts = [];
+  for (const g of await signGroups(env))
+    if ((g.signers || []).includes(me.nueip_uid))
+      gDepts.push(...(g.depts || []));
+  if (gDepts.length) {
+    for (const x of (await DB.prepare(`SELECT id FROM employees WHERE nueip_dept IN (${gDepts.map(() => "?").join(",")})`).bind(...gDepts).all()).results)
+      if (ov.get(x.id) !== "ADMIN_ONLY")
+        out.add(x.id);
+  }
   const depts = [.../* @__PURE__ */ new Set([...led, ...dep])];
   if (!depts.length) {
     out.delete(me.id);
