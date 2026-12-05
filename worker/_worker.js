@@ -5180,6 +5180,8 @@ async function apiLeaveHint(req, env, url) {
   return json({ text: parts.join("\uFF5C"), warn });
 }
 __name(apiLeaveHint, "apiLeaveHint");
+/* 案場遲到／早退新規則與補卡阻攔的生效日（適應期結束，陳軒朋 12/05） */
+var RULE_FROM = "2026-12-07";
 var ATT_DEF = { grace: 30, report: 45, after: 60, outRep: 120, lateOut: 60, absentFrom: "2026-12-01" };
 async function attParams(env) {
   const r = await env.DB.prepare("SELECT v FROM settings WHERE k = 'att_rule'").first();
@@ -5422,7 +5424,7 @@ async function attMonth(env, month, scope) {
       let diffNote = null, kind = null, mark = "", minutes = null, verdict, missIn = pin && /^補卡/.test(pin.src) ? "\u4EE5\u88DC\u5361 " + twClock(pin.ms) + " \u4EE3\u66FF" : null;
       /* 案場遲到規則（陳軒朋 12/05）：晚 1–15 分當月前 3 次只告知；第 4 次起記遲到（依規定記 15 分）；晚超過 15 分照實際分鐘記遲到。
          扣薪一律只按實際分鐘、主管在月結確認才計入（工資全額給付，避免勞資糾紛）。幹部不適用。 */
-      const R15 = !sup && pin && pm > 0 && pm <= P.grace && !(repOk && pm <= P.after) && !(rollAt && fixAt != null) ? (pm <= 15 ? "w" : "l") : null;
+      const R15 = !sup && d.date >= RULE_FROM && pin && pm > 0 && pm <= P.grace && !(repOk && pm <= P.after) && !(rollAt && fixAt != null) ? (pm <= 15 ? "w" : "l") : null;
       if (R15 === "w") {
         sum.lateWarn = (sum.lateWarn || 0) + 1;
         verdict = sum.lateWarn <= 3 ? "\u9072\u5230\u8B66\u544A" : "\u9072\u5230";
@@ -5541,7 +5543,7 @@ async function attMonth(env, month, scope) {
             const em2 = Math.round((e0 - lastOut) / 6e4);
             dayOk = false;
             /* 早退比照遲到規則（陳軒朋 12/05）：15 分內當月前 3 次只告知，第 4 次起與超過 15 分記早退；扣薪只按實際分鐘、主管確認。幹部照舊只記錄。 */
-            if (!sup) {
+            if (!sup && d.date >= RULE_FROM) {
               const w = em2 <= 15 ? (sum.earlyWarn = (sum.earlyWarn || 0) + 1) : 0;
               const only = w && w <= 3;
               push({ verdict: only ? "\u65E9\u9000\u8B66\u544A" : "\u65E9\u9000", kind: only ? "info" : "early", minutes: em2, mark: only ? "\u672C\u6708\u7B2C " + w + " \u6B21\u65E9\u9000 15 \u5206\u5167\uFF5C\u53EA\u544A\u77E5" : w ? "\u672C\u6708\u7B2C " + w + " \u6B21\uFF08\u8D85\u904E 3 \u6B21\uFF09\uFF0C\u4F9D\u898F\u5B9A\u8A18\u65E9\u9000 15 \u5206\uFF5C\u6263\u85AA\u53EA\u6309\u5BE6\u969B " + em2 + " \u5206\uFF0C\u7531\u4E3B\u7BA1\u6C7A\u5B9A" : "\u65E9\u9000 " + em2 + " \u5206\uFF08\u8D85\u904E 15 \u5206\uFF09\uFF5C\u6263\u85AA\u7531\u4E3B\u7BA1\u6C7A\u5B9A", note: "\u4E0B\u73ED\u5361 " + twClock(lastOut) + "\uFF0C\u4E0B\u73ED\u6642\u9593 " + d.E, amount: !only && perMin ? Math.round(perMin * em2) : null });
@@ -5701,12 +5703,14 @@ async function apiRequest(req, env) {
       }
     }
     /* 有定位成功的打卡紀錄（遲到／早退）就不能用補卡更改，自動阻攔（陳軒朋 12/05）；定位失敗的照常可補；幹部不擋 */
-    if (sh && !await supReason(DB, emp)) {
+    if (sh && b.date >= RULE_FROM && !await supReason(DB, emp)) {
       const sp = shiftSpan(b.date, sh), got = b.io === "in"
         ? await DB.prepare("SELECT ms FROM pings WHERE emp_id = ? AND kind = 'in' AND lat IS NOT NULL AND ms BETWEEN ? AND ? ORDER BY ms LIMIT 1").bind(emp.id, sp.start - 3 * 36e5, sp.end).first()
         : await DB.prepare("SELECT ms FROM pings WHERE emp_id = ? AND kind = 'out' AND lat IS NOT NULL AND ms BETWEEN ? AND ? ORDER BY ms DESC LIMIT 1").bind(emp.id, sp.start, sp.end + 6 * 36e5).first();
-      if (got)
-        return json({ error: "\u9019\u5929\u7684" + (b.io === "in" ? "\u4E0A\u73ED" : "\u4E0B\u73ED") + "\u5DF2\u7D93\u6709\u6253\u5361\u7D00\u9304\uFF08" + twClock(got.ms) + "\uFF09\uFF0C\u4F9D\u516C\u53F8\u898F\u5B9A\uFF0C\u5DF2\u6709\u6253\u5361\u7D00\u9304\u7684\u4E0D\u80FD\u518D\u88DC\u5361\u66F4\u6539\u3002\u82E5\u6709\u6B63\u7576\u60C5\u6CC1\uFF0C\u8ACB\u7528\u300C\u6709\u554F\u984C\u53CD\u6620\u300D\u8AAA\u660E\u3002" }, 409);
+      /* 遲到／早退每月可補卡 3 次，第 4 次起擋（陳軒朋 12/05） */
+      const used = got ? (await DB.prepare("SELECT COUNT(*) AS n FROM requests WHERE emp_id = ? AND kind = 'punch' AND status IN ('pending','approved') AND date BETWEEN ? AND ?").bind(emp.id, b.date.slice(0, 8) + "01", b.date.slice(0, 8) + "31").first()).n : 0;
+      if (got && used >= 3)
+        return json({ error: "\u9019\u5929\u7684" + (b.io === "in" ? "\u4E0A\u73ED" : "\u4E0B\u73ED") + "\u5DF2\u7D93\u6709\u6253\u5361\u7D00\u9304\uFF08" + twClock(got.ms) + "\uFF09\uFF0C\u4F9D\u516C\u53F8\u898F\u5B9A\uFF0C\u9072\u5230\uFF0F\u65E9\u9000\u6BCF\u6708\u6700\u591A\u88DC\u5361 3 \u6B21\uFF0C\u672C\u6708\u5DF2\u7528\u5B8C\uFF0C\u4E0D\u80FD\u518D\u88DC\u5361\u66F4\u6539\u3002\u82E5\u6709\u6B63\u7576\u60C5\u6CC1\uFF0C\u8ACB\u7528\u300C\u6709\u554F\u984C\u53CD\u6620\u300D\u8AAA\u660E\u3002" }, 409);
     }
     const dup = await DB.prepare(`SELECT id FROM requests WHERE emp_id = ? AND kind = 'punch' AND date = ? AND io = ? AND status IN ('pending','approved')`).bind(emp.id, b.date, b.io).first();
     if (dup)
