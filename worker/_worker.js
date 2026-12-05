@@ -5702,15 +5702,12 @@ async function apiRequest(req, env) {
           return json({ error: "\u4E0D\u80FD\u88DC\u672A\u4F86\u7684\u6642\u9593" }, 400);
       }
     }
-    /* 有定位成功的打卡紀錄（遲到／早退）就不能用補卡更改，自動阻攔（陳軒朋 12/05）；定位失敗的照常可補；幹部不擋 */
-    if (sh && b.date >= RULE_FROM && !await supReason(DB, emp)) {
-      const sp = shiftSpan(b.date, sh), got = b.io === "in"
-        ? await DB.prepare("SELECT ms FROM pings WHERE emp_id = ? AND kind = 'in' AND lat IS NOT NULL AND ms BETWEEN ? AND ? ORDER BY ms LIMIT 1").bind(emp.id, sp.start - 3 * 36e5, sp.end).first()
-        : await DB.prepare("SELECT ms FROM pings WHERE emp_id = ? AND kind = 'out' AND lat IS NOT NULL AND ms BETWEEN ? AND ? ORDER BY ms DESC LIMIT 1").bind(emp.id, sp.start, sp.end + 6 * 36e5).first();
-      /* 遲到／早退每月可補卡 3 次，第 4 次起擋（陳軒朋 12/05） */
-      const used = got ? (await DB.prepare("SELECT COUNT(*) AS n FROM requests WHERE emp_id = ? AND kind = 'punch' AND status IN ('pending','approved') AND date BETWEEN ? AND ?").bind(emp.id, b.date.slice(0, 8) + "01", b.date.slice(0, 8) + "31").first()).n : 0;
-      if (got && used >= 3)
-        return json({ error: "\u9019\u5929\u7684" + (b.io === "in" ? "\u4E0A\u73ED" : "\u4E0B\u73ED") + "\u5DF2\u7D93\u6709\u6253\u5361\u7D00\u9304\uFF08" + twClock(got.ms) + "\uFF09\uFF0C\u4F9D\u516C\u53F8\u898F\u5B9A\uFF0C\u9072\u5230\uFF0F\u65E9\u9000\u6BCF\u6708\u6700\u591A\u88DC\u5361 3 \u6B21\uFF0C\u672C\u6708\u5DF2\u7528\u5B8C\uFF0C\u4E0D\u80FD\u518D\u88DC\u5361\u66F4\u6539\u3002\u82E5\u6709\u6B63\u7576\u60C5\u6CC1\uFF0C\u8ACB\u7528\u300C\u6709\u554F\u984C\u53CD\u6620\u300D\u8AAA\u660E\u3002" }, 409);
+    /* 補卡每人每月最多 3 次（遲到、早退、忘記打卡、定位失敗合併計算），第 4 次起自動阻攔；12/7 起生效；幹部不限（陳軒朋 12/05） */
+    if (b.date >= RULE_FROM && !await supReason(DB, emp)) {
+      const m0 = b.date.slice(0, 8) + "01", m1 = b.date.slice(0, 8) + "31";
+      const used = (await DB.prepare("SELECT COUNT(*) AS n FROM requests WHERE emp_id = ? AND kind = 'punch' AND status IN ('pending','approved') AND date BETWEEN ? AND ?").bind(emp.id, m0 < RULE_FROM ? RULE_FROM : m0, m1).first()).n;
+      if (used >= 3)
+        return json({ error: "\u88DC\u5361\u6BCF\u4EBA\u6BCF\u6708\u6700\u591A 3 \u6B21\uFF0C\u4F60\u9019\u500B\u6708\u5DF2\u7D93\u7528\u5B8C\uFF0C\u7CFB\u7D71\u4E0D\u53D7\u7406\u3002\u6253\u5361\u6709\u554F\u984C\u8ACB\u6383\u6848\u5834\u7684\u7D19\u672C QR\uFF0C\u6216\u5230\u300C\u6709\u554F\u984C\u53CD\u6620\u300D\u8AAA\u660E\u3002" }, 409);
     }
     const dup = await DB.prepare(`SELECT id FROM requests WHERE emp_id = ? AND kind = 'punch' AND date = ? AND io = ? AND status IN ('pending','approved')`).bind(emp.id, b.date, b.io).first();
     if (dup)
