@@ -6085,7 +6085,7 @@ async function apiNotices(req, env) {
     }
     return json({ ok: true });
   }
-  const rows = (await env.DB.prepare("SELECT id, ms, title, body, to_emp_nos, source, read_json FROM admin_notices WHERE ms >= ? ORDER BY ms DESC LIMIT 100").bind(Date.now() - 30 * 864e5).all()).results.filter(mine).filter((r) => r.ms >= Date.now() - 864e5 || !String(r.read_json || "").includes('"' + no + '"'));
+  const rows = (await env.DB.prepare("SELECT id, ms, title, body, to_emp_nos, source, read_json FROM admin_notices WHERE ms >= ? ORDER BY ms DESC LIMIT 100").bind(twMs(addDays(twDate(Date.now()), -1), "00:00")).all()).results.filter(mine); /* 只顯示昨天和今天的通知，舊的不顯示以免畫面混亂（陳軒朋 12/05） */
   /* 有待我核准時，通知最上面放一則（陳軒朋 12/04），點了跳到「待我核准」 */
   const top = [];
   if (emp.nueip_uid) {
