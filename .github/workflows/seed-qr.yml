@@ -1,0 +1,19 @@
+name: 一次性：案場打卡 QR 海報寫入資料庫
+
+on:
+  push:
+    branches: [ qr-seed ]
+
+jobs:
+  seed:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '20'
+      - name: 寫入 msg_files（/f/hysqrsiteNNNNNNN.png）
+        working-directory: worker
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+        run: npx --yes wrangler@3 d1 execute clockin-db --remote --yes --file=qr-seed/seed.sql
