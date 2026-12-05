@@ -2,6 +2,68 @@ var __defProp = Object.defineProperty;
 var __name = (target, value) => __defProp(target, "name", { value, configurable: true });
 
 // _worker.js
+var MF_JS = String.raw`var MF = (function () {
+    /* 訊息附圖：＋ 按鈕上傳圖片／PDF，訊息裡的 /f/ 連結顯示成縮圖（陳軒朋 12/05） */
+    var RX = /(https?:\/\/[^\s]+?\/f\/[A-Za-z0-9]+\.(jpg|png|webp|gif|pdf))/g;
+    function fill(node, text) {
+      node.textContent = ''; text = String(text == null ? '' : text); var last = 0, m; RX.lastIndex = 0;
+      while ((m = RX.exec(text))) {
+        if (m.index > last) node.appendChild(document.createTextNode(text.slice(last, m.index)));
+        var a = document.createElement('a'); a.href = m[1]; a.target = '_blank'; a.rel = 'noopener';
+        if (m[2] === 'pdf') a.textContent = '📄 開啟檔案';
+        else { var im = document.createElement('img'); im.src = m[1]; im.loading = 'lazy'; im.alt = '圖片'; im.style.cssText = 'display:block;max-width:100%;max-height:220px;border-radius:8px;margin:4px 0'; a.appendChild(im); }
+        node.appendChild(a); last = RX.lastIndex;
+      }
+      if (last < text.length) node.appendChild(document.createTextNode(text.slice(last)));
+      return node;
+    }
+    function shrink(f) { return new Promise(function (ok, no) { var u = URL.createObjectURL(f), im = new Image();
+      im.onload = function () { var k = Math.min(1, 1600 / Math.max(im.width, im.height)), c = document.createElement('canvas'); c.width = Math.round(im.width * k); c.height = Math.round(im.height * k);
+        var g = c.getContext('2d'); g.fillStyle = '#fff'; g.fillRect(0, 0, c.width, c.height); g.drawImage(im, 0, 0, c.width, c.height); URL.revokeObjectURL(u); ok(c.toDataURL('image/jpeg', 0.82)); };
+      im.onerror = function () { no(new Error('讀不到這張圖片')); }; im.src = u; }); }
+    function readUrl(f) { return new Promise(function (ok, no) { var r = new FileReader(); r.onload = function () { ok(r.result); }; r.onerror = function () { no(new Error('讀檔失敗')); }; r.readAsDataURL(f); }); }
+    function up(f, post) {
+      var pdf = f.type === 'application/pdf' || /\.pdf$/i.test(f.name || '');
+      if (!pdf && !/^image\//.test(f.type || '')) return Promise.reject(new Error('只能放圖片或 PDF'));
+      if (pdf && f.size > 1400000) return Promise.reject(new Error('PDF 超過 1.4MB，請先壓縮，或改拍照上傳'));
+      return (pdf ? readUrl(f).then(function (d) { return d.replace(/^data:[^;]*;/, 'data:application/pdf;'); }) : shrink(f))
+        .then(function (d) { return post({ name: f.name || '', data: d }); })
+        .then(function (x) { if (!x || !x.url) throw new Error((x && x.error) || '上傳失敗，請再試一次'); return location.origin + x.url; });
+    }
+    function btn(ta, post) {
+      var w = document.createElement('span'), b = document.createElement('button'), fi = document.createElement('input');
+      b.type = 'button'; b.textContent = '＋'; b.title = '加圖片或 PDF'; b.setAttribute('aria-label', '加圖片或 PDF');
+      b.style.cssText = 'width:auto;flex:0 0 auto;padding:6px 14px;font-size:18px;line-height:1.2;border-radius:9px;border:1px solid #cbd5e1;background:#fff;color:#334155;cursor:pointer';
+      fi.type = 'file'; fi.accept = 'image/*,application/pdf'; fi.multiple = true; fi.style.display = 'none';
+      b.onclick = function () { fi.click(); };
+      fi.onchange = function () {
+        var fs = [].slice.call(fi.files || []); fi.value = ''; if (!fs.length) return;
+        b.disabled = true; b.textContent = '上傳中…'; var one = ta.tagName === 'INPUT';
+        fs.reduce(function (p, f) { return p.then(function () { return up(f, post).then(function (u) {
+          var v = ta.value.replace(/\s+$/, ''); ta.value = v + (v ? (one ? ' ' : '\n') : '') + u + (one ? ' ' : '\n'); }); }); }, Promise.resolve())
+          .catch(function (e) { alert(e.message || e); }).then(function () { b.disabled = false; b.textContent = '＋'; });
+      };
+      w.appendChild(b); w.appendChild(fi); w.style.cssText = 'display:inline-flex'; return w;
+    }
+    function after(ta, post) { var w = btn(ta, post); w.style.margin = '6px 0 0'; w.style.display = 'flex'; ta.parentNode.insertBefore(w, ta.nextSibling); return w; }
+    function ask(title, def, post) { return new Promise(function (ok) {
+      var bg = document.createElement('div'), bx = document.createElement('div'), h = document.createElement('div'), ta = document.createElement('textarea'), row = document.createElement('div');
+      bg.style.cssText = 'position:fixed;left:0;top:0;right:0;bottom:0;background:rgba(0,0,0,.35);z-index:9999;display:flex;align-items:center;justify-content:center;padding:16px;box-sizing:border-box';
+      bx.style.cssText = 'background:#fff;color:#111;border-radius:12px;padding:16px;width:100%;max-width:460px;box-sizing:border-box';
+      h.textContent = title; h.style.cssText = 'font-weight:700;margin-bottom:8px';
+      ta.value = def || ''; ta.style.cssText = 'width:100%;min-height:110px;box-sizing:border-box;font-size:15px;padding:8px;border:1px solid #cbd5e1;border-radius:8px';
+      row.style.cssText = 'display:flex;gap:8px;align-items:center;margin-top:8px';
+      var plus = btn(ta, post), sp = document.createElement('span'), c = document.createElement('button'), s = document.createElement('button');
+      sp.style.flex = '1'; c.type = s.type = 'button'; c.textContent = '取消'; s.textContent = '送出';
+      c.style.cssText = s.style.cssText = 'width:auto;padding:8px 16px;border-radius:9px;border:1px solid #cbd5e1;background:#fff;font-size:15px;cursor:pointer';
+      s.style.background = '#0f766e'; s.style.color = '#fff'; s.style.borderColor = '#0f766e';
+      function end(v) { if (bg.parentNode) bg.parentNode.removeChild(bg); ok(v); }
+      c.onclick = function () { end(null); }; s.onclick = function () { var v = ta.value.trim(); if (v) end(v); };
+      row.appendChild(plus); row.appendChild(sp); row.appendChild(c); row.appendChild(s);
+      bx.appendChild(h); bx.appendChild(ta); bx.appendChild(row); bg.appendChild(bx); document.body.appendChild(bg); ta.focus();
+    }); }
+    return { fill: fill, btn: btn, after: after, ask: ask };
+  })();`;
 var EMPLOYEE_HTML = `<!DOCTYPE html>
 <html lang="zh-Hant">
 <head>
@@ -594,6 +656,8 @@ if (/\\bLine\\//i.test(navigator.userAgent) && location.search.indexOf('openExte
     }).catch(function () {});
   }
   // \u7BA1\u7406\u54E1\uFF08\u9673\u8ED2\u670B\u3001\u9673\u8679\u6751\uFF09\uFF1A\u767C\u8A0A\u606F\u7D66\u4EFB\u4F55\u4EBA\u3001\u56DE\u8986\u54E1\u5DE5\u53CD\u6620
+  ${MF_JS}
+  var MFUP = function (d) { return api('/api/upload', { method: 'POST', body: JSON.stringify(d) }); };
   var MAD = { to: {}, people: [] };
   function madDraw() { var box = $('madTo'); box.innerHTML = ''; var ks = Object.keys(MAD.to);
     if (!ks.length) box.appendChild(el('span', '\u5C1A\u672A\u9078\u6536\u4EF6\u4EBA', 'muted'));
@@ -604,11 +668,11 @@ if (/\\bLine\\//i.test(navigator.userAgent) && location.search.indexOf('openExte
       $('madN').textContent = open ? '\u672A\u56DE\u8986 ' + open : ''; $('msgDot').style.display = open ? '' : 'none'; $('msgDot').textContent = open;
       if (!rows.length) box.appendChild(el('div', '\u76EE\u524D\u6C92\u6709\u53CD\u6620', 'muted'));
       rows.slice(0, 30).forEach(function (r) { var d1 = el('div', '', 'shift'); d1.style.cssText = 'display:block';
-        d1.appendChild(el('div', r.when + '\u3000' + r.name + (r.site ? '\uFF08' + r.site + '\uFF09' : ''), 'muted')); d1.appendChild(el('div', r.body)); if (r.diag) { var dg = el('div', r.diag, 'muted'); dg.style.cssText = 'font-size:12px;white-space:pre-wrap;margin-top:2px'; d1.appendChild(dg); }
-        if (r.reply) { var rp = el('div', '\u5DF2\u56DE\u8986\uFF08' + (r.reply_by || '') + ' ' + r.replyWhen + '\uFF09\uFF1A' + r.reply); rp.style.cssText = 'margin-top:4px;color:var(--ok)'; d1.appendChild(rp); }
+        d1.appendChild(el('div', r.when + '\u3000' + r.name + (r.site ? '\uFF08' + r.site + '\uFF09' : ''), 'muted')); d1.appendChild(MF.fill(el('div'), r.body)); if (r.diag) { var dg = el('div', r.diag, 'muted'); dg.style.cssText = 'font-size:12px;white-space:pre-wrap;margin-top:2px'; d1.appendChild(dg); }
+        if (r.reply) { var rp = MF.fill(el('div'), '\u5DF2\u56DE\u8986\uFF08' + (r.reply_by || '') + ' ' + r.replyWhen + '\uFF09\uFF1A' + r.reply); rp.style.cssText = 'margin-top:4px;color:var(--ok)'; d1.appendChild(rp); }
         var bt = el('button', r.reply ? '\u518D\u56DE\u8986' : '\u56DE\u8986'); bt.style.cssText = 'margin-top:6px;padding:6px 12px;width:auto';
-        bt.onclick = function () { var t = prompt('\u56DE\u8986\u300C' + r.name + '\u300D\uFF1A', r.reply ? '' : '\u8B1D\u8B1D\u60A8\u7684\u53CD\u6620\uFF0C'); if (!t || !t.trim()) return;
-          api('/api/msg/reply', { method: 'POST', body: JSON.stringify({ id: r.id, body: t.trim() }) }).then(function (x) { if (x && x.error) alert(x.error); madInbox(); }); };
+        bt.onclick = function () { MF.ask('\u56DE\u8986\u300C' + r.name + '\u300D\uFF1A', r.reply ? '' : '\u8B1D\u8B1D\u60A8\u7684\u53CD\u6620\uFF0C', MFUP).then(function (t) { if (!t) return;
+          api('/api/msg/reply', { method: 'POST', body: JSON.stringify({ id: r.id, body: t }) }).then(function (x) { if (x && x.error) alert(x.error); madInbox(); }); }); };
         d1.appendChild(bt); box.appendChild(d1); }); }).catch(function () {});
   }
   function madInit() {
@@ -637,12 +701,13 @@ if (/\\bLine\\//i.test(navigator.userAgent) && location.search.indexOf('openExte
       items.forEach(function (x) {
         var d1 = el('div', '', 'shift'); d1.style.cssText = 'display:block';
         d1.appendChild(el('div', x.when + '\u3000\u9001\u7D66 ' + (x.to || '\u8CC7\u8A0A\u90E8'), 'muted'));
-        d1.appendChild(el('div', x.body));
-        var rp = el('div', x.reply ? '\u56DE\u8986\uFF08' + x.replyWhen + '\uFF09\uFF1A' + x.reply : '\u5DF2\u9001\u51FA\uFF0C\u8655\u7406\u4E2D'); rp.style.cssText = 'margin-top:4px;color:' + (x.reply ? 'var(--ok)' : 'var(--muted)'); d1.appendChild(rp);
+        d1.appendChild(MF.fill(el('div'), x.body));
+        var rp = MF.fill(el('div'), x.reply ? '\u56DE\u8986\uFF08' + x.replyWhen + '\uFF09\uFF1A' + x.reply : '\u5DF2\u9001\u51FA\uFF0C\u8655\u7406\u4E2D'); rp.style.cssText = 'margin-top:4px;color:' + (x.reply ? 'var(--ok)' : 'var(--muted)'); d1.appendChild(rp);
         box.appendChild(d1);
       });
     }).catch(function () {});
   }
+  MF.after($('msgText'), MFUP); MF.after($('madText'), MFUP);
   $('fbTip').onclick = function () { $('msgBtn').scrollIntoView({ behavior: 'smooth', block: 'center' }); };
   $('msgBtn').onclick = function () { show('vMsg'); window.scrollTo(0, 0); loadMsg(); if (MAD.init) madInbox(); };
   $('msgSend').onclick = function () {
@@ -664,7 +729,7 @@ if (/\\bLine\\//i.test(navigator.userAgent) && location.search.indexOf('openExte
         var d1 = el('div', '', 'shift'); d1.style.cssText = 'display:block;cursor:pointer';
         var t = el('div'); var dot = el('span', x.read ? '' : '\u25CF '); dot.style.color = 'var(--bad)'; t.appendChild(dot);
         var tt = el('b', x.title); if (x.read) tt.style.fontWeight = 'normal'; t.appendChild(tt); t.appendChild(el('span', '\u3000' + x.when, 'muted'));
-        var bd = el('div', x.body); bd.style.cssText = 'display:none;white-space:pre-wrap;margin-top:6px;font-size:15px';
+        var bd = MF.fill(el('div'), x.body); bd.style.cssText = 'display:none;white-space:pre-wrap;margin-top:6px;font-size:15px';
         d1.appendChild(t); d1.appendChild(bd);
         d1.onclick = function () { if (x.go === 'appr') { var ac = $('apprCard'); if (ac && ac.style.display !== 'none') { $('ntcCard').open = false; ac.scrollIntoView({ behavior: 'smooth', block: 'start' }); } else { loadMy(); } return; } bd.style.display = bd.style.display === 'none' ? 'block' : 'none';
           if (!x.read) { x.read = true; dot.textContent = ''; tt.style.fontWeight = 'normal'; un--; $('ntcN').textContent = un > 0 ? '\u672A\u8B80 ' + un : '';
@@ -693,9 +758,9 @@ if (/\\bLine\\//i.test(navigator.userAgent) && location.search.indexOf('openExte
     d.appendChild(sub);
     // \u8A62\u554F\u8207\u56DE\u8986
     (r.msgs || []).forEach(function (m) {
-      var line = el('div', (m.who === 'emp' ? '\u6211' : (m.who === 'admin' ? '\u7BA1\u7406\u54E1' : '\u4E3B\u7BA1 ' + (m.name || ''))) + '\uFF08' + m.at + '\uFF09\uFF1A' + m.text);
+      var line = MF.fill(el('div'), (m.who === 'emp' ? '\u6211' : (m.who === 'admin' ? '\u7BA1\u7406\u54E1' : '\u4E3B\u7BA1 ' + (m.name || ''))) + '\uFF08' + m.at + '\uFF09\uFF1A' + m.text);
       line.style.cssText = 'margin-top:6px;padding:6px 10px;border-radius:8px;font-size:14px;' + (m.who === 'emp' ? 'background:#eef6f4' : 'background:#fff7e6;border:1px solid #f0c36d');
-      if (!mine && m.who === 'emp') line.textContent = r.name + '\uFF08' + m.at + '\uFF09\uFF1A' + m.text;
+      if (!mine && m.who === 'emp') MF.fill(line, r.name + '\uFF08' + m.at + '\uFF09\uFF1A' + m.text);
       d.appendChild(line);
     });
     var box = el('div'); box.style.cssText = 'display:flex;gap:6px;margin-top:8px';
@@ -704,7 +769,7 @@ if (/\\bLine\\//i.test(navigator.userAgent) && location.search.indexOf('openExte
     var send = el('button', mine ? '\u56DE\u8986' : '\u8A62\u554F'); send.style.cssText = 'width:auto;flex:0 0 auto;white-space:nowrap;padding:8px 14px;font-size:15px';
     send.onclick = function () { var t = inp.value.trim(); if (!t) return; send.disabled = true;
       api('/api/request/msg', { method: 'POST', body: JSON.stringify({ id: r.id, text: t }) }).then(function (x) { send.disabled = false; if (x.error) { alert(x.error); return; } loadMy(); }); };
-    box.appendChild(inp); box.appendChild(send);
+    box.appendChild(inp); box.appendChild(MF.btn(inp, MFUP)); box.appendChild(send);
     if (mine && r.waiting) { var hint = el('div', '\u26A0\uFE0F \u4E3B\u7BA1\u6709\u554F\u984C\uFF0C\u8ACB\u56DE\u8986'); hint.style.cssText = 'color:#b91c1c;font-weight:700;margin-top:6px'; d.appendChild(hint); }
     if (!mine || r.waiting || r.status === 'pending') d.appendChild(box);
     if (mine && r.status === 'pending') {
@@ -1885,6 +1950,8 @@ var ADMIN_HTML = `<!DOCTYPE html>
     });
   }
   function el(tag, text, cls) { var e = document.createElement(tag); if (text != null) e.textContent = text; if (cls) e.className = cls; return e; }
+  ${MF_JS}
+  var MFUP = function (d) { return api('/upload', d); };
   function td(tr, content) { var c = el('td'); if (content instanceof Node) c.appendChild(content); else if (content != null) c.textContent = content; tr.appendChild(c); return c; }
   function msg(id, text, kind) { $(id).textContent = text || ''; $(id).className = 'msg ' + (kind || ''); }
   function mapLink(lat, lng, text) { var a = el('a', text); a.href = 'https://www.google.com/maps?q=' + lat + ',' + lng; a.target = '_blank'; a.rel = 'noopener'; return a; }
@@ -2264,6 +2331,7 @@ var ADMIN_HTML = `<!DOCTYPE html>
   $('sdMgmt').onclick = function () { EMPS.forEach(function (e) { if (['Q113', 'Q252', 'Q251', 'Q114'].indexOf(String(e.emp_no || '').toUpperCase()) >= 0) sdAddEmp(e); }); sdDraw(); };
   $('sdAll').onclick = function () { if (!confirm('\u8981\u52A0\u5165\u5168\u90E8\u5728\u8077\u4EBA\u54E1\u55CE\uFF1F')) return; EMPS.forEach(sdAddEmp); sdDraw(); };
   $('sdClear').onclick = function () { SD = {}; sdDraw(); };
+  MF.after($('sdBody'), MFUP);
   $('sdSend').onclick = function () { var ids = Object.keys(SD).map(Number), t = $('sdBody').value.trim();
     if (!ids.length || !t) { $('sdMsg').textContent = '\u8ACB\u9078\u6536\u4EF6\u4EBA\u4E26\u8F38\u5165\u5167\u5BB9'; return; }
     if (!confirm('\u9001\u51FA\u7D66 ' + ids.length + ' \u4EBA\uFF1F')) return;
@@ -2277,11 +2345,11 @@ var ADMIN_HTML = `<!DOCTYPE html>
       $('mMsg').textContent = '\u5171 ' + d.rows.length + ' \u5247\uFF0C\u672A\u56DE\u8986 ' + open + ' \u5247';
       $('msgBadge').style.display = open ? '' : 'none'; $('msgBadge').textContent = open;
       d.rows.forEach(function (r) {
-        var tr = el('tr'); td(tr, r.when); td(tr, r.name + (r.emp_no ? ' ' + r.emp_no : '')); td(tr, r.site || ''); var bc = td(tr, r.body); if (r.diag) { var dg = el('div', r.diag, 'muted'); dg.style.cssText = 'font-size:12px;white-space:pre-wrap'; bc.appendChild(dg); } td(tr, r.to_names || '');
-        td(tr, r.reply ? r.reply + '\uFF08' + r.replyWhen + '\uFF09' : '');
+        var tr = el('tr'); td(tr, r.when); td(tr, r.name + (r.emp_no ? ' ' + r.emp_no : '')); td(tr, r.site || ''); var bc = MF.fill(td(tr, ''), r.body); if (r.diag) { var dg = el('div', r.diag, 'muted'); dg.style.cssText = 'font-size:12px;white-space:pre-wrap'; bc.appendChild(dg); } td(tr, r.to_names || '');
+        MF.fill(td(tr, ''), r.reply ? r.reply + '\uFF08' + r.replyWhen + '\uFF09' : '');
         var b = el('button', r.reply ? '\u518D\u56DE\u8986' : '\u56DE\u8986', 'sm' + (r.reply ? '' : ' primary'));
-        b.onclick = function () { var t = prompt('\u56DE\u8986\u300C' + r.name + '\u300D\uFF08\u6703\u986F\u793A\u5728\u4ED6 App \u9996\u9801\u7684\u901A\u77E5\uFF09\uFF1A', r.reply ? '' : '\u8B1D\u8B1D\u60A8\u7684\u53CD\u6620\uFF0C'); if (!t || !t.trim()) return;
-          api('/msgs/reply', { id: r.id, body: t.trim() }).then(loaders.msg).catch(function (x) { alert(x.message || x); }); };
+        b.onclick = function () { MF.ask('\u56DE\u8986\u300C' + r.name + '\u300D\uFF08\u6703\u986F\u793A\u5728\u4ED6 App \u9996\u9801\u7684\u901A\u77E5\uFF09\uFF1A', r.reply ? '' : '\u8B1D\u8B1D\u60A8\u7684\u53CD\u6620\uFF0C', MFUP).then(function (t) { if (!t) return;
+          api('/msgs/reply', { id: r.id, body: t }).then(loaders.msg).catch(function (x) { alert(x.message || x); }); }); };
         td(tr, b); tb.appendChild(tr);
       });
     }).catch(err('mMsg'));
@@ -2302,11 +2370,11 @@ var ADMIN_HTML = `<!DOCTYPE html>
         td(tr, el('span', r.statusName + (r.decided_by ? '\uFF08' + r.decided_by + '\uFF09' : ''), 'tag ' + (r.status === 'approved' ? 't-ok' : r.status === 'pending' ? 't-late' : 't-missing')));
         if (r.check) { var ck = el('div', r.check.text, 'tag ' + (r.check.level === 'ok' ? 't-ok' : r.check.level === 'bad' ? 't-missing' : 't-pending')); ck.style.marginTop = '4px'; tr.children[5].appendChild(ck); }
         if (r.lv) { var lvd = el('div', r.lv.text); lvd.style.cssText = 'font-size:12px;margin-top:4px;padding:3px 6px;border-radius:6px;white-space:normal;max-width:420px;background:' + (r.lv.warn ? '#fef2f2;color:#991b1b' : '#f0fdf4'); tr.children[3].appendChild(lvd); }
-        (r.msgs || []).forEach(function (m) { var ml = el('div', (m.who === 'emp' ? r.name : m.who === 'admin' ? '\u7BA1\u7406\u54E1' : '\u4E3B\u7BA1 ' + (m.name || '')) + '\uFF08' + m.at + '\uFF09\uFF1A' + m.text); ml.style.cssText = 'font-size:12px;margin-top:4px;padding:3px 6px;border-radius:6px;' + (m.who === 'emp' ? 'background:#ecfdf5' : 'background:#fff7e6'); tr.children[4].appendChild(ml); });
+        (r.msgs || []).forEach(function (m) { var ml = MF.fill(el('div'), (m.who === 'emp' ? r.name : m.who === 'admin' ? '\u7BA1\u7406\u54E1' : '\u4E3B\u7BA1 ' + (m.name || '')) + '\uFF08' + m.at + '\uFF09\uFF1A' + m.text); ml.style.cssText = 'font-size:12px;margin-top:4px;padding:3px 6px;border-radius:6px;' + (m.who === 'emp' ? 'background:#ecfdf5' : 'background:#fff7e6'); tr.children[4].appendChild(ml); });
         if (r.msgs && r.msgs.length && !r.waiting) tr.children[1].appendChild(el('div', '\u54E1\u5DE5\u5DF2\u56DE\u8986', 'tag t-ok'));
         else if (r.waiting) tr.children[1].appendChild(el('div', '\u7B49\u54E1\u5DE5\u56DE\u8986', 'tag t-late'));
         var act = decideBtns(r, loaders.req);
-        var ask = el('button', '\u8A62\u554F', 'sm'); ask.onclick = function () { var t = prompt('\u8981\u554F ' + r.name + ' \u4EC0\u9EBC\uFF1F\uFF08\u54E1\u5DE5\u6253\u958B\u624B\u6A5F\u6703\u770B\u5230\u4E26\u56DE\u8986\uFF09', '\u8ACB\u554F\u4F60\u88DC\u5361\u6642\u4EBA\u5728\u54EA\u88E1\uFF1F\u70BA\u4EC0\u9EBC\u5728\u9019\u88E1\u88DC\u5361\uFF1F'); if (!t) return; api('/requests/ask', { id: r.id, text: t }).then(loaders.req).catch(function (x) { alert(x.message); }); };
+        var ask = el('button', '\u8A62\u554F', 'sm'); ask.onclick = function () { MF.ask('\u8981\u554F ' + r.name + ' \u4EC0\u9EBC\uFF1F\uFF08\u54E1\u5DE5\u6253\u958B\u624B\u6A5F\u6703\u770B\u5230\u4E26\u56DE\u8986\uFF09', '\u8ACB\u554F\u4F60\u88DC\u5361\u6642\u4EBA\u5728\u54EA\u88E1\uFF1F\u70BA\u4EC0\u9EBC\u5728\u9019\u88E1\u88DC\u5361\uFF1F', MFUP).then(function (t) { if (!t) return; api('/requests/ask', { id: r.id, text: t }).then(loaders.req).catch(function (x) { alert(x.message); }); }); };
         act.appendChild(document.createTextNode(' ')); act.appendChild(ask);
         if (r.status === 'rejected' && r.decided_by === '\u7CFB\u7D71\u81EA\u52D5\u5BE9\u6838') {
           if (r.note) { var nt = el('div', r.note, 'muted'); tr.children[4].appendChild(nt); }
@@ -5817,6 +5885,44 @@ async function apiBoss(req, env, url) {
 }
 __name(apiBoss, "apiBoss");
 var MSG_ADMIN_NOS = ["Q103", "Q070"];
+/* 訊息附檔（圖片／PDF）：存 D1，網址 /f/<隨機碼>.<副檔名>（陳軒朋 12/05） */
+var FILE_SQL = "CREATE TABLE IF NOT EXISTS msg_files (k TEXT PRIMARY KEY, ms INTEGER NOT NULL, who TEXT, mime TEXT NOT NULL, name TEXT, data TEXT NOT NULL)";
+var FILE_EXT = { "image/jpeg": "jpg", "image/png": "png", "image/webp": "webp", "image/gif": "gif", "application/pdf": "pdf" };
+async function fileSave(DB, b, who) {
+  const m = /^data:([a-z]+\/[a-z0-9.+-]+);base64,([A-Za-z0-9+/=]+)$/.exec(String(b && b.data || ""));
+  if (!m || !FILE_EXT[m[1]])
+    return { error: "\u53EA\u80FD\u653E\u5716\u7247\u6216 PDF" };
+  if (m[2].length > 19e5)
+    return { error: "\u6A94\u6848\u592A\u5927\uFF08\u4E0A\u9650\u7D04 1.4MB\uFF09" };
+  await DB.prepare(FILE_SQL).run();
+  const A = "abcdefghijkmnpqrstuvwxyzABCDEFGHJKLMNPQRSTUVWXYZ23456789", r = new Uint8Array(16);
+  crypto.getRandomValues(r);
+  const k = [...r].map((x) => A[x % A.length]).join("") + "." + FILE_EXT[m[1]];
+  await DB.prepare("INSERT INTO msg_files (k, ms, who, mime, name, data) VALUES (?, ?, ?, ?, ?, ?)").bind(k, Date.now(), String(who || "").slice(0, 40), m[1], String(b.name || "").slice(0, 120), m[2]).run();
+  return { ok: true, url: "/f/" + k };
+}
+__name(fileSave, "fileSave");
+async function fileServe(env, k) {
+  if (!/^[A-Za-z0-9]{16}\.(jpg|png|webp|gif|pdf)$/.test(k))
+    return new Response("Not found", { status: 404 });
+  await env.DB.prepare(FILE_SQL).run();
+  const r = await env.DB.prepare("SELECT mime, data FROM msg_files WHERE k = ?").bind(k).first();
+  if (!r)
+    return new Response("Not found", { status: 404 });
+  const s = atob(r.data), u = new Uint8Array(s.length);
+  for (let i = 0; i < s.length; i++)
+    u[i] = s.charCodeAt(i);
+  return new Response(u, { headers: { "Content-Type": r.mime, "Cache-Control": "private, max-age=31536000, immutable", "X-Content-Type-Options": "nosniff" } });
+}
+__name(fileServe, "fileServe");
+async function apiUpload(req, env) {
+  const emp = await currentEmployee(req, env);
+  if (!emp || !emp.active)
+    return json({ error: "\u8ACB\u5148\u7D81\u5B9A" }, 401);
+  const r = await fileSave(env.DB, await body(req), emp.name);
+  return json(r, r.error ? 400 : 200);
+}
+__name(apiUpload, "apiUpload");
 var MSG_SQL = "CREATE TABLE IF NOT EXISTS emp_msg (id INTEGER PRIMARY KEY AUTOINCREMENT, ms INTEGER NOT NULL, emp_id INTEGER NOT NULL, body TEXT NOT NULL, to_names TEXT, reply TEXT, reply_ms INTEGER, reply_by TEXT)";
 var msgKey = /* @__PURE__ */ __name((e) => String(e.emp_no || "").trim().toUpperCase() || "#" + e.id, "msgKey");
 async function msgSend(DB, ids, title, text, by) {
@@ -6094,7 +6200,7 @@ async function apiRequestMsg(req, env) {
   const emp = await currentEmployee(req, env);
   if (!emp || !emp.active)
     return json({ error: "\u8ACB\u5148\u7D81\u5B9A" }, 401);
-  const b = await body(req) || {}, text = String(b.text || "").trim().slice(0, 300);
+  const b = await body(req) || {}, text = String(b.text || "").trim().slice(0, 800);
   if (!text)
     return json({ error: "\u8ACB\u8F38\u5165\u5167\u5BB9" }, 400);
   const r = await env.DB.prepare("SELECT id, emp_id FROM requests WHERE id = ?").bind(b.id).first();
@@ -6175,6 +6281,8 @@ a{color:var(--pri)}
   var st = 'pending';
   function $(i) { return document.getElementById(i); }
   function el(t, x, c) { var e = document.createElement(t); if (x != null) e.textContent = x; if (c) e.className = c; return e; }
+  ${MF_JS}
+  var MFUP = function (d) { return api('/api/upload', d); };
   function api(u, b) { return fetch(u, b ? { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(b), credentials: 'same-origin' } : { credentials: 'same-origin' }).then(function (r) { return r.json().then(function (d) { if (!r.ok) { var e = new Error(d.error || '錯誤'); e.d = d; throw e; } return d; }); }); }
   function load() {
     var L = $('list'); L.innerHTML = ''; L.appendChild(el('p', '載入中…', 'muted'));
@@ -6198,13 +6306,13 @@ a{color:var(--pri)}
     c.appendChild(el('div', '送出位置：' + (r.at || (r.lat != null ? '無對應案場' : '沒有定位')) + (r.created ? '｜' + r.created : ''), 'muted'));
     if (r.lv && r.lv.text) c.appendChild(el('div', r.lv.text, 'muted'));
     if (r.check && r.check.text) c.appendChild(el('div', r.check.text, 'muted'));
-    (r.msgs || []).forEach(function (m) { c.appendChild(el('div', (m.who === 'emp' ? r.name : m.who === 'admin' ? '管理處' : '主管 ' + (m.name || '')) + '（' + m.at + '）：' + m.text, 'msg' + (m.who === 'emp' ? ' emp' : ''))); });
+    (r.msgs || []).forEach(function (m) { c.appendChild(MF.fill(el('div', null, 'msg' + (m.who === 'emp' ? ' emp' : '')), (m.who === 'emp' ? r.name : m.who === 'admin' ? '管理處' : '主管 ' + (m.name || '')) + '（' + m.at + '）：' + m.text)); });
     if (r.status !== 'pending') { c.appendChild(el('div', r.statusName + (r.decided_by ? '（' + r.decided_by + '）' : ''), 'tag ' + (r.status === 'approved' ? 'ok' : 'bad'))); return c; }
     if (r.waiting) c.appendChild(el('div', '等同仁回覆', 'tag wait'));
     var act = el('div', null, 'act'), ok = el('button', '核准', 'yes'), no = el('button', '退回', 'no'), ask = el('button', '詢問／留言');
     var box = el('div', null, 'ask'), ta = el('textarea'), send = el('button', '送出');
     ta.placeholder = '要問 ' + r.name + ' 什麼？（同仁打開手機會看到並回覆）';
-    box.appendChild(ta); box.appendChild(send);
+    box.appendChild(ta); box.appendChild(MF.btn(ta, MFUP)); box.appendChild(send);
     function go(yes) { ok.disabled = no.disabled = true; api('/api/approve', { id: r.id, ok: yes, note: '' }).then(load).catch(function (e) { alert(e.message); load(); }); }
     ok.onclick = function () { go(true); };
     no.onclick = function () { if (no.textContent !== '確定退回') { no.textContent = '確定退回'; return; } go(false); };
@@ -7737,7 +7845,7 @@ async function adminRoutes(req, env, url, p, M, DB, b) {
     return json({ ok: true });
   }
   if (p === "/requests/ask" && M === "POST") {
-    const text = String(b.text || "").trim().slice(0, 300);
+    const text = String(b.text || "").trim().slice(0, 800);
     if (!text)
       return json({ error: "\u8ACB\u8F38\u5165\u8981\u554F\u7684\u5167\u5BB9" }, 400);
     const r = await DB.prepare("SELECT id FROM requests WHERE id = ?").bind(b.id).first();
@@ -8347,6 +8455,10 @@ async function adminRoutes(req, env, url, p, M, DB, b) {
   }
   if (p === "/msgs" && M === "GET")
     return json({ rows: await msgList(DB) });
+  if (p === "/upload" && M === "POST") {
+    const r = await fileSave(DB, b, "\u7BA1\u7406\u8655");
+    return json(r, r.error ? 400 : 200);
+  }
   if (p === "/msgs/send" && M === "POST") {
     const r = await msgSend(DB, b.ids, b.title, b.body, "\u7BA1\u7406\u8655");
     return json(r, r.error ? 400 : 200);
@@ -8755,6 +8867,10 @@ var worker_default = {
         return apiReport(req, env);
       if (p === "/api/request/msg" && M === "POST")
         return apiRequestMsg(req, env);
+      if (p === "/api/upload" && M === "POST")
+        return apiUpload(req, env);
+      if (p.startsWith("/f/") && M === "GET")
+        return fileServe(env, p.slice(3));
       if (p === "/api/my-attendance" && M === "GET")
         return apiMyAttendance(req, env, url);
       if (p === "/api/my-balance" && M === "GET")
