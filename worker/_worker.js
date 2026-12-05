@@ -8871,6 +8871,9 @@ var worker_default = {
         return apiUpload(req, env);
       if (p.startsWith("/f/") && M === "GET")
         return fileServe(env, p.slice(3));
+      /* 案場紙本 QR（/q/案場編號）：打開一般打卡首頁，照常用定位打卡（陳軒朋 12/05） */
+      if (/^\/q\/\d+$/.test(p) && (M === "GET" || M === "HEAD"))
+        return Response.redirect(new URL(req.url).origin + "/?openExternalBrowser=1&q=" + p.slice(3), 302);
       if (p === "/api/my-attendance" && M === "GET")
         return apiMyAttendance(req, env, url);
       if (p === "/api/my-balance" && M === "GET")
