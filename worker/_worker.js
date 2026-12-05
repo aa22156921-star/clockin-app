@@ -1048,7 +1048,9 @@ if (/\\bLine\\//i.test(navigator.userAgent) && location.search.indexOf('openExte
     $('supSlipGo').onclick = function () { go(); };
     $('supSlipName').onkeydown = function (e) { if (e.key === 'Enter') go(); };
   }
-  $('btnPay').onclick = function () {
+  /* 薪資單按鈕直接跳到原本的薪資系統（出具 Word 薪資表、11 月薪資也在那邊），避免兩邊混淆（陳軒朋 12/05） */
+  $('btnPay').onclick = function () { location.href = 'https://honyingsecurity.aa22156921.workers.dev/?openExternalBrowser=1'; };
+  var payOld = function () {
     supSlip(); show('vPay'); window.scrollTo(0, 0); var box = $('slipList'); box.innerHTML = '<div class="muted">\u8B80\u53D6\u4E2D\u2026</div>';
     api('/api/my-payslips').then(function (d) {
       box.innerHTML = '';
