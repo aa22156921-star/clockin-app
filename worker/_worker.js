@@ -388,7 +388,7 @@ var EMPLOYEE_HTML = `<!DOCTYPE html>
       <div id="supSlipMsg" class="muted" style="margin-top:6px">\u4E0B\u8F09\u5F8C\u662F Word \u6A94\uFF0C\u53EF\u4EE5\u76F4\u63A5\u5217\u5370\u3002\u6BCF\u6B21\u4E0B\u8F09\u90FD\u6703\u7559\u7D00\u9304\u3002</div></div>
     <div id="slipList"><div class="muted">\u8B80\u53D6\u4E2D\u2026</div></div>
     <p class="muted" style="margin-top:10px">\u53EA\u986F\u793A\u516C\u53F8\u5DF2\u78BA\u8A8D\u7684\u6708\u4EFD\u3002\u5C0D\u91D1\u984D\u6709\u7591\u554F\u8ACB\u6D3D\u7BA1\u7406\u8655\u3002</p>
-    <p class="muted"><a href="https://honyingsecurity.aa22156921.workers.dev/?openExternalBrowser=1">115 \u5E74 10 \u6708\u4EE5\u524D\u7684\u85AA\u8CC7\uFF08\u820A\u67E5\u8A62\u7CFB\u7D71\uFF09</a></p>
+    <p class="muted"><a href="https://honyingsecurity.aa22156921.workers.dev/?openExternalBrowser=1">洪英特勤保全股份有限公司 薪資查詢系統</a></p>
   </section>
 
   <section class="view" id="vBal">
@@ -1048,7 +1048,7 @@ if (/\\bLine\\//i.test(navigator.userAgent) && location.search.indexOf('openExte
     $('supSlipGo').onclick = function () { go(); };
     $('supSlipName').onkeydown = function (e) { if (e.key === 'Enter') go(); };
   }
-  /* 薪資單按鈕直接跳到原本的薪資系統（出具 Word 薪資表、11 月薪資也在那邊），避免兩邊混淆（陳軒朋 12/05） */
+  /* 薪資單按鈕直接跳到「洪英特勤保全股份有限公司 薪資查詢系統」（出具 Word 薪資表、11 月薪資也在那邊），避免兩邊混淆（陳軒朋 12/05） */
   $('btnPay').onclick = function () { location.href = 'https://honyingsecurity.aa22156921.workers.dev/?openExternalBrowser=1'; };
   var payOld = function () {
     supSlip(); show('vPay'); window.scrollTo(0, 0); var box = $('slipList'); box.innerHTML = '<div class="muted">\u8B80\u53D6\u4E2D\u2026</div>';
