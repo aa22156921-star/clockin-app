@@ -1255,6 +1255,8 @@ if (/\\bLine\\//i.test(navigator.userAgent) && location.search.indexOf('openExte
   var CHEER = { in: ['\u503C\u52E4\u6CE8\u610F\u5B89\u5168', '\u4ECA\u5929\u4E5F\u9806\u5229'], out: ['\u8F9B\u82E6\u4E86', '\u8DEF\u4E0A\u5C0F\u5FC3'], check: ['\u503C\u52E4\u8F9B\u82E6\u4E86', '\u6CE8\u610F\u5B89\u5168'] };
   var KL = { in: '\u4E0A\u73ED', out: '\u4E0B\u73ED', check: '\u7C3D\u5230' };
   var busy = false, lastRun = 0, pendKind = null;
+  /* 從案場紙本 QR（/q/編號）打開時帶上案場編號 */
+  var QSITE = (function () { try { var v = new URLSearchParams(location.search).get('q'); return /^[0-9]{1,5}$/.test(v || '') ? Number(v) : 0; } catch (e) { return 0; } })();
   function btns(dis) { $('btnRetry').disabled = dis; $('btnClockIn').disabled = dis; $('btnClockOut').disabled = dis; $('btnCheck').disabled = dis; }
   function record(kind) {
     kind = kind === 'in' || kind === 'out' || kind === 'check' ? kind : null;
@@ -1263,6 +1265,7 @@ if (/\\bLine\\//i.test(navigator.userAgent) && location.search.indexOf('openExte
     getPos().then(function (p) {
       $('permHelp').style.display = p.err === 'denied' ? 'block' : 'none';
       if (kind) p.kind = kind;
+      if (kind && QSITE) p.qsite = QSITE;
       return api('/api/ping', { method: 'POST', body: JSON.stringify(p) }).then(function (d) {
         if (d._status === 401) { ls('ck_dev', ''); me = null; return boot(); }
         if (d.needProfile) return boot(); // \u6C92\u6709\u4EBA\u54E1\u8CC7\u6599\u7559\u6A94 \u2192 \u5148\u586B\u5B8C\u6574\u624D\u80FD\u6253\u5361
@@ -3427,7 +3430,7 @@ var ADMIN_HTML = `<!DOCTYPE html>
       var tb = $('aPings'); tb.innerHTML = '';
       d.pings.forEach(function (p, i) {
         var tr = el('tr'); td(tr, p.time);
-        td(tr, p.lat == null ? '\u2014' : placeTag(p.at, p.nearest));
+        var pc = td(tr, p.lat == null ? '\u2014' : placeTag(p.at, p.nearest)); if (p.lat != null && /^QR#/.test(p.err || '')) { var qt = el('span', '\u6383\u78BC ' + p.err, 'tag t-late'); qt.style.marginLeft = '4px'; pc.appendChild(qt); }
         if (p.lat != null) { var a = el('a', '\u770B\u5730\u5716'); a.href = '#'; a.onclick = function (ev) { ev.preventDefault(); showMap(p.lat, p.lng); }; var c = td(tr, a); c.appendChild(document.createTextNode('\u3000')); c.appendChild(mapLink(p.lat, p.lng, 'Google \u5730\u5716')); }
         else td(tr, el('span', ERR[p.err] || p.err, 'tag t-missing'));
         td(tr, p.acc != null ? '\xB1' + Math.round(p.acc) + ' m' : ''); tb.appendChild(tr);
@@ -7117,8 +7120,24 @@ async function apiPing(req, env) {
   if (!b)
     return json({ error: "\u8CC7\u6599\u683C\u5F0F\u932F\u8AA4" }, 400);
   const now = Date.now();
-  const ok = isNum(b.lat) && isNum(b.lng) && Math.abs(b.lat) <= 90 && Math.abs(b.lng) <= 180;
-  const err = ok ? null : String(b.err || "no_location").slice(0, 40);
+  let ok = isNum(b.lat) && isNum(b.lng) && Math.abs(b.lat) <= 90 && Math.abs(b.lng) <= 180;
+  let err = ok ? null : String(b.err || "no_location").slice(0, 40);
+  /* 掃案場紙本 QR 打卡（/q/案場編號）：紙張只放在案場，掃哪張就算在那個案場；定位抓不到也算到班，
+     定位證據寫在 err（QR#編號 無定位／定位 n 公尺），離案場超過 1 公里另記稽核（陳軒朋 12/05） */
+  const qid = Number(b.qsite) || 0;
+  if (qid && (b.kind === "in" || b.kind === "out")) {
+    const qs = (await activeSites(env)).find((x) => x.id === qid);
+    if (qs) {
+      const dist = ok ? Math.round(distanceM(qs.lat, qs.lng, b.lat, b.lng)) : null;
+      if (!ok || dist > qs.radius) {
+        if (ok && dist > 1e3)
+          await audit(env, emp.name, "QR \u6253\u5361\u4F46\u4EBA\u4E0D\u5728\u6848\u5834", twClock(now) + "\uFF08" + qs.name + " #" + qid + "\uFF0C\u5B9A\u4F4D\u8DDD\u96E2 " + dist + " \u516C\u5C3A\uFF09");
+        err = ("QR#" + qid + (ok ? " \u5B9A\u4F4D " + dist + "m" : " \u7121\u5B9A\u4F4D")).slice(0, 40);
+        b.lat = qs.lat; b.lng = qs.lng; b.acc = null; ok = true;
+      } else
+        err = "QR#" + qid;
+    }
+  }
   let kind = b.kind === "in" || b.kind === "out" || b.kind === "check" ? b.kind : null;
   if (kind === "check" && !await supReason(env.DB, emp))
     return json({ error: "\u4F60\u7684\u8077\u52D9\u6C92\u6709\u958B\u653E\u7C3D\u5230\uFF0C\u8ACB\u7528\u4E0A\u73ED\uFF0F\u4E0B\u73ED\u6253\u5361" }, 403);
