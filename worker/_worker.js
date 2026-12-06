@@ -1948,6 +1948,11 @@ var ADMIN_HTML = `<!DOCTYPE html>
         <div class="scroll" id="bPrev" style="display:none;margin-top:8px"><table><thead><tr><th>#</th><th>\u540D\u7A31</th><th>\u7D93\u7DEF\u5EA6</th><th>\u7BC4\u570D</th><th>\u72C0\u614B</th></tr></thead><tbody id="bRows"></tbody></table></div>
       </div>
       <div class="card"><table><thead><tr><th>\u5DE5\u5730</th><th>\u7D93\u7DEF\u5EA6</th><th>\u7BC4\u570D</th><th></th></tr></thead><tbody id="sRows"></tbody></table></div>
+      <div class="card" id="orgCard">
+        <div class="row"><h2 style="margin:0 auto 0 0">部門架構（各部案場與主管）</h2><button id="orgAdd">＋ 新增一個部</button><button class="primary" id="orgSave">儲存</button></div>
+        <p class="muted" style="margin:6px 0 10px">「部門案場 KPI」照這裡分部。主管用頓號分開（例：池仁貴副總、羅振瑋襄理）；案場可從下拉選單加入，按 × 移除。一個案場只會在一個部。</p>
+        <div id="orgBox"></div><div class="msg" id="orgMsg"></div>
+      </div>
     </section>
 
     <!-- \u5B9A\u4F4D\u7D00\u9304 -->
@@ -3284,6 +3289,7 @@ var ADMIN_HTML = `<!DOCTYPE html>
   var editSite = null;
   loaders.site = function () {
     loadGaps();
+    setTimeout(orgLoad, 300);
     api('/sites').then(function (d) {
       SITES = d.sites; var tb = $('sRows'); tb.innerHTML = '';
       d.sites.forEach(function (s) {
@@ -3421,6 +3427,46 @@ var ADMIN_HTML = `<!DOCTYPE html>
     return new Promise(function (res, rej) { var s = document.createElement('script'); s.src = 'https://cdnjs.cloudflare.com/ajax/libs/qrcode-generator/1.4.4/qrcode.min.js'; s.onload = res; s.onerror = function () { rej(new Error('QR \u5143\u4EF6\u8F09\u5165\u5931\u6557\uFF0C\u8ACB\u6AA2\u67E5\u7DB2\u8DEF')); }; document.head.appendChild(s); });
   }
   var qrData = '';
+  /* 部門架構編輯（陳軒朋 12/06） */
+  var ORG = [];
+  function orgRender() {
+    var box = $('orgBox'); box.innerHTML = '';
+    var used = {}; ORG.forEach(function (g) { g.sites.forEach(function (id) { used[id] = g.name; }); });
+    var sname = function (id) { var x = SITES.filter(function (z) { return z.id === id; })[0]; return x ? x.name + ' #' + id : '#' + id + '（已停用）'; };
+    ORG.forEach(function (g, gi) {
+      var c = el('div'); c.style.cssText = 'border:1px solid var(--line);border-radius:12px;padding:10px 12px;margin-bottom:10px';
+      var r1 = el('div', null, 'row');
+      var nm = el('input'); nm.value = g.name; nm.placeholder = '部名，例：綜管一部（池仁貴副總）'; nm.style.minWidth = '240px'; nm.oninput = function () { g.name = nm.value; };
+      var hd = el('input'); hd.value = g.heads.join('、'); hd.placeholder = '主管（用頓號分開）'; hd.style.cssText = 'flex:1;min-width:240px'; hd.oninput = function () { g.heads = hd.value.split(/[、,，]/).map(function (x) { return x.trim(); }).filter(Boolean); };
+      var del = confirmBtn('刪除這個部', 'danger', function () { ORG.splice(gi, 1); orgRender(); });
+      r1.appendChild(nm); r1.appendChild(hd); r1.appendChild(del); c.appendChild(r1);
+      var chips = el('div'); chips.style.cssText = 'margin:8px 0;line-height:2.1';
+      g.sites.forEach(function (id, si) {
+        var ch = el('span', sname(id), 'tag'); ch.style.marginRight = '6px';
+        var x = el('a', ' ×'); x.href = '#'; x.onclick = function (ev) { ev.preventDefault(); g.sites.splice(si, 1); orgRender(); }; ch.appendChild(x); chips.appendChild(ch);
+      });
+      if (!g.sites.length) chips.appendChild(el('span', '（還沒有案場）', 'muted'));
+      c.appendChild(chips);
+      var sel = el('select'); sel.appendChild(el('option', '＋ 加入案場…'));
+      SITES.filter(function (z) { return z.active !== 0; }).forEach(function (z) { var o = el('option', z.name + ' #' + z.id + (used[z.id] && used[z.id] !== g.name ? '（目前在 ' + used[z.id] + '）' : used[z.id] ? '（已在本部）' : '')); o.value = z.id; sel.appendChild(o); });
+      sel.onchange = function () { var id = +sel.value; if (!id) return; ORG.forEach(function (o) { o.sites = o.sites.filter(function (v) { return v !== id; }); }); g.sites.push(id); orgRender(); };
+      c.appendChild(sel); box.appendChild(c);
+    });
+    var free = SITES.filter(function (z) { return z.active !== 0 && !used[z.id]; });
+    if (free.length) { var f = el('p', '還沒分部的案場：' + free.map(function (z) { return z.name + ' #' + z.id; }).join('、'), 'muted'); f.style.cssText = 'white-space:normal;font-size:13px'; box.appendChild(f); }
+  }
+  function orgLoad() {
+    api('/org').then(function (d) {
+      var oc = d.org_chart || {}, keys = Object.keys(oc);
+      ORG = (d.site_groups || []).map(function (g) { var k = oc[g.name] ? g.name : keys.filter(function (x) { return x.slice(0, 4) === String(g.name).slice(0, 4); })[0]; return { name: g.name, heads: (k && oc[k]) || [], sites: (g.sites || []).slice() }; });
+      orgRender();
+    }).catch(err('orgMsg'));
+  }
+  $('orgAdd').onclick = function () { ORG.push({ name: '', heads: [], sites: [] }); orgRender(); };
+  $('orgSave').onclick = function () {
+    if (ORG.some(function (g) { return !String(g.name).trim(); })) return msg('orgMsg', '每個部都要有名稱', 'err');
+    api('/org', { groups: ORG }).then(function (d) { msg('orgMsg', '已儲存（' + d.groups + ' 個部）', 'ok'); orgLoad(); }).catch(err('orgMsg'));
+  };
   /* 部門案場 KPI（陳軒朋 12/06） */
   function dkRate(a, b) { if (!b) return el('span', '—'); var v = a / b * 100, x = el('span', v.toFixed(1) + '%'); if (v < 90) { x.style.color = 'var(--bad, #B42318)'; x.style.fontWeight = '700'; } return x; }
   function dkNames(list, red) {
@@ -7793,6 +7839,7 @@ var ADMIN_ACTION = {
   "/sites": "\u4FEE\u6539\u5DE5\u5730",
   "/employees/rename": "員工改名",
   "/employees/import": "匯入人員",
+  "/org": "修改部門架構",
   "/sites/bulk": "\u6279\u6B21\u532F\u5165\u5DE5\u5730",
   "/sites/delete": "\u522A\u9664\u5DE5\u5730",
   "/employees": "\u65B0\u589E\u54E1\u5DE5",
@@ -8653,6 +8700,23 @@ async function adminRoutes(req, env, url, p, M, DB, b) {
   if (p === "/sites/delete" && M === "POST") {
     await DB.prepare("UPDATE sites SET active = 0 WHERE id = ?").bind(b.id).run();
     return json({ ok: true });
+  }
+  /* 部門架構編輯（陳軒朋 12/06）：settings.site_groups（各部案場）＋ org_chart（各部主管） */
+  if (p === "/org" && M === "GET") {
+    const g = async (k, d) => { try { const r = await DB.prepare("SELECT v FROM settings WHERE k = ?").bind(k).first(); return r && r.v ? JSON.parse(r.v) : d; } catch (x) { return d; } };
+    return json({ site_groups: await g("site_groups", []), org_chart: await g("org_chart", {}) });
+  }
+  if (p === "/org" && M === "POST") {
+    const seen = new Set(), sg = [], oc = {};
+    for (const x of Array.isArray(b.groups) ? b.groups.slice(0, 30) : []) {
+      const name = String(x && x.name || "").trim().slice(0, 40);
+      if (!name) continue;
+      const sites = (Array.isArray(x.sites) ? x.sites : []).map(Number).filter((n) => n > 0 && !seen.has(n) && seen.add(n));
+      sg.push({ name, sites });
+      oc[name] = (Array.isArray(x.heads) ? x.heads : []).map((h) => String(h).trim().slice(0, 20)).filter(Boolean).slice(0, 20);
+    }
+    await DB.batch([DB.prepare("INSERT OR REPLACE INTO settings (k, v) VALUES ('site_groups', ?)").bind(JSON.stringify(sg)), DB.prepare("INSERT OR REPLACE INTO settings (k, v) VALUES ('org_chart', ?)").bind(JSON.stringify(oc))]);
+    return json({ ok: true, groups: sg.length });
   }
   /* 部門案場 KPI（陳軒朋 12/06）：部（架構表 sign_groups）→ 案場 → 誰有排班、誰打卡、誰沒打卡 */
   if (p === "/dept-kpi" && M === "GET") {
