@@ -3492,26 +3492,29 @@ var ADMIN_HTML = `<!DOCTYPE html>
       var kc = el('div', null, 'card'); kc.id = 'dkKpi'; box.appendChild(kc);
       var kh = el('h2', '打卡 KPI　' + per); kh.style.marginTop = '0'; kc.appendChild(kh);
       if (d.to >= today()) { var tn = el('p', '⚠️ 期間包含今天，今天還沒過完、很多人還沒上班，數字會偏低；報告請用「昨天」「上週」「上月」。'); tn.style.cssText = 'margin:0 0 8px;color:var(--warn, #B54708);white-space:normal'; kc.appendChild(tn); }
-      var kt = el('table'), kr = el('tr'), TT = { total: 0, hit: 0 };
-      ['部', '有打卡的案場', '比例'].forEach(function (h) { kr.appendChild(el('th', h)); }); kt.appendChild(kr);
-      d.groups.forEach(function (g) {
-        var k = SK[g]; if (!k) return; TT.total += k.total; TT.hit += k.hit;
+      /* KPI＝各部現場同仁「有打卡的人 ÷ 現場人員」（陳軒朋 12/07 定案：照人員明細的算法；幹部不算） */
+      var GS = {}; keys.forEach(function (g) { GS[g] = by[g].reduce(function (a, r) { a.n += r.n; a.p += r.people; return a; }, { n: 0, p: 0 }); });
+      var kt = el('table'), kr = el('tr'), TT = { total: 0, hit: 0 }, TP = { n: 0, p: 0 };
+      ['部', '有打卡 / 現場人員', '比例'].forEach(function (h) { kr.appendChild(el('th', h)); }); kt.appendChild(kr);
+      keys.forEach(function (g) {
+        var k = SK[g]; if (k) { TT.total += k.total; TT.hit += k.hit; }
+        var G = GS[g]; TP.n += G.n; TP.p += G.p;
         var tr = el('tr'), gc = td(tr, ''); gc.style.whiteSpace = 'normal'; gc.appendChild(el('b', g.replace(/（.*$/, '')));
         var hs = ((d.heads && d.heads[g]) || []).join('、'); if (hs) { var hd2 = el('div', hs); hd2.style.cssText = 'font-size:12px;color:var(--muted);white-space:normal;max-width:240px'; gc.appendChild(hd2); }
-        var hc = td(tr, k.hit + ' / ' + k.total); hc.style.cssText = 'font-weight:700;font-size:18px';
-        var c = td(tr, ''), rr = dkRate(k.hit, k.total); rr.style.fontSize = '20px'; rr.style.fontWeight = '700'; c.appendChild(rr);
+        var hc = td(tr, G.p + ' / ' + G.n); hc.style.cssText = 'font-weight:700;font-size:18px';
+        var c = td(tr, ''), rr = dkRate(G.p, G.n); rr.style.fontSize = '20px'; rr.style.fontWeight = '700'; c.appendChild(rr);
         kt.appendChild(tr);
       });
-      var tt = el('tr'); tt.style.fontWeight = '700'; td(tt, '全公司'); var th2 = td(tt, TT.hit + ' / ' + TT.total); th2.style.fontSize = '18px'; var tc = td(tt, ''), tr2 = dkRate(TT.hit, TT.total); tr2.style.fontSize = '20px'; tc.appendChild(tr2); kt.appendChild(tt);
+      var tt = el('tr'); tt.style.fontWeight = '700'; td(tt, '全公司'); var th2 = td(tt, TP.p + ' / ' + TP.n); th2.style.fontSize = '18px'; var tc = td(tt, ''), tr2 = dkRate(TP.p, TP.n); tr2.style.fontSize = '20px'; tc.appendChild(tr2); kt.appendChild(tt);
       var kw = el('div', null, 'scroll'); kw.appendChild(kt); kc.appendChild(kw);
-      /* 每日有打卡案場數：另外一張小表，手機左右滑動看（不擠主表） */
+      /* 每日有打卡人數：另外一張小表 */
       if (multi) {
         var dw2 = el('div', null, 'scroll'), dt2 = el('table'), dh = el('tr'); dw2.style.marginTop = '8px';
-        dh.appendChild(el('th', '每日有打卡案場')); d.dates.forEach(function (x) { dh.appendChild(el('th', x.slice(5) + '（' + '日一二三四五六'.charAt(new Date(x + 'T00:00:00Z').getUTCDay()) + '）')); }); dt2.appendChild(dh);
-        d.groups.forEach(function (g) { var k = SK[g]; if (!k) return; var r3 = el('tr'); r3.appendChild(el('td', g.replace(/（.*$/, ''))); d.dates.forEach(function (x) { r3.appendChild(el('td', k.daily[x] + ' / ' + k.total)); }); dt2.appendChild(r3); });
+        dh.appendChild(el('th', '每日有打卡人數')); d.dates.forEach(function (x) { dh.appendChild(el('th', x.slice(5) + '（' + '日一二三四五六'.charAt(new Date(x + 'T00:00:00Z').getUTCDay()) + '）')); }); dt2.appendChild(dh);
+        keys.forEach(function (g) { var r3 = el('tr'); r3.appendChild(el('td', g.replace(/（.*$/, ''))); d.dates.forEach(function (x) { var v = by[g].reduce(function (a, r) { return a + ((r.pc || {})[x] || 0); }, 0); r3.appendChild(el('td', v + ' / ' + GS[g].n)); }); dt2.appendChild(r3); });
         dw2.appendChild(dt2); kc.appendChild(dw2);
       }
-      var kn = el('p', '「有打卡的案場」＝這段期間該案場至少有一位現場人員打過卡（App 或人易都算；幹部不算' + (d.supCount ? '，已排除 ' + d.supCount + ' 位幹部' : '') + '）。同名案場算一個。', 'muted'); kn.style.cssText = 'margin:6px 0 0;font-size:12px;white-space:normal'; kc.appendChild(kn);
+      var kn = el('p', '比例＝這段期間有打過卡的現場同仁 ÷ 現場人員（App 或人易都算；幹部、主管、內勤不算' + (d.supCount ? '，已排除 ' + d.supCount + ' 位' : '') + '）。', 'muted'); kn.style.cssText = 'margin:6px 0 0;font-size:12px;white-space:normal'; kc.appendChild(kn);
       var exL = [];
       d.groups.forEach(function (g) { var k = SK[g]; if (!k) return; var a = (k.notBuilt || []).map(function (n) { return n + '（系統未建）'; }).concat((k.empty || []).map(function (n) { return n + '（沒有人員）'; })); if (a.length) exL.push(g.replace(/（.*$/, '') + '：' + a.join('、')); });
       if (exL.length) { var ex = el('p', '不算進案場數的案場：' + exL.join('；') + '。建好工地、把人員設到該工地後就會算進來。', 'muted'); ex.style.cssText = 'margin:4px 0 0;font-size:12px;white-space:normal'; kc.appendChild(ex); }
@@ -3565,7 +3568,7 @@ var ADMIN_HTML = `<!DOCTYPE html>
         box.appendChild(det);
       });
       var st = $('dkStats'); st.innerHTML = '';
-      [['案場數', TT.total], ['有打卡的案場', TT.hit], ['比例', TT.total ? (TT.hit / TT.total * 100).toFixed(1) + '%' : '—'], ['沒人打卡的案場', TT.total - TT.hit], ['現場人員', T.n], ['有打卡的人', T.p]].forEach(function (x) {
+      [['現場人員', TP.n], ['有打卡的人', TP.p], ['比例', TP.n ? (TP.p / TP.n * 100).toFixed(1) + '%' : '—'], ['沒打卡的人', TP.n - TP.p], ['沒人打卡的案場', TT.total - TT.hit]].forEach(function (x) {
         var b = el('div', null, 'stat'); b.appendChild(el('b', String(x[1]))); b.appendChild(el('span', x[0])); st.appendChild(b);
       });
     }).catch(err('dkMsg'));
@@ -3587,8 +3590,11 @@ var ADMIN_HTML = `<!DOCTYPE html>
     var d = window._dkData; if (!d) return msg('dkMsg', '請先載入資料', 'err');
     var q = function (v) { v = String(v == null ? '' : v); return (/[",]/.test(v) || v.indexOf(String.fromCharCode(10)) >= 0) ? '"' + v.replace(/"/g, '""') + '"' : v; };
     var SK = d.siteKpi || {}, L = [['期間', d.from + (d.to !== d.from ? '～' + d.to : '')].join(','), '', '打卡 KPI'];
-    L.push(['部', '主管', '案場數', '有打卡的案場', '比例', '沒有人打卡的案場'].join(','));
-    d.groups.forEach(function (g) { var k = SK[g]; if (!k) return; L.push([g, ((d.heads && d.heads[g]) || []).join('、'), k.total, k.hit, k.total ? (k.hit / k.total * 100).toFixed(1) + '%' : '', k.missing.join('、')].map(q).join(',')); });
+    L.push(['部', '主管', '現場人員', '有打卡的人', '比例', '沒打卡的人', '沒有人打卡的案場'].join(','));
+    var TN = 0, TQ = 0;
+    d.groups.forEach(function (g) { var k = SK[g]; if (!k) return; var rs = d.rows.filter(function (r) { return r.group === g && r.site_id; }), n = rs.reduce(function (a, r) { return a + r.n; }, 0), p = rs.reduce(function (a, r) { return a + r.people; }, 0); TN += n; TQ += p;
+      L.push([g, ((d.heads && d.heads[g]) || []).join('、'), n, p, n ? (p / n * 100).toFixed(1) + '%' : '', n - p, k.missing.join('、')].map(q).join(',')); });
+    L.push(['全公司', '', TN, TQ, TN ? (TQ / TN * 100).toFixed(1) + '%' : '', TN - TQ, ''].map(q).join(','));
     L.push('', '各案場人員');
     L.push(['部', '案場', '現場人員', '有打卡的人', '比例', '沒打卡的人數', '沒打卡名單'].join(','));
     d.groups.forEach(function (g) { if (!SK[g]) return; d.rows.filter(function (r) { return r.group === g && r.site_id; }).forEach(function (r) {
