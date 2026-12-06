@@ -1877,6 +1877,7 @@ var ADMIN_HTML = `<!DOCTYPE html>
         <div class="row" style="margin-bottom:8px"><button class="primary" id="eShare">\u8907\u88FD iPhone \u9023\u7D50</button><button class="primary" id="eShareA">\u8907\u88FD\u5B89\u5353\u9023\u7D50</button><span class="muted" id="eShareMsg"></span></div>
         <div class="row" style="margin-bottom:8px"><label>\u5B89\u5353 App\uFF08.apk\uFF09<input type="file" id="apkFile" accept=".apk"></label><button id="apkUp">\u4E0A\u67B6 App</button><span class="muted" id="apkMsg"></span></div>
         <p class="muted" style="margin-top:0">\u628A\u7DB2\u5740\u50B3\u7D66\u54E1\u5DE5\uFF0C\u54E1\u5DE5\u8F38\u5165\u81EA\u5DF1\u7684\u59D3\u540D\u5C31\u6703\u548C\u624B\u6A5F\u7D81\u5B9A\u3002\u300C\u81EA\u884C\u767B\u8A18\u300D\uFF1D\u540D\u5B57\u4E0D\u5728\u4F60\u5EFA\u7ACB\u7684\u540D\u55AE\u88E1\uFF0C\u8ACB\u78BA\u8A8D\u662F\u5426\u6253\u932F\u5B57\u6216\u4E0D\u662F\u54E1\u5DE5\u3002\u6BCF\u4EBA\u9810\u8A2D\u6700\u591A\u7D81 2 \u53F0\u88DD\u7F6E\uFF08\u4F8B\u5982\u624B\u6A5F\uFF0B\u96FB\u8166\uFF09\u3002\u63DB\u624B\u6A5F\u6642\u6309\u300C\u89E3\u9664\u7D81\u5B9A\u300D\u6703\u6E05\u9664\u5168\u90E8\u88DD\u7F6E\u3002<br>\u300C\u5E79\u90E8\u5B9A\u6642\u5B9A\u4F4D\u300D\uFF1A\u586B <code>1-5 09:00,12:00,18:00</code> \uFF1D\u9031\u4E00\u5230\u4E94\u9019\u4E09\u500B\u6642\u9593\u81EA\u52D5\u5B9A\u4F4D\u4E00\u6B21\uFF08\u9700\u5B89\u88DD\u5B89\u5353 App\uFF1BiPhone \u7DB2\u9801\u7248\u53EA\u80FD\u6253\u958B\u6642\u8A18\u9304\uFF09\u3002<br>\u300C\u5916\u52E4\u300D\u6253\u52FE\uFF1D\u5E79\u90E8\u3001\u7763\u5C0E\u3001\u6A5F\u52D5\u4EBA\u54E1\uFF1A\u4E0D\u6BD4\u5C0D\u6848\u5834\uFF0C\u53EA\u8A18\u6642\u9593\u8207\u5BE6\u969B\u4F4D\u7F6E\u3002\u6709\u586B\u5B9A\u6642\u5B9A\u4F4D\u7684\u4EBA\u4E5F\u81EA\u52D5\u8996\u70BA\u5916\u52E4\u3002</p>
+        <div class="row" style="margin-bottom:8px"><label style="flex:1;min-width:220px">搜尋員工（姓名／員編／部門）<input id="eQ" type="search" placeholder="輸入名字或員編，例如 陳軒朋、Q103"></label><span class="muted" id="eQN"></span></div>
         <div class="scroll"><table>
           <thead><tr><th>\u59D3\u540D</th><th>\u5728\u8077\u72C0\u614B</th><th>NUEIP \u54E1\u7DE8</th><th>\u5E79\u90E8\u5B9A\u6642\u5B9A\u4F4D</th><th>\u5916\u52E4</th><th>\u8003\u52E4\u67E5\u6838</th><th>\u9810\u8A2D\u5DE5\u5730</th><th>\u72C0\u614B</th><th>\u88DD\u7F6E</th><th>\u7D81\u5B9A\u6642\u9593</th><th>\u6700\u5F8C\u5B9A\u4F4D</th><th></th></tr></thead>
           <tbody id="eRows"></tbody>
@@ -1923,6 +1924,7 @@ var ADMIN_HTML = `<!DOCTYPE html>
         <div class="row" style="margin:0 0 8px"><label>\u4EBA\u6613\u532F\u51FA\u7684\u6253\u5361\u5730\u9EDE\u6A94\uFF08Excel\uFF0FCSV\uFF09<input type="file" id="bFile" accept=".xlsx,.xls,.csv"></label></div>
         <p class="muted" style="margin:0 0 8px">\u4EBA\u6613\u5F8C\u53F0\u532F\u51FA GPS \u6253\u5361\u5730\u9EDE\u5F8C\u76F4\u63A5\u9078\u6A94\uFF0C\u6703\u81EA\u52D5\u8B80\u51FA\u540D\u7A31\u3001\u7DEF\u5EA6\u3001\u7D93\u5EA6\u3001\u7BC4\u570D\u4E26\u5E36\u5230\u4E0B\u9762\u9810\u89BD\u3002\u540C\u540D\u7684\u5DE5\u5730\u53EA\u66F4\u65B0\u5EA7\u6A19\uFF0C\u4E0D\u6703\u522A\u9664\u4EFB\u4F55\u5DE5\u5730\u3002</p>
         <p class="muted" style="margin-top:0">\u4E00\u884C\u4E00\u500B\u5DE5\u5730\uFF1A<code>\u540D\u7A31, \u7DEF\u5EA6, \u7D93\u5EA6</code>\uFF0C\u6700\u5F8C\u53EF\u4EE5\u518D\u52A0\u7BC4\u570D\u516C\u5C3A\u6578\u3002\u53EF\u4EE5\u5F9E Excel \u6574\u584A\u8907\u88FD\u8CBC\u4E0A\uFF08\u540D\u7A31\u3001\u7DEF\u5EA6\u3001\u7D93\u5EA6\u5404\u4E00\u6B04\uFF09\u3002\u540D\u7A31\u5DF2\u5B58\u5728\u7684\u6703\u66F4\u65B0\u5EA7\u6A19\u3002<br>\u4F8B\uFF1A<code>\u9060\u96C4\u5927\u672A\u4F86, 25.078484, 121.375648</code>\u3000\u6216\u3000<code>\u667A\u532F\u5B78 25.046745,121.389753 300</code></p>
+        <p class="muted" style="margin-top:0">也可以直接貼 JSON：<code>[{"name":"將捷旅闊","lat":24.98046,"lng":121.531668,"radius":200}]</code>（欄位也可寫 名稱／緯度／經度／範圍）</p>
         <textarea id="bText" placeholder="\u9060\u96C4\u5927\u672A\u4F86, 25.078484, 121.375648&#10;\u91D1\u6377\u5E02, 25.046637, 121.384414, 250"></textarea>
         <div class="row" style="margin-top:10px">
           <label>\u6C92\u5BEB\u7BC4\u570D\u6642\u9810\u8A2D\uFF08\u516C\u5C3A\uFF09<input id="bRadius" type="number" value="200" style="width:100px"></label>
@@ -3182,7 +3184,7 @@ var ADMIN_HTML = `<!DOCTYPE html>
       var es = $('eSite'), keep = es.value, fresh = siteSelect(keep); es.innerHTML = fresh.innerHTML; es.value = keep;
       var tb = $('eRows'); tb.innerHTML = '';
       EMPS.forEach(function (e) {
-        var tr = el('tr'); if (!e.active || e.emp_status === '\u96E2\u8077') tr.style.opacity = .5;
+        var tr = el('tr'); tr.dataset.k = [e.name, e.emp_no, e.dept_name, e.title].filter(Boolean).join(' ').toLowerCase(); if (!e.active || e.emp_status === '\u96E2\u8077') tr.style.opacity = .5;
         var nm = td(tr, e.name); if (e.title || e.dept_name) { nm.appendChild(el('br')); nm.appendChild(el('span', [e.title, e.dept_name].filter(Boolean).join('\u30FB'), 'muted')); }
         td(tr, e.emp_status ? el('span', e.emp_status + (e.emp_since ? ' ' + e.emp_since : ''), 'tag ' + (e.emp_status === '\u96E2\u8077' ? 't-missing' : 't-ok')) : el('span', '\u2014', 'muted'));
         var no = el('input'); no.value = e.emp_no || ''; no.size = 7; no.placeholder = '\u672A\u586B'; no.style.padding = '4px 6px';
@@ -3228,6 +3230,7 @@ var ADMIN_HTML = `<!DOCTYPE html>
         td(tr, act); tb.appendChild(tr);
       });
       if (!EMPS.length) { var tr = el('tr'); var c = td(tr, '\u9084\u6C92\u6709\u54E1\u5DE5'); c.colSpan = 10; c.className = 'muted'; tb.appendChild(tr); }
+      empFilter();
     }).catch(err('eMsg'));
   };
   $('eShare').onclick = function () { copyText('\u51FA\u52E4\u6253\u5361\uFF08iPhone\uFF09\uFF1A\\n' + location.origin + '/?openExternalBrowser=1', function () { $('eShareMsg').textContent = '\u5DF2\u8907\u88FD iPhone \u9023\u7D50'; }); };
@@ -3274,7 +3277,7 @@ var ADMIN_HTML = `<!DOCTYPE html>
         var tr = el('tr'); td(tr, s.name); td(tr, mapLink(s.lat, s.lng, s.lat.toFixed(6) + ', ' + s.lng.toFixed(6))); td(tr, s.radius + ' m');
         var a = el('span'); var eb = el('button', '\u7DE8\u8F2F', 'sm');
         eb.onclick = function () { editSite = s.id; $('sName').value = s.name; $('sCoord').value = s.lat + ', ' + s.lng; $('sRadius').value = s.radius; $('sCancel').style.display = ''; window.scrollTo(0, 0); };
-        a.appendChild(eb); a.appendChild(document.createTextNode(' ')); a.appendChild(confirmBtn('\u505C\u7528', 'danger', function () { api('/sites/delete', { id: s.id }).then(loaders.site); }));
+        a.appendChild(eb); var qb = el('button', 'QR 圖', 'sm'); qb.title = '下載案場打卡 QR 海報（JPG），掃了直接打這個案場的上下班卡'; qb.onclick = function () { sitePoster(s); }; a.appendChild(document.createTextNode(' ')); a.appendChild(qb); a.appendChild(document.createTextNode(' ')); a.appendChild(confirmBtn('\u505C\u7528', 'danger', function () { api('/sites/delete', { id: s.id }).then(loaders.site); }));
         td(tr, a); tb.appendChild(tr);
       });
       if (!d.sites.length) { var tr = el('tr'); var c = td(tr, '\u9084\u6C92\u6709\u5DE5\u5730'); c.colSpan = 4; c.className = 'muted'; tb.appendChild(tr); }
@@ -3354,6 +3357,21 @@ var ADMIN_HTML = `<!DOCTYPE html>
   $('bText').oninput = function () { $('bGo').disabled = true; bParsed = null; };
   $('bParse').onclick = function () {
     var def = Math.round(+$('bRadius').value) || 200, out = [], bad = [], seen = {};
+    /* 貼 JSON 也可以：先轉成「名稱, 緯度, 經度, 範圍」再照原本流程預覽（陳軒朋 12/06） */
+    var jt = $('bText').value.trim();
+    if (/^[[{]/.test(jt)) {
+      var arr; try { arr = JSON.parse(jt); } catch (e) { bParsed = null; $('bGo').disabled = true; return msg('bMsg', 'JSON 格式有誤：' + e.message, 'err'); }
+      if (arr && !Array.isArray(arr)) arr = arr.sites || arr.data || [arr];
+      var jl = [];
+      (arr || []).forEach(function (o) {
+        if (!o || typeof o !== 'object') return;
+        var pick = function () { for (var i = 0; i < arguments.length; i++) if (o[arguments[i]] != null && o[arguments[i]] !== '') return o[arguments[i]]; return null; };
+        var nm = pick('name', '名稱', '案場', '工地'), la = pick('lat', '緯度', 'latitude'), ln = pick('lng', 'lon', '經度', 'longitude'), rr = pick('radius', '範圍');
+        if (nm != null && la != null && ln != null) jl.push(String(nm).trim() + ', ' + la + ', ' + ln + (rr != null ? ', ' + rr : ''));
+      });
+      if (!jl.length) { bParsed = null; $('bGo').disabled = true; return msg('bMsg', 'JSON 裡沒有讀到工地（每筆要有 name、lat、lng）', 'err'); }
+      $('bText').value = jl.join(String.fromCharCode(10));
+    }
     $('bText').value.replace(/\\r/g, '').split('\\n').forEach(function (raw, i) {
       var line = raw.replace(/\\t/g, ' ').trim(); if (!line) return;
       var m = line.match(LINE_RE);
@@ -3390,6 +3408,37 @@ var ADMIN_HTML = `<!DOCTYPE html>
     return new Promise(function (res, rej) { var s = document.createElement('script'); s.src = 'https://cdnjs.cloudflare.com/ajax/libs/qrcode-generator/1.4.4/qrcode.min.js'; s.onload = res; s.onerror = function () { rej(new Error('QR \u5143\u4EF6\u8F09\u5165\u5931\u6557\uFF0C\u8ACB\u6AA2\u67E5\u7DB2\u8DEF')); }; document.head.appendChild(s); });
   }
   var qrData = '';
+  /* 員工搜尋：只篩選畫面上的列，不重新抓資料（陳軒朋 12/06） */
+  function empFilter() {
+    var q = ($('eQ').value || '').trim().toLowerCase(), n = 0, all = 0;
+    Array.prototype.forEach.call($('eRows').children, function (tr) { if (tr.dataset.k == null) return; all++; var hit = !q || tr.dataset.k.indexOf(q) >= 0; tr.style.display = hit ? '' : 'none'; if (hit) n++; });
+    $('eQN').textContent = q ? '找到 ' + n + ' 位（共 ' + all + ' 位）' : '';
+  }
+  $('eQ').oninput = empFilter;
+  /* 工地「QR 圖」：產生案場打卡海報 JPG，網址 /q/案場編號，掃了打開打卡頁並帶上案場（陳軒朋 12/06） */
+  function sitePoster(s) {
+    loadQR().then(function () {
+      var url = location.origin + '/q/' + s.id, q = qrcode(0, 'M'); q.addData(url); q.make();
+      var W = 1076, H = 1522, c = document.createElement('canvas'); c.width = W; c.height = H;
+      var g = c.getContext('2d'), F = '"Noto Sans TC","PingFang TC","Microsoft JhengHei",sans-serif';
+      g.fillStyle = '#fff'; g.fillRect(0, 0, W, H);
+      g.fillStyle = '#0f766e'; g.fillRect(0, 0, W, 138);
+      g.textAlign = 'center'; g.textBaseline = 'middle';
+      g.fillStyle = '#fff'; g.font = 'bold 54px ' + F; g.fillText('洪英夥伴　案場打卡', W / 2, 72);
+      var fs = 110; g.font = 'bold ' + fs + 'px ' + F; while (g.measureText(s.name).width > W - 120 && fs > 40) { fs -= 4; g.font = 'bold ' + fs + 'px ' + F; }
+      g.fillStyle = '#1F2937'; g.fillText(s.name, W / 2, 262);
+      g.fillStyle = '#0f766e'; g.font = 'bold 40px ' + F; g.fillText('案場編號 #' + s.id, W / 2, 342);
+      var bx = 190, by = 396, bw = 696;
+      g.strokeStyle = '#0f766e'; g.lineWidth = 5; g.beginPath(); if (g.roundRect) g.roundRect(bx, by, bw, bw, 18); else g.rect(bx, by, bw, bw); g.stroke();
+      var n = q.getModuleCount(), cell = Math.floor((bw - 88) / n), ox = bx + (bw - cell * n) / 2, oy = by + (bw - cell * n) / 2;
+      g.fillStyle = '#000'; for (var r = 0; r < n; r++) for (var k = 0; k < n; k++) if (q.isDark(r, k)) g.fillRect(ox + k * cell, oy + r * cell, cell, cell);
+      g.fillStyle = '#1F2937'; g.font = 'bold 62px ' + F; g.fillText('用手機相機掃這裡', W / 2, 1180);
+      g.font = '40px ' + F; ['① 打開手機相機，對準上面的方塊', '② 按「上班」或「下班」', '③ 看到綠色「打卡 ✓」就完成'].forEach(function (t, i) { g.fillText(t, W / 2, 1262 + i * 60); });
+      g.fillStyle = '#6b7280'; g.font = '24px ' + F; g.fillText(Number(s.lat).toFixed(6) + ', ' + Number(s.lng).toFixed(6) + '　｜　' + url, W / 2, 1470);
+      var fn = '案場打卡QR_' + s.id + '_' + s.name + '.jpg';
+      c.toBlob(function (bl) { var a = el('a'), u = URL.createObjectURL(bl); a.href = u; a.download = fn; document.body.appendChild(a); a.click(); a.remove(); setTimeout(function () { URL.revokeObjectURL(u); }, 3e4); }, 'image/jpeg', 0.92);
+    }).catch(function (e) { alert(e.message || e); });
+  }
   function svgQR(text, box) { var q = qrcode(0, 'M'); q.addData(text); q.make(); box.innerHTML = q.createSvgTag({ cellSize: 10, margin: 3, scalable: true }); var s = box.querySelector('svg'); s.style.width = '100%'; s.style.height = 'auto'; return q; }
   $('qrBtn').onclick = function () {
     var url = location.origin + '/?openExternalBrowser=1';
