@@ -1476,7 +1476,8 @@ var ADMIN_HTML = `<!DOCTYPE html>
   .grid .we { background:#fdf2f2; }
   .grid td.name { position:sticky; left:0; background:#fff; font-weight:600; padding:4px 8px; z-index:1; }
   .sec { display:none; }
-  @media print { body > main > *:not(#qrBox) { display:none !important; } #qrBox { position:static !important; padding-top:40px !important; } .noprint { display:none !important; } #qrImg { max-width:360px !important; } }
+  @media print { body.pk > main > #app { display:block !important; } body.pk #qrBox, body.pk #tabGroups, body.pk #tabs, body.pk #app > section:not(#s-dk), body.pk #s-dk > .card, body.pk #dkBody > *:not(#dkKpi) { display:none !important; } body.pk, body.pk #dkKpi, body.pk #dkKpi * { background:#fff !important; color:#000 !important; border-color:#999 !important; } body.pk #dkKpi th, body.pk #dkKpi td { border:1px solid #999 !important; padding:6px 8px !important; } body.pk #dkKpi .scroll { overflow:visible !important; } body.pk header, body.pk .noprint, body.pk #themeBtn { display:none !important; } body.pk #dkKpi td b, body.pk #dkKpi td span { font-weight:700 !important; } }
+  @media print { body:not(.pk) > main > *:not(#qrBox) { display:none !important; } #qrBox { position:static !important; padding-top:40px !important; } .noprint { display:none !important; } #qrImg { max-width:360px !important; } }
   code { background:#eef2f1; padding:1px 6px; border-radius:5px; }
 
   /* \u6DF1\u8272\u6A21\u5F0F\uFF08\u50CF Google \u7684\u6DF1\u8272\u4E3B\u984C\uFF09\uFF1A19:00\u201306:00 \u6216\u7CFB\u7D71\u8A2D\u5B9A\u6DF1\u8272\u6642\u81EA\u52D5\u5207\u63DB\uFF1B\u53F3\u4E0B\u89D2\u53EF\u5207\u300C\u81EA\u52D5\uFF0F\u6DF1\u8272\uFF0F\u6DFA\u8272\u300D */
@@ -1588,7 +1589,7 @@ var ADMIN_HTML = `<!DOCTYPE html>
     <!-- 部門案場 KPI -->
     <section class="sec" id="s-dk">
       <div class="card">
-        <div class="row"><label>從<input type="date" id="dkFrom"></label><label>到<input type="date" id="dkTo"></label><span class="muted">日：</span><button id="dkToday">今天</button><button id="dkYday">昨天</button><span class="muted">週：</span><button id="dkWeek">本週</button><button id="dkLast">上週</button><span class="muted">月：</span><button id="dkMonth">本月</button><button id="dkLastM">上月</button><button class="primary" id="dkLoad">重新整理</button><button id="dkCsv">下載 Excel（CSV）</button><label><input type="checkbox" id="dkOnlyBad"> 只看有人沒打卡的案場</label><span class="muted" id="dkMsg"></span></div>
+        <div class="row"><label>從<input type="date" id="dkFrom"></label><label>到<input type="date" id="dkTo"></label><span class="muted">日：</span><button id="dkToday">今天</button><button id="dkYday">昨天</button><span class="muted">週：</span><button id="dkWeek">本週</button><button id="dkLast">上週</button><span class="muted">月：</span><button id="dkMonth">本月</button><button id="dkLastM">上月</button><button class="primary" id="dkLoad">重新整理</button><button id="dkCsv">下載 Excel（CSV）</button><button id="dkPrint">列印 KPI</button><label><input type="checkbox" id="dkOnlyBad"> 只看有人沒打卡的案場</label><span class="muted" id="dkMsg"></span></div>
         <div class="stats" id="dkStats" style="margin-top:10px"></div>
         <p class="muted" style="margin:8px 0 0">依架構表分部 → 案場。打卡都算（App 或人易）；打卡率＝已打卡 ÷（有排班＋沒排班但有打卡）；選一段期間時以「人次」計（每人每天算一次）。案場以當天班表為準，沒排班看員工的預設工地。</p>
       </div>
@@ -3487,7 +3488,7 @@ var ADMIN_HTML = `<!DOCTYPE html>
       var keys = d.groups.filter(function (g) { return by[g]; }).concat(Object.keys(by).filter(function (g) { return d.groups.indexOf(g) < 0; }).sort());
       var only = $('dkOnlyBad').checked, box = $('dkBody'), T = { n: 0, due: 0, punched: 0, ms: 0, mn: 0 }, SUM = []; box.innerHTML = '';
       /* KPI 總表（陳軒朋 12/07：報告只看各部幾趴，再列沒打卡的人） */
-      var kc = el('div', null, 'card'); box.appendChild(kc);
+      var kc = el('div', null, 'card'); kc.id = 'dkKpi'; box.appendChild(kc);
       keys.forEach(function (g) {
         var rs = by[g].slice().sort(function (a, b) { return (b.missSched.length - a.missSched.length) || (b.n - a.n); });
         var S = { n: 0, due: 0, punched: 0, ms: 0, mn: 0 };
@@ -3559,6 +3560,7 @@ var ADMIN_HTML = `<!DOCTYPE html>
   $('dkYday').onclick = function () { var y = new Date(new Date(today() + 'T00:00:00Z').getTime() - 864e5).toISOString().slice(0, 10); $('dkFrom').value = $('dkTo').value = y; loaders.dk(); };
   function dkMonth(back) { var t = today(), y = +t.slice(0, 4), m = +t.slice(5, 7); if (back) { m--; if (!m) { m = 12; y--; } } var first = y + '-' + (m < 10 ? '0' : '') + m + '-01', last = new Date(Date.UTC(y, m, 0)).toISOString().slice(0, 10); $('dkFrom').value = first; $('dkTo').value = back ? last : t; loaders.dk(); }
   $('dkMonth').onclick = function () { dkMonth(false); };
+  $('dkPrint').onclick = function () { if (!$('dkKpi')) return msg('dkMsg', '請先載入資料', 'err'); document.body.classList.add('pk'); setTimeout(function () { window.print(); setTimeout(function () { document.body.classList.remove('pk'); }, 500); }, 50); };
   $('dkLastM').onclick = function () { dkMonth(true); };
   /* 匯出目前畫面的部門案場 KPI（CSV，Excel 可直接開） */
   $('dkCsv').onclick = function () {
