@@ -1871,6 +1871,8 @@ var ADMIN_HTML = `<!DOCTYPE html>
           <label>\u9810\u8A2D\u5DE5\u5730<select id="eSite"></select></label>
           <button class="primary" id="eAdd">\u65B0\u589E</button>
         </div>
+        <div class="row" style="margin-top:8px"><label>匯入人員 JSON（人事後台備份也可以）<input type="file" id="eJson" accept=".json,application/json"></label><button class="primary" id="eJsonGo" disabled>確認匯入</button></div>
+        <p class="muted" style="margin:4px 0 0">只讀姓名、員編、案場，身分證、銀行、薪資等資料不會上傳；離職的人會略過；已存在的人只補空白的員編／工地，不會覆蓋。</p>
         <div class="msg" id="eMsg"></div>
       </div>
       <div class="card">
@@ -3408,6 +3410,32 @@ var ADMIN_HTML = `<!DOCTYPE html>
     return new Promise(function (res, rej) { var s = document.createElement('script'); s.src = 'https://cdnjs.cloudflare.com/ajax/libs/qrcode-generator/1.4.4/qrcode.min.js'; s.onload = res; s.onerror = function () { rej(new Error('QR \u5143\u4EF6\u8F09\u5165\u5931\u6557\uFF0C\u8ACB\u6AA2\u67E5\u7DB2\u8DEF')); }; document.head.appendChild(s); });
   }
   var qrData = '';
+  /* 匯入人員 JSON（人事後台備份 {emps:[...]} 或 [{name,no,site}]）：只取姓名、員編、案場，其餘個資不上傳（陳軒朋 12/06） */
+  var eJsonList = null;
+  $('eJson').onchange = function () {
+    var f = this.files[0]; eJsonList = null; $('eJsonGo').disabled = true; if (!f) return;
+    f.text().then(function (t) {
+      var d = JSON.parse(t), arr = Array.isArray(d) ? d : (d.emps || d.employees || d.list || []);
+      var out = [], skip = 0, inSite = 0, seen = {};
+      arr.forEach(function (o) {
+        if (!o || typeof o !== 'object') return;
+        var st = String(o.status || o['狀態'] || '在職');
+        if (st.indexOf('離') >= 0 || st.indexOf('停') >= 0) { skip++; return; }
+        var name = String(o.name || o['姓名'] || '').trim(); if (!name || seen[name]) return; seen[name] = 1;
+        var sn = String(o.site || o['案場'] || o['工地'] || '').trim(), sx = null;
+        if (sn) sx = SITES.filter(function (x) { return x.name === sn; })[0] || SITES.filter(function (x) { return x.name && (sn.indexOf(x.name) >= 0 || x.name.indexOf(sn) >= 0); })[0] || null;
+        if (sx) inSite++;
+        out.push({ name: name, emp_no: String(o.no || o.emp_no || o['員編'] || '').trim(), site_id: sx ? sx.id : null });
+      });
+      var isNew = out.filter(function (x) { return !EMPS.some(function (e) { return e.name === x.name; }); }).length;
+      eJsonList = out.length ? out : null; $('eJsonGo').disabled = !eJsonList;
+      msg('eMsg', out.length ? '讀到在職 ' + out.length + ' 位：新增 ' + isNew + '、已存在 ' + (out.length - isNew) + '；略過離職 ' + skip + ' 位；對到工地 ' + inSite + ' 位。按「確認匯入」寫入。' : '沒有讀到在職人員（略過離職 ' + skip + ' 位）', out.length ? 'ok' : 'err');
+    }).catch(function (e) { msg('eMsg', 'JSON 讀不出來：' + e.message, 'err'); });
+  };
+  $('eJsonGo').onclick = function () {
+    if (!eJsonList) return; $('eJsonGo').disabled = true;
+    api('/employees/import', { list: eJsonList }).then(function (d) { msg('eMsg', '匯入完成：新增 ' + d.added + ' 位、已存在 ' + d.existed + ' 位', 'ok'); eJsonList = null; $('eJson').value = ''; loaders.emp(); }).catch(err('eMsg'));
+  };
   /* 員工搜尋：只篩選畫面上的列，不重新抓資料（陳軒朋 12/06） */
   function empFilter() {
     var q = ($('eQ').value || '').trim().toLowerCase(), n = 0, all = 0;
@@ -7706,6 +7734,7 @@ __name(apiAdmin, "apiAdmin");
 var ADMIN_ACTION = {
   "/sites": "\u4FEE\u6539\u5DE5\u5730",
   "/employees/rename": "員工改名",
+  "/employees/import": "匯入人員",
   "/sites/bulk": "\u6279\u6B21\u532F\u5165\u5DE5\u5730",
   "/sites/delete": "\u522A\u9664\u5DE5\u5730",
   "/employees": "\u65B0\u589E\u54E1\u5DE5",
@@ -8593,6 +8622,25 @@ async function adminRoutes(req, env, url, p, M, DB, b) {
     await DB.batch(names.map((n) => DB.prepare("INSERT OR IGNORE INTO employees (name, site_id, reg_code, created_at) VALUES (?, ?, ?, ?)").bind(n, site, regCode(), now)));
     await mergeRoster(DB);
     return json({ ok: true });
+  }
+  if (p === "/employees/import" && M === "POST") {
+    const list = (Array.isArray(b.list) ? b.list : []).map((x) => ({ name: String(x && x.name || "").trim().slice(0, 30), no: String(x && x.emp_no || "").trim().slice(0, 20) || null, site: Number(x && x.site_id) || null })).filter((x) => x.name).slice(0, 3e3);
+    if (!list.length)
+      return json({ error: "沒有可匯入的人員" }, 400);
+    const before = new Set((await DB.prepare("SELECT name FROM employees").all()).results.map((r) => r.name));
+    const now = (/* @__PURE__ */ new Date()).toISOString(), st = [];
+    for (const x of list) {
+      st.push(DB.prepare("INSERT OR IGNORE INTO employees (name, site_id, emp_no, reg_code, created_at) VALUES (?, ?, ?, ?, ?)").bind(x.name, x.site, x.no, regCode(), now));
+      if (x.no)
+        st.push(DB.prepare("UPDATE employees SET emp_no = ? WHERE name = ? AND (emp_no IS NULL OR emp_no = '')").bind(x.no, x.name));
+      if (x.site)
+        st.push(DB.prepare("UPDATE employees SET site_id = ? WHERE name = ? AND site_id IS NULL").bind(x.site, x.name));
+    }
+    for (let i = 0; i < st.length; i += 90)
+      await DB.batch(st.slice(i, i + 90));
+    await mergeRoster(DB);
+    const added = list.filter((x) => !before.has(x.name)).length;
+    return json({ ok: true, added, existed: list.length - added });
   }
   if (p === "/employees/update" && M === "POST") {
     const max = [1, 2, 3, 20].includes(Number(b.max_devices)) ? Number(b.max_devices) : null;
