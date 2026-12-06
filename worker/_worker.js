@@ -3445,6 +3445,7 @@ var ADMIN_HTML = `<!DOCTYPE html>
         var sm = el('summary'); sm.style.cssText = 'cursor:pointer;font-weight:700;font-size:16px';
         sm.appendChild(document.createTextNode(g + '　在編 ' + S.n + '・應出勤 ' + S.due + '・已打卡 ' + S.punched + '・打卡率 ')); sm.appendChild(dkRate(S.punched, S.due));
         if (S.ms) { var w = el('span', '　有排班未打卡 ' + S.ms); w.style.color = 'var(--bad, #B42318)'; sm.appendChild(w); }
+        if (d.heads && d.heads[g]) { var hd = el('div', '主管：' + d.heads[g].join('、')); hd.style.cssText = 'font-weight:400;font-size:13px;color:var(--muted);margin-top:2px'; sm.appendChild(hd); }
         det.appendChild(sm);
         var wrap = el('div', null, 'scroll'), t = el('table'), th = el('thead'), hr = el('tr');
         ['案場', '主管', '在編', '應出勤', '已打卡', '打卡率', '有排班未打卡', '沒排班也沒打卡'].forEach(function (h) { hr.appendChild(el('th', h)); }); th.appendChild(hr); t.appendChild(th);
@@ -8675,6 +8676,12 @@ async function adminRoutes(req, env, url, p, M, DB, b) {
     const sgBy = new Map(); (Array.isArray(sg) ? sg : []).forEach((g) => (g.sites || []).forEach((id) => { if (!sgBy.has(id)) sgBy.set(id, g.name); }));
     const pref = (n) => String(n || "").slice(0, 4), sgByPref = new Map(sg.map((g) => [pref(g.name), g.name]));
     const groups = sg.length ? sg.map((g) => ({ name: g.name })) : groups0;
+    /* 現任主管以業務組織架構表為準（settings.org_chart，陳軒朋 12/06）；舊架構表上已不在的人（例：已離職）不顯示 */
+    let oc = {};
+    try { const r1 = await DB.prepare("SELECT v FROM settings WHERE k = 'org_chart'").first(); oc = r1 && r1.v ? JSON.parse(r1.v) : {}; } catch (x) { oc = {}; }
+    const ocNames = new Set(), heads = {};
+    Object.keys(oc || {}).forEach((k) => (oc[k] || []).forEach((p) => ocNames.add(String(p).replace(/(副總|協理|副理|經理|襄理|督導|專員)$/, ""))));
+    groups.forEach((g) => { const k = Object.keys(oc || {}).find((x) => pref(x) === pref(g.name)); if (k) heads[g.name] = oc[k]; });
     const siteName = new Map(sites.map((x) => [x.id, x.name])), shiftOk = new Set(sh.map((x) => x.code));
     const schBy = new Map(sch.map((x) => [x.emp_id, x])), punched = new Set(pg.map((x) => x.emp_id)), nueipNo = new Set(nl.map((x) => x.no));
     const staffName = new Map(st.map((x) => [x.uid, x.name])), deptGroup = new Map(), deptRow = new Map(dm.map((d) => [d.dept_id, d]));
@@ -8683,7 +8690,8 @@ async function adminRoutes(req, env, url, p, M, DB, b) {
     for (const d of dm) {
       if (!d.site_id) continue;
       if (deptGroup.has(d.dept_id) && !siteGroup.has(d.site_id)) siteGroup.set(d.site_id, deptGroup.get(d.dept_id));
-      if (d.leader_uid) { const a = siteLeaders.get(d.site_id) || new Set(); a.add(staffName.get(d.leader_uid) || d.leader_uid); siteLeaders.set(d.site_id, a); }
+      const ln = staffName.get(d.leader_uid);
+      if (d.leader_uid && ln && (!ocNames.size || ocNames.has(ln))) { const a = siteLeaders.get(d.site_id) || new Set(); a.add(ln); siteLeaders.set(d.site_id, a); }
     }
     const rows = new Map();
     for (const e of emps) {
@@ -8703,7 +8711,7 @@ async function adminRoutes(req, env, url, p, M, DB, b) {
       if (pun) r.punched++;
       else (sched ? r.missSched : r.missNoSched).push(e.name);
     }
-    return json({ date, groups: groups.map((g) => g.name), rows: [...rows.values()] });
+    return json({ date, groups: groups.map((g) => g.name), heads, rows: [...rows.values()] });
   }
   if (p === "/employees" && M === "GET") {
     const emMap = await employmentMap(env);
