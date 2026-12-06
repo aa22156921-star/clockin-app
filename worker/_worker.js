@@ -3523,7 +3523,7 @@ var ADMIN_HTML = `<!DOCTYPE html>
         p.appendChild(el('b', g.replace(/（.*$/, '') + '（' + k.missing.length + ' 個）：')); p.appendChild(document.createTextNode(k.missing.join('、'))); kc.appendChild(p);
       });
       if (!anyMiss) kc.appendChild(el('p', '每個案場都有人打卡 ✓', 'muted'));
-      var nt = el('p', '各部人員明細在下方（點開看）；明細是「人」的名單，不是 KPI，KPI 以上面「有打卡的案場」為準。', 'muted'); nt.style.cssText = 'margin:8px 0 0;white-space:normal'; kc.appendChild(nt);
+      var nt = el('p', '各部人員明細在下方（點開看）。', 'muted'); nt.style.margin = '8px 0 0'; kc.appendChild(nt);
       /* 幹部系統使用率：只看幹部有沒有使用系統，不算進案場 KPI */
       if (d.supUsage && Object.keys(d.supUsage).length) {
         var su = el('details', null, 'card'), sus = el('summary', '幹部系統使用率（不算進案場 KPI）'); sus.style.cssText = 'cursor:pointer;font-weight:700;font-size:16px'; su.appendChild(sus);
@@ -3543,17 +3543,16 @@ var ADMIN_HTML = `<!DOCTYPE html>
         var rs = by[g].slice().sort(function (a, b) { return ((b.noPunch || []).length - (a.noPunch || []).length) || (b.n - a.n); });
         var S = rs.reduce(function (a, r) { a.n += r.n; a.p += r.people; return a; }, { n: 0, p: 0 }); T.n += S.n; T.p += S.p;
         var det = el('details', null, 'card'), sm = el('summary'); sm.style.cssText = 'cursor:pointer;font-weight:700;font-size:16px';
-        /* 明細只放人數與名單、標明期間，不放百分比，避免跟上面的案場 KPI 混淆（陳軒朋 12/07） */
-        sm.appendChild(document.createTextNode(g.replace(/（.*$/, '') + ' 人員明細（' + d.from.slice(5).replace('-', '/') + (d.to !== d.from ? '～' + d.to.slice(5).replace('-', '/') : '') + '）　現場人員 ' + S.n + '・有打卡 ' + S.p + ' 人'));
-        if (S.n - S.p) { var w = el('span', '・' + (multi ? '整段都沒打卡 ' : '沒打卡 ') + (S.n - S.p) + ' 人'); w.style.color = 'var(--bad, #B42318)'; sm.appendChild(w); }
+        sm.appendChild(document.createTextNode(g.replace(/（.*$/, '') + '　現場人員 ' + S.n + '・有打卡 ' + S.p + ' 人・')); sm.appendChild(dkRate(S.p, S.n));
+        if (S.n - S.p) { var w = el('span', '　沒打卡 ' + (S.n - S.p) + ' 人'); w.style.color = 'var(--bad, #B42318)'; sm.appendChild(w); }
         det.appendChild(sm);
         var wrap = el('div', null, 'scroll'), t = el('table'), hr = el('tr');
         /* 明細不列幹部／主管（陳軒朋 12/07：幹部不能列入），只看現場同仁 */
-        ['案場', '現場人員', '有打卡', multi ? '整段沒打卡' : '沒打卡'].forEach(function (h) { hr.appendChild(el('th', h)); }); t.appendChild(hr);
+        ['案場', '現場人員', '有打卡', '比例', multi ? '整段沒打卡' : '沒打卡'].forEach(function (h) { hr.appendChild(el('th', h)); }); t.appendChild(hr);
         rs.forEach(function (r) {
           var np = r.noPunch || []; if (only && !np.length) return;
           var tr = el('tr'), sc = td(tr, r.site); sc.style.whiteSpace = 'normal'; td(tr, r.n); td(tr, r.people);
-          td(tr, '').appendChild(dkNames(np, true));
+          var c = td(tr, ''); c.appendChild(dkRate(r.people, r.n)); td(tr, '').appendChild(dkNames(np, true));
           t.appendChild(tr);
         });
         wrap.appendChild(t); det.appendChild(wrap);
