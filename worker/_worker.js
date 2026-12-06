@@ -1681,6 +1681,12 @@ var ADMIN_HTML = `<!DOCTYPE html>
     <section class="sec" id="s-pf">
       <div class="card"><div class="row"><button class="primary" id="pfLoad">\u91CD\u65B0\u6574\u7406</button><label><input type="checkbox" id="pfOnlyMiss"> \u53EA\u770B\u9084\u6C92\u586B</label><label><input type="checkbox" id="pfOnlyDiff"> \u53EA\u770B\u8207\u7CFB\u7D71\u4E0D\u7B26</label><input id="pfQ" placeholder="\u641C\u5C0B\u59D3\u540D\u3001\u90E8\u9580\u3001\u6848\u5834"><button id="pfCsv">\u532F\u51FA Excel\uFF08CSV\uFF09</button><button id="pfZip">\u5168\u90E8\u8CC7\u6599\u8868 PDF\uFF08ZIP\uFF09</button><button id="pfUp" class="primary">\u4E0A\u50B3\u5230 Google \u96F2\u7AEF\u786C\u789F</button><button id="pfGset">\u96F2\u7AEF\u8A2D\u5B9A</button><span class="muted" id="pfMsg"></span></div>
         <p class="muted" style="margin:8px 0 0">\u5DF2\u7D93\u7559\u6A94\u7684\u4EBA\u4E0D\u7528\u518D\u586B\uFF1B\u9084\u6C92\u7559\u6A94\u7684\u4EBA\uFF08\u542B\u820A\u5E33\u865F\u3001\u7BA1\u7406\u54E1\u672C\u4EBA\uFF09\u4E00\u6253\u958B\u5C31\u8981\u5148\u586B\u5B8C\u6574\uFF0C\u6C92\u586B\u5B8C\u4E0D\u80FD\u6253\u5361\u3001\u88DC\u5361\u3001\u8ACB\u5047\u3001\u5916\u51FA\u3001\u5831\u73ED\u3002\u6BCF\u6B21\u586B\u5BEB\u90FD\u7559\u5E95\u3002\u300C\u8207\u7CFB\u7D71\u8CC7\u6599\u6BD4\u5C0D\u300D\u81EA\u52D5\u5C0D\u7167\u4EBA\u4E8B\u540D\u518A\uFF08NUEIP\uFF09\u3001\u85AA\u8CC7\u7D50\u69CB\uFF0F\u85AA\u8CC7\u6A94\u3001\u4ECA\u5E74\u6838\u51C6\u7684\u7279\u4F11\uFF1B\u7279\u4F11\u61C9\u6709\u5929\u6578\u4F9D\u52DE\u57FA\u6CD5\u9031\u5E74\u5236\u3001\u4EE5\u4ECA\u5929\u7684\u5E74\u8CC7\u4F30\u7B97\u3002\u9084\u6C92\u7528\u5B8C\u6574\u8EAB\u5206\u8B49\u5B57\u865F\u9A57\u8B49\u904E\u7684\u4EBA\u6703\u4E00\u4F75\u88DC\u586B\uFF08\u53EA\u5B58\u96DC\u6E4A\uFF0C\u4E0D\u5B58\u865F\u78BC\uFF09\uFF1B\u9A57\u8B49\u904E\u4E4B\u5F8C\u6253\u5361\u4E0D\u7528\u518D\u8F38\u5165\u3002</p></div>
+      <div class="card" id="alqCard">
+        <h2 style="margin-top:0">特休統計（查詢）</h2>
+        <div class="row"><label style="flex:1;min-width:200px">姓名或員編<input id="alqQ" type="search" placeholder="例：陳軒朋、Q103"></label><button class="primary" id="alqGo">查詢</button><span class="muted" id="alqMsg"></span></div>
+        <div class="scroll" style="margin-top:8px"><table><thead><tr><th>姓名</th><th>剩餘</th><th>已休</th><th>應有</th><th>特休年度</th><th>到職日</th><th>資料來源</th></tr></thead><tbody id="alqRows"></tbody></table></div>
+        <p class="muted" style="margin:6px 0 0;font-size:12px;white-space:normal">與員工 App「假期餘額」同一套算法：有到職日的依勞基法§38 計算（應有＋上年度遞延－已休），沒有的用人易匯入的特休餘額。單位：天。</p>
+      </div>
       <div class="card">
         <div class="row"><h2 style="margin:0 auto 0 0">\u7279\u4F11\u5E74\u5EA6\u7D50\u7B97\uFF08\u905E\u5EF6\uFF0F\u6298\u767C\u4EE3\u91D1\uFF09 <span id="alN" class="muted"></span></h2><button id="alXlsx">\u7D50\u7B97\u7D00\u9304\u532F\u51FA Excel</button></div>
         <p class="muted" style="margin:6px 0 8px">\u4F9D\u52DE\u57FA\u6CD5\xA738 \u9031\u5E74\u5236\uFF08\u6EFF\u534A\u5E74 3 \u5929\u3001\u6EFF 1 \u5E74 7 \u5929\u30012 \u5E74 10 \u5929\u30013 \u5E74 14 \u5929\u30015 \u5E74 15 \u5929\u300110 \u5E74\u8D77\u6BCF\u5E74\u52A0 1 \u5929\uFF0C\u6700\u591A 30 \u5929\uFF09\u3002\u7279\u4F11\u5E74\u5EA6\u7D50\u675F\u9084\u6C92\u4F11\u5B8C\u7684\u6703\u5217\u5728\u9019\u88E1\uFF1A\u300C\u905E\u5EF6\u300D\u4F75\u5165\u4E0B\u4E00\u5E74\u5EA6\uFF1B\u905E\u5EF6\u904E\u7684\u5E74\u5EA6\u518D\u6C92\u4F11\u5B8C\u53EA\u80FD\u300C\u6298\u767C\u4EE3\u91D1\u300D\u3002\u7D50\u7B97\u5F8C\u6C38\u4E45\u7559\u5B58\uFF0C\u4E0D\u80FD\u522A\u9664\u3002</p>
@@ -3428,6 +3434,27 @@ var ADMIN_HTML = `<!DOCTYPE html>
     return new Promise(function (res, rej) { var s = document.createElement('script'); s.src = 'https://cdnjs.cloudflare.com/ajax/libs/qrcode-generator/1.4.4/qrcode.min.js'; s.onload = res; s.onerror = function () { rej(new Error('QR \u5143\u4EF6\u8F09\u5165\u5931\u6557\uFF0C\u8ACB\u6AA2\u67E5\u7DB2\u8DEF')); }; document.head.appendChild(s); });
   }
   var qrData = '';
+  /* 特休統計查詢（陳軒朋 12/07） */
+  function alqRun() {
+    var q = ($('alqQ').value || '').trim(); if (!q) return msg('alqMsg', '請輸入姓名或員編', 'err');
+    msg('alqMsg', '查詢中…');
+    api('/al-lookup?q=' + encodeURIComponent(q)).then(function (d) {
+      var tb = $('alqRows'); tb.innerHTML = '';
+      if (!d.rows.length) { msg('alqMsg', '找不到在職人員「' + q + '」'); return; }
+      msg('alqMsg', '找到 ' + d.rows.length + ' 位' + (d.rows.length >= 30 ? '（最多顯示 30 位，請打更完整的名字）' : ''));
+      d.rows.forEach(function (r) {
+        /* 手機先看到剩餘：姓名（員編・案場小字）｜剩餘｜已休｜應有｜特休年度｜到職日｜來源 */
+        var a = r.al, tr = el('tr'), nc = td(tr, ''); nc.appendChild(el('b', r.name)); var sub = el('div', [r.emp_no, r.site].filter(Boolean).join('・')); sub.style.cssText = 'font-size:12px;color:var(--muted)'; nc.appendChild(sub);
+        if (!a) { var c = td(tr, '沒有特休資料（缺到職日，人易也沒有匯入）'); c.colSpan = 6; c.className = 'muted'; c.style.whiteSpace = 'normal'; tb.appendChild(tr); return; }
+        var rm = td(tr, a.remain + ' 天'); rm.style.cssText = 'font-weight:700;font-size:17px'; if (a.remain < 0) rm.style.color = 'var(--bad, #B42318)';
+        td(tr, a.used + ' 天'); td(tr, a.entitled + ' 天' + (a.defer ? '＋遞延 ' + a.defer : ''));
+        td(tr, (a.period || '—') + (a.label ? '（' + a.label + '）' : '') + (a.old ? '（舊年度）' : '')); td(tr, a.hire || '—');
+        td(tr, a.source); tb.appendChild(tr);
+      });
+    }).catch(err('alqMsg'));
+  }
+  $('alqGo').onclick = alqRun;
+  $('alqQ').onkeydown = function (ev) { if (ev.key === 'Enter') alqRun(); };
   /* 部門架構編輯（陳軒朋 12/06） */
   var ORG = [];
   function orgRender() {
@@ -5399,6 +5426,21 @@ async function profileAL(env, empId, date, exceptId) {
   return { hire: pf.hire_date, entitled: p.days, start: p.start, end: p.end, period: p.start + "\uFF5E" + p.end, label: p.label, filled, self, selfIn, sys, defer, remain: Math.round((p.days + defer - self - sys) * 100) / 100 };
 }
 __name(profileAL, "profileAL");
+/* 特休統計（後台查詢，陳軒朋 12/07）：與員工 App「假期餘額」同一套邏輯——有到職日走勞基法§38 計算，否則用人易匯入的特休餘額 */
+async function alInfo(env, emp, today) {
+  const days = (m) => Math.round((Number(m) || 0) / 480 * 100) / 100;
+  if (await hasOwnAL(env, emp.id)) {
+    const a = await profileAL(env, emp.id, today, 0);
+    if (a) return { source: "勞基法§38（依到職日）", hire: a.hire, period: a.period, label: a.label, entitled: a.entitled, defer: a.defer, used: Math.round((a.self + a.sys) * 100) / 100, remain: a.remain };
+  }
+  if (emp.emp_no) {
+    const rows = (await env.DB.prepare("SELECT leave_type, period_start, period_end, grant_min, used_min, remain_min FROM leave_balance WHERE UPPER(emp_no) = UPPER(?) AND leave_type LIKE '%特%' ORDER BY period_end DESC").bind(emp.emp_no).all()).results;
+    const r = rows.find((x) => !x.period_end || x.period_end >= today) || rows[0];
+    if (r) return { source: "人易匯入", hire: null, period: (r.period_start || "") + "～" + (r.period_end || ""), label: "", entitled: days(r.grant_min), defer: 0, used: days(r.used_min), remain: r.remain_min != null ? days(r.remain_min) : days((r.grant_min || 0) - (r.used_min || 0)), old: !!(r.period_end && r.period_end < today) };
+  }
+  return null;
+}
+__name(alInfo, "alInfo");
 async function alDue(env) {
   const today = twDate(Date.now()), out = [];
   const rows = (await env.DB.prepare(`SELECT e.id, e.name, e.emp_no, pf.hire_date, pf.updated_ms FROM employees e JOIN profiles pf ON pf.emp_id = e.id WHERE e.active = 1 AND pf.hire_date IS NOT NULL`).all()).results;
@@ -7997,6 +8039,7 @@ var ADMIN_ACTION = {
   "/sites": "\u4FEE\u6539\u5DE5\u5730",
   "/employees/rename": "員工改名",
   "/employees/import": "匯入人員",
+  "/al-lookup": "查詢特休",
   "/org": "修改部門架構",
   "/sites/bulk": "\u6279\u6B21\u532F\u5165\u5DE5\u5730",
   "/sites/delete": "\u522A\u9664\u5DE5\u5730",
@@ -8825,6 +8868,18 @@ async function adminRoutes(req, env, url, p, M, DB, b) {
     }
     const sites = [...new Set(rows.map((r) => r.site).filter(Boolean))].sort();
     return json({ rows: rows.map((r) => ({ ...r, created: r.created_ms ? twDate(r.created_ms) + " " + twClock(r.created_ms) : "" })), sites });
+  }
+  if (p === "/al-lookup" && M === "GET") {
+    const qx = String(url.searchParams.get("q") || "").trim().slice(0, 30);
+    if (!qx)
+      return json({ error: "請輸入姓名或員編" }, 400);
+    const today = twDate(Date.now());
+    const es = (await DB.prepare("SELECT id, name, emp_no, site_id FROM employees WHERE active = 1 AND (name LIKE ? OR UPPER(IFNULL(emp_no, '')) LIKE UPPER(?)) ORDER BY name LIMIT 30").bind("%" + qx + "%", "%" + qx + "%").all()).results;
+    const sn = new Map((await DB.prepare("SELECT id, name FROM sites").all()).results.map((x) => [x.id, x.name]));
+    const out = [];
+    for (const e of es)
+      out.push({ name: e.name, emp_no: e.emp_no, site: sn.get(e.site_id) || "", al: await alInfo(env, e, today) });
+    return json({ today, rows: out });
   }
   if (p === "/al-settle" && M === "GET") {
     const done = (await DB.prepare("SELECT * FROM al_settle ORDER BY ms DESC LIMIT 1000").all()).results.map((x) => ({ ...x, at: twDate(x.ms) + " " + twClock(x.ms) }));
