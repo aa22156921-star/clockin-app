@@ -258,6 +258,7 @@ var EMPLOYEE_HTML = `<!DOCTYPE html>
   <section class="view" id="vMain">
     <header style="position:relative;padding-top:30px">
       <a id="toClock" href="/clock" aria-label="\u5207\u63DB\u5230\u6253\u5361\u9418" style="position:absolute;left:0;top:0;width:50px;padding:6px 0 4px;border-radius:12px;background:#1F2A44;color:#F3EBD8;text-decoration:none;display:flex;flex-direction:column;align-items:center;gap:2px;box-shadow:0 1px 3px rgba(0,0,0,.25)"><svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="#F3EBD8" stroke-width="2" stroke-linecap="round"><rect x="4" y="3" width="16" height="18" rx="3"/><circle cx="12" cy="12" r="5"/><path d="M12 9.5V12l1.8 1.2"/></svg><span style="font-size:11px;font-weight:700;letter-spacing:1px">\u6253\u5361\u9418</span></a>
+      <a id="scanBtn" href="#" aria-label="掃案場 QR 打卡" style="position:absolute;right:0;top:0;width:50px;padding:6px 0 4px;border-radius:12px;background:#0f766e;color:#fff;text-decoration:none;display:flex;flex-direction:column;align-items:center;gap:2px;box-shadow:0 1px 3px rgba(0,0,0,.25)"><svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="2" stroke-linecap="round"><path d="M4 8V5a1 1 0 0 1 1-1h3M16 4h3a1 1 0 0 1 1 1v3M20 16v3a1 1 0 0 1-1 1h-3M8 20H5a1 1 0 0 1-1-1v-3M4 12h16"/></svg><span style="font-size:11px;font-weight:700;letter-spacing:1px">掃碼</span></a>
       <div id="fbTip" style="position:absolute;left:16px;top:60px;writing-mode:vertical-rl;letter-spacing:2px;font-size:12px;line-height:1.3;color:var(--muted);cursor:pointer;border-left:2px solid var(--brand);padding:4px 2px;white-space:nowrap">\u554F\u984C\u53CD\u6620\u5728\u4E0B\u65B9</div>
       <div id="who" style="font-size:30px;font-weight:700;letter-spacing:.5px"></div>
       <div id="greet" style="font-size:19px;opacity:.9;margin-top:4px"></div>
@@ -265,6 +266,7 @@ var EMPLOYEE_HTML = `<!DOCTYPE html>
       <div id="date"></div>
       <div class="sync-note">\u51FA\u52E4\u7D00\u9304\u540C\u6B65\u532F\u5165\u4EBA\u6613\uFF08NUEIP\uFF09\u7CFB\u7D71</div>
     </header>
+    <div id="scanBox" style="display:none;position:fixed;inset:0;z-index:60;background:#000;flex-direction:column;align-items:center;justify-content:center;gap:14px;padding:16px"><video id="scanVideo" playsinline muted style="width:100%;max-width:420px;border-radius:14px;background:#111"></video><div id="scanMsg" style="color:#fff;font-size:17px;text-align:center"></div><button id="scanClose" type="button" style="min-width:140px">取消</button></div>
     <div class="card" id="peekCard" style="display:none;cursor:pointer"><h2 id="peekT">\u4ECA\u65E5\u51FA\u52E4</h2><div id="peekD" style="font-size:16px"></div><div class="muted" style="font-size:13px;margin-top:4px">點這裡打開部門出勤 ›</div></div>
     <div class="card" id="status">
       <div id="sTitle">\u5B9A\u4F4D\u4E2D</div>
@@ -1267,7 +1269,7 @@ if (/\\bLine\\//i.test(navigator.userAgent) && location.search.indexOf('openExte
     getPos().then(function (p) {
       $('permHelp').style.display = p.err === 'denied' ? 'block' : 'none';
       if (kind) p.kind = kind;
-      if (kind && QSITE) p.qsite = QSITE;
+      if (QSITE) p.qsite = QSITE;
       return api('/api/ping', { method: 'POST', body: JSON.stringify(p) }).then(function (d) {
         if (d._status === 401) { ls('ck_dev', ''); me = null; return boot(); }
         if (d.needProfile) return boot(); // \u6C92\u6709\u4EBA\u54E1\u8CC7\u6599\u7559\u6A94 \u2192 \u5148\u586B\u5B8C\u6574\u624D\u80FD\u6253\u5361
@@ -1284,6 +1286,7 @@ if (/\\bLine\\//i.test(navigator.userAgent) && location.search.indexOf('openExte
           if (!d.at && !roamer) return setStatus('warn', kl + '\u672A\u8A08\u5165', t.hm + '\u3000\u4E0D\u5728\u6848\u5834\u7BC4\u570D\uFF0C\u8ACB\u5230\u6848\u5834\u518D\u6309\u4E00\u6B21\uFF08\u6216\u7533\u8ACB\u88DC\u5361\uFF09');
           return setStatus('ok', kl + '\u6253\u5361 \u2713', t.hm + (d.at ? '\u3000' + d.at.name : '') + '\u3000' + pick(CHEER[d.kind])); }
         // \u55AE\u7D14\u6253\u958B App\uFF1A\u53EA\u5728\u5F8C\u53F0\u7559\u5B9A\u4F4D\uFF0C\u4E0D\u7B97\u6253\u5361\uFF0C\u524D\u53F0\u4E0D\u986F\u793A\u5B9A\u4F4D\u7D00\u9304
+        if (d.qsite) return setStatus('', '已掃描「' + d.qsite.name + '」案場 QR', '請按下方「上班」或「下班」打卡');
         setStatus('', '\u8ACB\u6309\u300C\u4E0A\u73ED\u300D\u6216\u300C\u4E0B\u73ED\u300D\u6253\u5361', d.at ? '\u76EE\u524D\u5728 ' + d.at.name : '');
       });
     }).catch(function () { setStatus('err', '\u7DB2\u8DEF\u932F\u8AA4', ''); })
@@ -1293,6 +1296,37 @@ if (/\\bLine\\//i.test(navigator.userAgent) && location.search.indexOf('openExte
   $('btnClockIn').onclick = function () { record('in'); };
   $('btnClockOut').onclick = function () { record('out'); };
   $('btnCheck').onclick = function () { show('vMain'); window.scrollTo(0, 0); record('check'); };
+
+  /* 右上角「掃碼」：用 App 內相機掃案場紙本 QR（/q/編號），掃到就帶上案場編號，再請同仁按上班／下班（陳軒朋 12/06） */
+  function loadJsQR() { if (window.jsQR) return Promise.resolve(); return new Promise(function (res, rej) { var s = document.createElement('script'); s.src = 'https://cdn.jsdelivr.net/npm/jsqr@1.4.0/dist/jsQR.js'; s.onload = res; s.onerror = function () { rej(new Error('掃碼元件載入失敗，請檢查網路')); }; document.head.appendChild(s); }); }
+  var scanStream = null, scanTimer = null;
+  function scanStop() { if (scanTimer) { clearTimeout(scanTimer); scanTimer = null; } if (scanStream) { scanStream.getTracks().forEach(function (t) { t.stop(); }); scanStream = null; } $('scanBox').style.display = 'none'; }
+  function scanGot(text) {
+    var mm = /[/]q[/]([0-9]{1,5})(?:[?#]|$)/.exec(text || '') || /[?&]q=([0-9]{1,5})/.exec(text || '');
+    if (!mm) { $('scanMsg').textContent = '這不是案場打卡 QR，請對準案場張貼的 QR Code'; return false; }
+    QSITE = Number(mm[1]); scanStop(); show('vMain'); window.scrollTo(0, 0); record(); return true;
+  }
+  $('scanBtn').onclick = function (ev) {
+    ev.preventDefault();
+    if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) { alert('這支手機的瀏覽器不能開相機，請直接用手機相機掃案場 QR'); return; }
+    $('scanMsg').textContent = '對準案場張貼的 QR Code'; $('scanBox').style.display = 'flex';
+    var v = $('scanVideo'), det = null, cv = document.createElement('canvas'), cx = cv.getContext('2d', { willReadFrequently: true });
+    try { if ('BarcodeDetector' in window) det = new BarcodeDetector({ formats: ['qr_code'] }); } catch (e) { det = null; }
+    function tick() {
+      if (!scanStream) return;
+      var go = function () { scanTimer = setTimeout(tick, 250); };
+      if (v.readyState < 2) return go();
+      if (det) { det.detect(v).then(function (r) { if (!(r.length && scanGot(r[0].rawValue))) go(); }).catch(go); return; }
+      var w = v.videoWidth, h = v.videoHeight, z = Math.min(1, 640 / Math.max(w, h)); cv.width = Math.round(w * z); cv.height = Math.round(h * z); cx.drawImage(v, 0, 0, cv.width, cv.height);
+      var r = window.jsQR(cx.getImageData(0, 0, cv.width, cv.height).data, cv.width, cv.height);
+      if (!(r && scanGot(r.data))) go();
+    }
+    (det ? Promise.resolve() : loadJsQR()).then(function () {
+      return navigator.mediaDevices.getUserMedia({ video: { facingMode: 'environment' }, audio: false });
+    }).then(function (st) { scanStream = st; v.srcObject = st; return v.play(); }).then(tick)
+      .catch(function (e) { scanStop(); alert(e && e.name === 'NotAllowedError' ? '沒有開相機權限，請允許相機後再試，或直接用手機相機掃案場 QR' : ((e && e.message) || '相機開不起來')); });
+  };
+  $('scanClose').onclick = scanStop;
 
   // ---------- \u6700\u8FD1\u4E00\u7B46\u6253\u5361\uFF08\u5C0F\u5B57\uFF09----------
   function renderLast(r) {
@@ -3158,6 +3192,8 @@ var ADMIN_HTML = `<!DOCTYPE html>
           api('/employees/message', { id: e.id, body: t.trim() }).then(function () { alert('\u5DF2\u9001\u51FA\uFF0C' + e.name + ' \u6253\u958B App \u5C31\u6703\u770B\u5230'); }).catch(function (x) { alert(x.message || x); });
         };
         act.appendChild(document.createTextNode(' ')); act.appendChild(msb);
+        var rnb = el('button', '改名', 'sm'); rnb.onclick = function () { var t = prompt('把「' + e.name + '」改成：', e.name); if (!t || !t.trim() || t.trim() === e.name) return; api('/employees/rename', { id: e.id, name: t.trim() }).then(loaders.emp).catch(function (x) { alert(x.message || x); }); };
+        act.appendChild(document.createTextNode(' ')); act.appendChild(rnb);
         if (e.bound) act.appendChild(confirmBtn('\u89E3\u9664\u7D81\u5B9A', 'danger', function () { api('/employees/unbind', { id: e.id }).then(loaders.emp); }));
         act.appendChild(document.createTextNode(' '));
         act.appendChild(confirmBtn(e.active ? '\u505C\u7528' : '\u555F\u7528', '', function () { api('/employees/update', { id: e.id, site_id: e.site_id, active: !e.active, max_devices: e.max_devices }).then(loaders.emp); }));
@@ -7127,9 +7163,9 @@ async function apiPing(req, env) {
   /* 掃案場紙本 QR 打卡（/q/案場編號）：紙張只放在案場，掃哪張就算在那個案場；定位抓不到也算到班，
      定位證據寫在 err（QR#編號 無定位／定位 n 公尺），離案場超過 1 公里另記稽核（陳軒朋 12/05） */
   const qid = Number(b.qsite) || 0;
-  if (qid && (b.kind === "in" || b.kind === "out")) {
-    const qs = (await activeSites(env)).find((x) => x.id === qid);
-    if (qs) {
+  const qs = qid ? (await activeSites(env)).find((x) => x.id === qid) || null : null;
+  if (qs && (b.kind === "in" || b.kind === "out")) {
+    {
       const dist = ok ? Math.round(distanceM(qs.lat, qs.lng, b.lat, b.lng)) : null;
       if (!ok || dist > qs.radius) {
         if (ok && dist > 1e3)
@@ -7236,6 +7272,9 @@ async function apiPing(req, env) {
   }
   const sites = await activeSites(env);
   const m = ok ? matchSite(sites, b.lat, b.lng) : { at: null, nearest: null };
+  /* 掃了案場 QR：畫面顯示的案場以 QR 為準（陳軒朋 12/06） */
+  if (qs)
+    m.at = { name: qs.name, dist: ok ? Math.round(distanceM(qs.lat, qs.lng, b.lat, b.lng)) : 0 };
   const W = WINDOW_MIN * 6e4, shifts = emp.roam || emp.auto_ping ? await shiftsAround(env, emp.id, now) : [];
   let hit = null;
   for (const s of shifts) {
@@ -7273,6 +7312,7 @@ async function apiPing(req, env) {
     now,
     located: ok,
     at: m.at,
+    qsite: qs ? { id: qs.id, name: qs.name } : null,
     nearest: m.nearest,
     kind,
     hit: hit ? { kind: hit.kind, shift: hit.s.name, start: hit.s.start, end: hit.s.end } : null,
@@ -7588,6 +7628,7 @@ async function apiAdmin(req, env, url) {
 __name(apiAdmin, "apiAdmin");
 var ADMIN_ACTION = {
   "/sites": "\u4FEE\u6539\u5DE5\u5730",
+  "/employees/rename": "員工改名",
   "/sites/bulk": "\u6279\u6B21\u532F\u5165\u5DE5\u5730",
   "/sites/delete": "\u522A\u9664\u5DE5\u5730",
   "/employees": "\u65B0\u589E\u54E1\u5DE5",
@@ -8480,6 +8521,18 @@ async function adminRoutes(req, env, url, p, M, DB, b) {
     const max = [1, 2, 3, 20].includes(Number(b.max_devices)) ? Number(b.max_devices) : null;
     await DB.prepare("UPDATE employees SET site_id = ?, active = ?, max_devices = COALESCE(?, max_devices) WHERE id = ?").bind(b.site_id || null, b.active ? 1 : 0, max, b.id).run();
     return json({ ok: true });
+  }
+  if (p === "/employees/rename" && M === "POST") {
+    const name = String(b.name || "").trim().slice(0, 40);
+    if (!name)
+      return json({ error: "請輸入姓名" }, 400);
+    const old = await DB.prepare("SELECT name FROM employees WHERE id = ?").bind(b.id).first();
+    if (!old)
+      return json({ error: "找不到這位員工" }, 404);
+    if (await DB.prepare("SELECT 1 FROM employees WHERE name = ? AND id != ?").bind(name, b.id).first())
+      return json({ error: "已經有同名的員工「" + name + "」" }, 400);
+    await DB.prepare("UPDATE employees SET name = ? WHERE id = ?").bind(name, b.id).run();
+    return json({ ok: true, old: old.name });
   }
   if (p === "/employees/deactivate" && M === "POST") {
     const e = await DB.prepare("SELECT name FROM employees WHERE id = ? AND active = 1").bind(b.id).first();
