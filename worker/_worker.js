@@ -3484,13 +3484,16 @@ var ADMIN_HTML = `<!DOCTYPE html>
       msg('dkMsg', '');
       var by = {}; d.rows.forEach(function (r) { (by[r.group] = by[r.group] || []).push(r); });
       var keys = d.groups.filter(function (g) { return by[g]; }).concat(Object.keys(by).filter(function (g) { return d.groups.indexOf(g) < 0; }).sort());
-      var only = $('dkOnlyBad').checked, box = $('dkBody'), T = { n: 0, due: 0, punched: 0, ms: 0, mn: 0 }; box.innerHTML = '';
+      var only = $('dkOnlyBad').checked, box = $('dkBody'), T = { n: 0, due: 0, punched: 0, ms: 0, mn: 0 }, SUM = []; box.innerHTML = '';
+      /* KPI 總表（陳軒朋 12/07：報告只看各部幾趴，再列沒打卡的人） */
+      var kc = el('div', null, 'card'); box.appendChild(kc);
       keys.forEach(function (g) {
         var rs = by[g].slice().sort(function (a, b) { return (b.missSched.length - a.missSched.length) || (b.n - a.n); });
         var S = { n: 0, due: 0, punched: 0, ms: 0, mn: 0 };
         rs.forEach(function (r) { S.n += r.n; S.due += r.due; S.punched += r.punched; S.ms += r.miss || 0; S.mn += r.missNoSched.length; });
         Object.keys(T).forEach(function (k) { T[k] += S[k]; });
-        var det = el('details', null, 'card'); det.open = true;
+        SUM.push({ g: g, S: S, miss: rs.reduce(function (a, r) { return a.concat(r.missSched.map(function (n) { return n + '｜' + r.site; })); }, []) });
+        var det = el('details', null, 'card'); det.open = false;
         var sm = el('summary'); sm.style.cssText = 'cursor:pointer;font-weight:700;font-size:16px';
         sm.appendChild(document.createTextNode(g + '　在編 ' + S.n + '・應出勤 ' + S.due + U + '・已打卡 ' + S.punched + U + '・打卡率 ')); sm.appendChild(dkRate(S.punched, S.due));
         var Sm = rs.reduce(function (a, r) { return a + (r.miss || 0); }, 0);
@@ -3516,6 +3519,28 @@ var ADMIN_HTML = `<!DOCTYPE html>
         }
         box.appendChild(det);
       });
+      var per = d.from + (d.to !== d.from ? '～' + d.to : '');
+      var kh = el('h2', '打卡 KPI　' + per); kh.style.marginTop = '0'; kc.appendChild(kh);
+      var kt = el('table'), kr = el('tr');
+      ['部', '主管', '應出勤' + U, '已打卡' + U, '打卡率', '有排班未打卡' + U].forEach(function (h) { kr.appendChild(el('th', h)); }); kt.appendChild(kr);
+      SUM.concat([{ g: '全公司', S: T, total: true }]).forEach(function (x) {
+        var tr = el('tr'); if (x.total) tr.style.fontWeight = '700';
+        td(tr, x.g); td(tr, x.total ? '' : ((d.heads && d.heads[x.g]) || []).join('、') || '—'); td(tr, x.S.due); td(tr, x.S.punched);
+        var c = td(tr, ''), rr = dkRate(x.S.punched, x.S.due); rr.style.fontSize = '20px'; rr.style.fontWeight = '700'; c.appendChild(rr);
+        var m = td(tr, x.S.ms || 0); if (x.S.ms) { m.style.color = 'var(--bad, #B42318)'; m.style.fontWeight = '700'; }
+        kt.appendChild(tr);
+      });
+      var kw = el('div', null, 'scroll'); kw.appendChild(kt); kc.appendChild(kw);
+      var mh = el('h3', '有排班未打卡名單'); mh.style.margin = '14px 0 6px'; kc.appendChild(mh);
+      var anyMiss = false;
+      SUM.forEach(function (x) {
+        if (!x.miss.length) return; anyMiss = true;
+        var p = el('p'); p.style.cssText = 'margin:4px 0;white-space:normal;line-height:1.7';
+        var b = el('b', x.g + '（' + x.miss.length + ' 人）：'); p.appendChild(b); p.appendChild(document.createTextNode(x.miss.join('、'))); kc.appendChild(p);
+      });
+      if (!anyMiss) kc.appendChild(el('p', '沒有人有排班卻沒打卡 ✓', 'muted'));
+      var nt = el('p', '各案場明細在下方（點開看）。', 'muted'); nt.style.margin = '8px 0 0'; kc.appendChild(nt);
+      window._dkSum = SUM; window._dkU = U;
       var st = $('dkStats'); st.innerHTML = '';
       [['在編', T.n], ['應出勤' + U, T.due], ['已打卡' + U, T.punched], ['打卡率', T.due ? (T.punched / T.due * 100).toFixed(1) + '%' : '—'], ['有排班未打卡' + U, T.ms], [multi ? '整段沒排班也沒打卡' : '沒排班也沒打卡', T.mn]].forEach(function (x) {
         var b = el('div', null, 'stat'); b.appendChild(el('b', String(x[1]))); b.appendChild(el('span', x[0])); st.appendChild(b);
@@ -3537,7 +3562,11 @@ var ADMIN_HTML = `<!DOCTYPE html>
   $('dkCsv').onclick = function () {
     var d = window._dkData; if (!d) return msg('dkMsg', '請先載入資料', 'err');
     var q = function (v) { v = String(v == null ? '' : v); return (/[",]/.test(v) || v.indexOf(String.fromCharCode(10)) >= 0) ? '"' + v.replace(/"/g, '""') + '"' : v; };
-    var L = [['期間', d.from + (d.to !== d.from ? '～' + d.to : '')].join(','), ['部', '案場', '主管', '在編', '有打過卡的人', '應出勤（人次）', '已打卡（人次）', '打卡率', '有排班未打卡（人次）', '有排班未打卡名單', '整段沒排班也沒打卡', '名單'].join(',')];
+    var L = [['期間', d.from + (d.to !== d.from ? '～' + d.to : '')].join(','), '', '打卡 KPI'];
+    L.push(['部', '主管', '應出勤（人次）', '已打卡（人次）', '打卡率', '有排班未打卡（人次）', '有排班未打卡名單'].join(','));
+    (window._dkSum || []).forEach(function (x) { L.push([x.g, ((d.heads && d.heads[x.g]) || []).join('、'), x.S.due, x.S.punched, x.S.due ? (x.S.punched / x.S.due * 100).toFixed(1) + '%' : '', x.S.ms, x.miss.join('、')].map(q).join(',')); });
+    L.push('', '各案場明細');
+    L.push(['部', '案場', '主管', '在編', '有打過卡的人', '應出勤（人次）', '已打卡（人次）', '打卡率', '有排班未打卡（人次）', '有排班未打卡名單', '整段沒排班也沒打卡', '名單'].join(','));
     var keys = d.groups.concat(Object.keys((d.rows || []).reduce(function (a, r) { if (d.groups.indexOf(r.group) < 0) a[r.group] = 1; return a; }, {})));
     keys.forEach(function (g) { d.rows.filter(function (r) { return r.group === g; }).forEach(function (r) {
       L.push([g, r.site, r.leaders.filter(Boolean).join('、'), r.n, r.people, r.due, r.punched, r.due ? (r.punched / r.due * 100).toFixed(1) + '%' : '', r.miss, r.missSched.join('、'), r.missNoSched.length, r.missNoSched.join('、')].map(q).join(','));
