@@ -3475,7 +3475,8 @@ var ADMIN_HTML = `<!DOCTYPE html>
     var b = el('div', list.join('、')); b.style.cssText = 'white-space:normal;max-width:420px;font-size:13px'; d.appendChild(sm); d.appendChild(b); w.appendChild(d); return w;
   }
   loaders.dk = function () {
-    if (!$('dkFrom').value) $('dkFrom').value = today();
+    /* 預設看昨天（今天還沒過完，一早打開會是 0%） */
+    if (!$('dkFrom').value) $('dkFrom').value = new Date(new Date(today() + 'T00:00:00Z').getTime() - 864e5).toISOString().slice(0, 10);
     if (!$('dkTo').value) $('dkTo').value = $('dkFrom').value;
     msg('dkMsg', '讀取中…');
     api('/dept-kpi?from=' + $('dkFrom').value + '&to=' + $('dkTo').value).then(function (d) {
@@ -3521,6 +3522,7 @@ var ADMIN_HTML = `<!DOCTYPE html>
       });
       var per = d.from + (d.to !== d.from ? '～' + d.to : '');
       var kh = el('h2', '打卡 KPI　' + per); kh.style.marginTop = '0'; kc.appendChild(kh);
+      if (d.to >= today()) { var tn = el('p', '⚠️ 期間包含今天，今天還沒過完、很多人還沒上班，打卡率會偏低；報告請用「昨天」「上週」「上月」。'); tn.style.cssText = 'margin:0 0 8px;color:var(--warn, #B54708);white-space:normal'; kc.appendChild(tn); }
       var kt = el('table'), kr = el('tr');
       ['部', '主管', '應出勤' + U, '已打卡' + U, '打卡率', '有排班未打卡' + U].forEach(function (h) { kr.appendChild(el('th', h)); }); kt.appendChild(kr);
       SUM.concat([{ g: '全公司', S: T, total: true }]).forEach(function (x) {
