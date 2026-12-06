@@ -3470,9 +3470,9 @@ var ADMIN_HTML = `<!DOCTYPE html>
   };
   /* 部門案場 KPI（陳軒朋 12/06） */
   function dkRate(a, b) { if (!b) return el('span', '—'); var v = a / b * 100, x = el('span', v.toFixed(1) + '%'); if (v < 90) { x.style.color = 'var(--bad, #B42318)'; x.style.fontWeight = '700'; } return x; }
-  function dkNames(list, red) {
+  function dkNames(list, red, label) {
     var w = el('span'); if (!list.length) { w.textContent = '0'; return w; }
-    var d = el('details'), sm = el('summary', (red ? '⚠️ ' : '') + list.length + ' 人'); sm.style.cursor = 'pointer'; if (red) { sm.style.color = 'var(--bad, #B42318)'; sm.style.fontWeight = '700'; }
+    var d = el('details'), sm = el('summary', (red ? '⚠️ ' : '') + (label || list.length + ' 人')); sm.style.cursor = 'pointer'; if (red) { sm.style.color = 'var(--bad, #B42318)'; sm.style.fontWeight = '700'; }
     var b = el('div', list.join('、')); b.style.cssText = 'white-space:normal;max-width:420px;font-size:13px'; d.appendChild(sm); d.appendChild(b); w.appendChild(d); return w;
   }
   loaders.dk = function () {
@@ -3503,21 +3503,25 @@ var ADMIN_HTML = `<!DOCTYPE html>
         if (d.heads && d.heads[g]) { var hd = el('div', '主管：' + d.heads[g].join('、')); hd.style.cssText = 'font-weight:400;font-size:13px;color:var(--muted);margin-top:2px'; sm.appendChild(hd); }
         det.appendChild(sm);
         var wrap = el('div', null, 'scroll'), t = el('table'), th = el('thead'), hr = el('tr');
-        (multi ? ['案場', '主管', '在編', '有打過卡的人', '應出勤（人次）', '已打卡（人次）', '打卡率', '有排班未打卡（天數）', '整段沒排班也沒打卡'] : ['案場', '主管', '在編', '應出勤', '已打卡', '打卡率', '有排班未打卡', '沒排班也沒打卡']).forEach(function (h) { hr.appendChild(el('th', h)); }); th.appendChild(hr); t.appendChild(th);
+        (multi ? ['案場', '主管', '在編', '排班覆蓋率', '有打過卡的人', '應出勤（人次）', '已打卡（人次）', '打卡率', '有排班未打卡（人／人次）', '整段沒排班也沒打卡（人）'] : ['案場', '主管', '在編', '排班覆蓋率', '應出勤', '已打卡', '打卡率', '有排班未打卡（人）', '沒排班也沒打卡（人）']).forEach(function (h) { hr.appendChild(el('th', h)); }); th.appendChild(hr); t.appendChild(th);
         var tb = el('tbody'); t.appendChild(tb);
         rs.forEach(function (r) {
           if (only && !r.missSched.length && !r.missNoSched.length) return;
-          var tr = el('tr'); td(tr, r.site); td(tr, r.leaders.filter(Boolean).join('、') || '—'); td(tr, r.n); if (multi) td(tr, r.people); td(tr, r.due); td(tr, r.punched);
+          var tr = el('tr'); td(tr, r.site); td(tr, r.leaders.filter(Boolean).join('、') || '—'); td(tr, r.n);
+          /* 排班覆蓋率＝期間內有排到班的人 ÷ 在編；低於 50% 標紅，避免「打卡率 100%」看不出大部分人沒排班（#5） */
+          var cv = td(tr, r.n ? Math.round(r.schedPeople / r.n * 100) + '%（' + r.schedPeople + '/' + r.n + '）' : '—'); if (r.n && r.schedPeople / r.n < 0.5) { cv.style.color = 'var(--bad, #B42318)'; cv.style.fontWeight = '700'; }
+          if (multi) td(tr, r.people); td(tr, r.due); td(tr, r.punched);
           var c = td(tr, ''); c.appendChild(dkRate(r.punched, r.due));
-          td(tr, '').appendChild(dkNames(r.missSched, true)); td(tr, '').appendChild(dkNames(r.missNoSched, false));
+          td(tr, '').appendChild(dkNames(r.missSched, true, multi ? r.missPeople + ' 人（' + r.miss + ' 人次）' : r.missPeople + ' 人')); td(tr, '').appendChild(dkNames(r.missNoSched, false));
           tb.appendChild(tr);
         });
         wrap.appendChild(t); det.appendChild(wrap);
         if (multi && d.daily && d.daily[g]) {
           var tw = el('div', null, 'scroll'), tt = el('table'), h1 = el('tr'), r1 = el('tr'), r2 = el('tr');
+          var r0 = el('tr'); r0.appendChild(el('td', '班表筆數（全公司）'));
           h1.appendChild(el('th', '每日')); r1.appendChild(el('td', '已打卡／應出勤')); r2.appendChild(el('td', '打卡率'));
-          d.dates.forEach(function (x) { var v = d.daily[g][x] || { due: 0, punched: 0 }; var wd = '日一二三四五六'.charAt(new Date(x + 'T00:00:00Z').getUTCDay()); h1.appendChild(el('th', x.slice(5) + '（' + wd + '）')); r1.appendChild(el('td', v.punched + '／' + v.due)); var c2 = el('td'); c2.appendChild(dkRate(v.punched, v.due)); r2.appendChild(c2); });
-          tt.appendChild(h1); tt.appendChild(r1); tt.appendChild(r2); tw.appendChild(tt); tw.style.marginTop = '8px'; det.appendChild(tw);
+          d.dates.forEach(function (x) { var v = d.daily[g][x] || { due: 0, punched: 0 }; var wd = '日一二三四五六'.charAt(new Date(x + 'T00:00:00Z').getUTCDay()); h1.appendChild(el('th', x.slice(5) + '（' + wd + '）')); r1.appendChild(el('td', v.punched + '／' + v.due)); var c2 = el('td'); c2.appendChild(dkRate(v.punched, v.due)); r2.appendChild(c2); r0.appendChild(el('td', String((d.schedCount || {})[x] || 0))); });
+          tt.appendChild(h1); tt.appendChild(r0); tt.appendChild(r1); tt.appendChild(r2); tw.appendChild(tt); tw.style.marginTop = '8px'; det.appendChild(tw);
         }
         box.appendChild(det);
       });
@@ -3538,6 +3542,14 @@ var ADMIN_HTML = `<!DOCTYPE html>
       var tt = el('tr'); tt.style.fontWeight = '700'; td(tt, '全公司'); td(tt, ''); td(tt, TT.total); td(tt, TT.hit + ' / ' + TT.total); var tc = td(tt, ''); tc.appendChild(dkRate(TT.hit, TT.total)); if (multi) td(tt, ''); kt.appendChild(tt);
       var kw = el('div', null, 'scroll'); kw.appendChild(kt); kc.appendChild(kw);
       var kn = el('p', '「有打卡的案場」＝這段期間該案場至少有一位人員打過卡（App 或人易都算；幹部不算' + (d.supCount ? '，已排除 ' + d.supCount + ' 位幹部' : '') + '）。同名案場算一個。', 'muted'); kn.style.cssText = 'margin:6px 0 0;font-size:12px;white-space:normal'; kc.appendChild(kn);
+      var exL = [];
+      d.groups.forEach(function (g) { var k = SK[g]; if (!k) return; var a = (k.notBuilt || []).map(function (n) { return n + '（系統未建）'; }).concat((k.empty || []).map(function (n) { return n + '（沒有人員）'; })); if (a.length) exL.push(g + '：' + a.join('、')); });
+      if (exL.length) { var ex = el('p', '不算進案場數的案場：' + exL.join('；') + '。建好工地、把人員設到該工地後就會算進來。', 'muted'); ex.style.cssText = 'margin:4px 0 0;font-size:12px;white-space:normal'; kc.appendChild(ex); }
+      if (d.schedCount) {
+        var scv = d.dates.map(function (x) { return d.schedCount[x] || 0; }), mx = Math.max.apply(null, scv.concat([0]));
+        var low = d.dates.filter(function (x, i) { return mx >= 20 && scv[i] < mx * 0.5; });
+        if (low.length) { var sw = el('p', '⚠️ 班表筆數差很多：' + d.dates.map(function (x, i) { return x.slice(5) + ' ' + scv[i] + ' 筆'; }).join('、') + '。' + low.map(function (x) { return x.slice(5); }).join('、') + ' 的班表可能還沒匯入，這幾天的「應出勤」「有排班未打卡」會偏少；案場 KPI（有沒有人打卡）不受影響。'); sw.style.cssText = 'margin:6px 0 0;color:var(--warn, #B54708);white-space:normal;font-size:13px'; kc.appendChild(sw); }
+      }
       var mh = el('h3', multi ? '整段期間都沒有人打卡的案場' : '當天沒有人打卡的案場'); mh.style.margin = '14px 0 6px'; kc.appendChild(mh);
       var anyMiss = false;
       d.groups.forEach(function (g) {
@@ -3580,10 +3592,10 @@ var ADMIN_HTML = `<!DOCTYPE html>
     L.push(['部', '主管', '案場數', '有打卡的案場', '比例', '沒有人打卡的案場'].join(','));
     d.groups.forEach(function (g) { var k = (d.siteKpi || {})[g]; if (!k) return; L.push([g, ((d.heads && d.heads[g]) || []).join('、'), k.total, k.hit, k.total ? (k.hit / k.total * 100).toFixed(1) + '%' : '', k.missing.join('、')].map(q).join(',')); });
     L.push('', '各案場明細');
-    L.push(['部', '案場', '主管', '在編', '有打過卡的人', '應出勤（人次）', '已打卡（人次）', '打卡率', '有排班未打卡（人次）', '有排班未打卡名單', '整段沒排班也沒打卡', '名單'].join(','));
+    L.push(['部', '案場', '主管', '在編', '有排班的人', '排班覆蓋率', '有打過卡的人', '應出勤（人次）', '已打卡（人次）', '打卡率', '有排班未打卡（人）', '有排班未打卡（人次）', '有排班未打卡名單', '整段沒排班也沒打卡（人）', '名單'].join(','));
     var keys = d.groups.concat(Object.keys((d.rows || []).reduce(function (a, r) { if (d.groups.indexOf(r.group) < 0) a[r.group] = 1; return a; }, {})));
     keys.forEach(function (g) { d.rows.filter(function (r) { return r.group === g; }).forEach(function (r) {
-      L.push([g, r.site, r.leaders.filter(Boolean).join('、'), r.n, r.people, r.due, r.punched, r.due ? (r.punched / r.due * 100).toFixed(1) + '%' : '', r.miss, r.missSched.join('、'), r.missNoSched.length, r.missNoSched.join('、')].map(q).join(','));
+      L.push([g, r.site, r.leaders.filter(Boolean).join('、'), r.n, r.schedPeople, r.n ? Math.round(r.schedPeople / r.n * 100) + '%' : '', r.people, r.due, r.punched, r.due ? (r.punched / r.due * 100).toFixed(1) + '%' : '', r.missPeople, r.miss, r.missSched.join('、'), r.missNoSched.length, r.missNoSched.join('、')].map(q).join(','));
     }); });
     var bl = new Blob([String.fromCharCode(0xFEFF) + L.join(String.fromCharCode(13, 10))], { type: 'text/csv;charset=utf-8' }), a = el('a'), u = URL.createObjectURL(bl);
     a.href = u; a.download = '部門案場打卡_' + d.from + (d.to !== d.from ? '_' + d.to : '') + '.csv'; document.body.appendChild(a); a.click(); a.remove(); setTimeout(function () { URL.revokeObjectURL(u); }, 3e4);
@@ -8813,7 +8825,7 @@ async function adminRoutes(req, env, url, p, M, DB, b) {
       q("SELECT code FROM shifts"),
       q("SELECT DISTINCT emp_id, ms FROM pings WHERE kind IN ('in', 'out') AND ms >= ? AND ms < ?", t0, t1),
       q("SELECT dept_id, dept_name, site_id, leader_uid FROM dept_map"),
-      q("SELECT uid, name, title, dept_name FROM staff"),
+      q("SELECT uid, name, emp_no, title, dept_name FROM staff"),
       q("SELECT DISTINCT UPPER(emp_no) AS no, date FROM nueip_punch_log WHERE date >= ? AND date <= ?", from, to),
       q("SELECT emp_id, title, dept FROM profiles")
     ]);
@@ -8846,23 +8858,36 @@ async function adminRoutes(req, env, url, p, M, DB, b) {
     const schBy = new Map(sch.map((x) => [x.emp_id + "|" + x.date, x])), punched = new Set(pg.map((x) => x.emp_id + "|" + twDate(x.ms))), nueipNo = new Set(nl.map((x) => x.no + "|" + x.date));
     const staffName = new Map(st.map((x) => [x.uid, x.name])), deptGroup = new Map(), deptRow = new Map(dm.map((d) => [d.dept_id, d]));
     groups0.forEach((g) => (g.depts || []).forEach((d) => { if (!deptGroup.has(d)) deptGroup.set(d, sg.length ? sgByPref.get(pref(g.name)) || "未列入部門案場表" : g.name); }));
+    /* 同名案場一律合併（陳軒朋 12/07 修正清單 #2）：去掉括號、空白、社區／公寓大廈／管理委員會／大樓等字尾後比對 */
+    const nk = (n) => String(n || "").replace(/（[^）]*）|[(][^)]*[)]/g, "").replace(/\s+/g, "").replace(/(公寓大廈|管理委員會|社區|大廈|大樓)$/, "").toLowerCase();
+    const siteByKey = new Map();
+    for (const x of sites) { const k = nk(x.name); if (k && (!siteByKey.has(k) || (sgBy.has(x.id) && !sgBy.has(siteByKey.get(k))))) siteByKey.set(k, x.id); }
+    /* 主管欄（#6）：只列現任組織架構表上的人，並帶員編 */
+    const leaderLabel = (uid) => { const x = stBy.get(uid); if (!x || (ocNames.size && !ocNames.has(x.name))) return null; return x.name + (x.emp_no ? "（" + x.emp_no + "）" : ""); };
     const siteGroup = new Map(), siteLeaders = new Map();
     for (const d of dm) {
       if (!d.site_id) continue;
       if (deptGroup.has(d.dept_id) && !siteGroup.has(d.site_id)) siteGroup.set(d.site_id, deptGroup.get(d.dept_id));
-      const ln = staffName.get(d.leader_uid);
-      if (d.leader_uid && ln && (!ocNames.size || ocNames.has(ln))) { const a = siteLeaders.get(d.site_id) || new Set(); a.add(ln); siteLeaders.set(d.site_id, a); }
+      const lb = d.leader_uid && leaderLabel(d.leader_uid);
+      if (lb) { const k = nk(siteName.get(d.site_id)); const a2 = siteLeaders.get(k) || new Set(); a2.add(lb); siteLeaders.set(k, a2); }
     }
-    const rows = new Map(), daily = {};
+    const rows = new Map(), daily = {}, schedCount = {};
+    dates.forEach((d) => { schedCount[d] = 0; });
+    sch.forEach((x) => { if (shiftOk.has(x.shift_code) && x.date in schedCount) schedCount[x.date]++; });
     for (const e of emps) {
-      const ds = dates.map((d) => { const s = schBy.get(e.id + "|" + d); return { d, s, sched: !!(s && shiftOk.has(s.shift_code)), pun: punched.has(e.id + "|" + d) || !!(e.emp_no && nueipNo.has(String(e.emp_no).toUpperCase() + "|" + d)) }; });
-      const s0 = (ds.find((x) => x.sched && x.s.site_id) || {}).s, sid = (s0 && s0.site_id) || e.site_id || null;
+      const ds = dates.map((d) => { const s0 = schBy.get(e.id + "|" + d); return { d, s: s0, sched: !!(s0 && shiftOk.has(s0.shift_code)), pun: punched.has(e.id + "|" + d) || !!(e.emp_no && nueipNo.has(String(e.emp_no).toUpperCase() + "|" + d)) }; });
+      const s1 = (ds.find((x) => x.sched && x.s.site_id) || {}).s;
+      let sid = (s1 && s1.site_id) || e.site_id || null;
       const dx = !sid && e.nueip_dept ? deptRow.get(e.nueip_dept) : null;
-      const grp = sg.length ? sid ? sgBy.get(sid) || "未列入部門案場表" : e.nueip_dept && deptGroup.get(e.nueip_dept) || "未分部" : (sid && siteGroup.get(sid)) || (e.nueip_dept && deptGroup.get(e.nueip_dept)) || "未分部";
-      const key = grp + "|" + (sid ? "s" + sid : "d" + (dx ? dx.dept_id : "-"));
+      /* 沒設工地的人：NUEIP 部門名稱對得到案場就歸回那個案場（#2） */
+      if (!sid && dx) sid = (dx.site_id && siteName.has(dx.site_id) ? dx.site_id : null) || siteByKey.get(nk(dx.dept_name)) || null;
+      const grp = sg.length ? sid ? sgBy.get(sid) || (siteByKey.has(nk(siteName.get(sid))) && sgBy.get(siteByKey.get(nk(siteName.get(sid))))) || "未列入部門案場表" : e.nueip_dept && deptGroup.get(e.nueip_dept) || "未分部" : (sid && siteGroup.get(sid)) || (e.nueip_dept && deptGroup.get(e.nueip_dept)) || "未分部";
+      const sk = sid ? nk(siteName.get(sid)) : "";
+      const key = grp + "|" + (sid ? "s" + sk : "d" + (dx ? dx.dept_id : "-"));
       let r = rows.get(key);
       if (!r) {
-        r = { group: grp, site_id: sid, site: sid ? siteName.get(sid) || "#" + sid : dx ? dx.dept_name + "（未設案場）" : "（未設案場）", leaders: sid ? [...siteLeaders.get(sid) || []] : dx && dx.leader_uid ? [staffName.get(dx.leader_uid) || ""] : [], n: 0, people: 0, sched: 0, due: 0, punched: 0, miss: 0, missSched: [], missNoSched: [] };
+        const lb = sid ? [...siteLeaders.get(sk) || []] : dx && dx.leader_uid && leaderLabel(dx.leader_uid) ? [leaderLabel(dx.leader_uid)] : [];
+        r = { group: grp, site_id: sid ? siteByKey.get(sk) || sid : null, site: sid ? siteName.get(siteByKey.get(sk) || sid) || "#" + sid : dx ? dx.dept_name + "（未設案場）" : "（未設案場）", leaders: lb, n: 0, people: 0, schedPeople: 0, sched: 0, due: 0, punched: 0, miss: 0, missPeople: 0, missSched: [], missNoSched: [] };
         rows.set(key, r);
       }
       r.n++;
@@ -8875,23 +8900,24 @@ async function adminRoutes(req, env, url, p, M, DB, b) {
         if (x.pun) { r.punched++; dd.punched++; pd++; (r.pdays || (r.pdays = {}))[x.d] = 1; }
         else if (x.sched) { r.miss++; miss++; }
       }
-      if (miss) r.missSched.push(dates.length > 1 ? e.name + "（" + miss + " 天）" : e.name);
+      if (miss) { r.missPeople++; r.missSched.push(dates.length > 1 ? e.name + "（" + miss + " 天）" : e.name); }
       if (!pd && !sd) r.missNoSched.push(e.name);
       if (pd) r.people++;
+      if (sd) r.schedPeople++;
     }
-    /* 案場 KPI（陳軒朋 12/07）：每個部有幾個案場有人打卡（App 或人易都算）；同名案場算一個；名單上系統還沒建的案場（extra）算沒打卡 */
-    const nk = (n) => String(n || "").replace(/（[^）]*）|[(][^)]*[)]/g, "").replace(/\s+/g, "").replace(/社區$/, "").toLowerCase();
+    /* 案場 KPI：每個部有幾個案場有人員打卡（App 或人易都算，幹部不算）；同名案場算一個；
+       系統未建或沒有任何人員的案場不算進分母，另外列出（#4） */
     const siteKpi = {};
     for (const g of sg.length ? sg : []) {
       if (/^總公司/.test(g.name)) continue; /* 總公司是內勤，不算案場 KPI */
       const by = new Map();
-      for (const id of g.sites || []) { const nm = siteName.get(id); if (!nm) continue; const k = nk(nm); if (!by.has(k)) by.set(k, { name: nm, ids: [], days: {} }); by.get(k).ids.push(id); }
-      for (const r of rows.values()) { if (!r.site_id || r.group !== g.name || !r.pdays) continue; const nm = siteName.get(r.site_id); const o = nm && by.get(nk(nm)); if (o) Object.assign(o.days, r.pdays); }
-      const list = [...by.values()], extra = (g.extra || []).filter((n) => !by.has(nk(n)));
+      for (const id of g.sites || []) { const nm = siteName.get(id); if (!nm) continue; const k = nk(nm); if (!by.has(k)) by.set(k, { name: siteName.get(siteByKey.get(k)) || nm, n: 0, days: {} }); }
+      for (const r of rows.values()) { if (!r.site_id || r.group !== g.name) continue; const o = by.get(nk(siteName.get(r.site_id))); if (!o) continue; o.n += r.n; if (r.pdays) Object.assign(o.days, r.pdays); }
+      const all = [...by.values()], list = all.filter((o) => o.n > 0), empty = all.filter((o) => !o.n).map((o) => o.name), extra = (g.extra || []).filter((n) => !by.has(nk(n)));
       const daily2 = {}; dates.forEach((d) => { daily2[d] = list.filter((o) => o.days[d]).length; });
-      siteKpi[g.name] = { total: list.length + extra.length, hit: list.filter((o) => Object.keys(o.days).length).length, missing: list.filter((o) => !Object.keys(o.days).length).map((o) => o.name).concat(extra.map((n) => n + "（系統未建）")), daily: daily2 };
+      siteKpi[g.name] = { total: list.length, hit: list.filter((o) => Object.keys(o.days).length).length, missing: list.filter((o) => !Object.keys(o.days).length).map((o) => o.name), empty, notBuilt: extra, daily: daily2 };
     }
-    return json({ date, from, to, dates, groups: groups.map((g) => g.name), heads, daily, siteKpi, supCount, rows: [...rows.values()] });
+    return json({ date, from, to, dates, groups: groups.map((g) => g.name), heads, daily, siteKpi, supCount, schedCount, rows: [...rows.values()] });
   }
   if (p === "/employees" && M === "GET") {
     const emMap = await employmentMap(env);
