@@ -1561,6 +1561,7 @@ var ADMIN_HTML = `<!DOCTYPE html>
     <div class="tabs" id="tabs">
       <button data-t="today">\u4ECA\u65E5\u7570\u5E38</button>
       <button data-t="ping">\u4ECA\u65E5\u51FA\u52E4</button>
+      <button data-t="dk">部門案場 KPI</button>
       <button data-t="msg">\u8A0A\u606F\uFF0F\u54E1\u5DE5\u53CD\u6620 <span id="msgBadge" class="tag t-missing" style="display:none"></span></button>
       <button data-t="req">\u7533\u8ACB\u6838\u51C6 <span id="reqBadge" class="tag t-missing" style="display:none"></span></button>
       <button data-t="report" class="on">\u54E1\u5DE5\u51FA\u73FE\u6642\u5730</button>
@@ -1583,6 +1584,16 @@ var ADMIN_HTML = `<!DOCTYPE html>
       <span class="tabSep"></span>
       <button data-t="audit">\u64CD\u4F5C\u7D00\u9304</button>
     </div>
+
+    <!-- 部門案場 KPI -->
+    <section class="sec" id="s-dk">
+      <div class="card">
+        <div class="row"><label>日期<input type="date" id="dkDate"></label><button class="primary" id="dkLoad">重新整理</button><label><input type="checkbox" id="dkOnlyBad"> 只看有人沒打卡的案場</label><span class="muted" id="dkMsg"></span></div>
+        <div class="stats" id="dkStats" style="margin-top:10px"></div>
+        <p class="muted" style="margin:8px 0 0">依架構表分部 → 案場。打卡都算（App 或人易）；打卡率＝已打卡 ÷（有排班＋沒排班但有打卡）。案場以當天班表為準，沒排班看員工的預設工地。</p>
+      </div>
+      <div id="dkBody"></div>
+    </section>
 
     <!-- \u4ECA\u65E5\u7570\u5E38 -->
     <section class="sec" id="s-today">
@@ -2038,7 +2049,7 @@ var ADMIN_HTML = `<!DOCTYPE html>
     Array.prototype.forEach.call($('tabs').children, function (b) { if (b.dataset.t) b.className = b.dataset.t === t ? 'on' : ''; });
     if (tabGroupOf[t] != null) showGroup(tabGroupOf[t]);
     var sec = t === 'paycalc' ? 'pay' : t;
-    ['today', 'msg', 'req', 'report', 'sched', 'emp', 'staff', 'pf', 'lab', 'hr', 'shift', 'site', 'ping', 'app', 'audit', 'pay', 'att', 'ins'].forEach(function (s) { $('s-' + s).style.display = s === sec ? 'block' : 'none'; });
+    ['today', 'dk', 'msg', 'req', 'report', 'sched', 'emp', 'staff', 'pf', 'lab', 'hr', 'shift', 'site', 'ping', 'app', 'audit', 'pay', 'att', 'ins'].forEach(function (s) { $('s-' + s).style.display = s === sec ? 'block' : 'none'; });
     if (loaders[t]) loaders[t]();
   }
   Array.prototype.forEach.call($('tabs').children, function (b) { if (b.dataset.t) b.onclick = function () { tab(b.dataset.t); }; });
@@ -3410,6 +3421,52 @@ var ADMIN_HTML = `<!DOCTYPE html>
     return new Promise(function (res, rej) { var s = document.createElement('script'); s.src = 'https://cdnjs.cloudflare.com/ajax/libs/qrcode-generator/1.4.4/qrcode.min.js'; s.onload = res; s.onerror = function () { rej(new Error('QR \u5143\u4EF6\u8F09\u5165\u5931\u6557\uFF0C\u8ACB\u6AA2\u67E5\u7DB2\u8DEF')); }; document.head.appendChild(s); });
   }
   var qrData = '';
+  /* 部門案場 KPI（陳軒朋 12/06） */
+  function dkRate(a, b) { if (!b) return el('span', '—'); var v = a / b * 100, x = el('span', v.toFixed(1) + '%'); if (v < 90) { x.style.color = 'var(--bad, #B42318)'; x.style.fontWeight = '700'; } return x; }
+  function dkNames(list, red) {
+    var w = el('span'); if (!list.length) { w.textContent = '0'; return w; }
+    var d = el('details'), sm = el('summary', (red ? '⚠️ ' : '') + list.length + ' 人'); sm.style.cursor = 'pointer'; if (red) { sm.style.color = 'var(--bad, #B42318)'; sm.style.fontWeight = '700'; }
+    var b = el('div', list.join('、')); b.style.cssText = 'white-space:normal;max-width:420px;font-size:13px'; d.appendChild(sm); d.appendChild(b); w.appendChild(d); return w;
+  }
+  loaders.dk = function () {
+    if (!$('dkDate').value) $('dkDate').value = today();
+    msg('dkMsg', '讀取中…');
+    api('/dept-kpi?date=' + $('dkDate').value).then(function (d) {
+      msg('dkMsg', '');
+      var by = {}; d.rows.forEach(function (r) { (by[r.group] = by[r.group] || []).push(r); });
+      var keys = d.groups.filter(function (g) { return by[g]; }).concat(Object.keys(by).filter(function (g) { return d.groups.indexOf(g) < 0; }).sort());
+      var only = $('dkOnlyBad').checked, box = $('dkBody'), T = { n: 0, due: 0, punched: 0, ms: 0, mn: 0 }; box.innerHTML = '';
+      keys.forEach(function (g) {
+        var rs = by[g].slice().sort(function (a, b) { return (b.missSched.length - a.missSched.length) || (b.n - a.n); });
+        var S = { n: 0, due: 0, punched: 0, ms: 0, mn: 0 };
+        rs.forEach(function (r) { S.n += r.n; S.due += r.due; S.punched += r.punched; S.ms += r.missSched.length; S.mn += r.missNoSched.length; });
+        Object.keys(T).forEach(function (k) { T[k] += S[k]; });
+        var det = el('details', null, 'card'); det.open = true;
+        var sm = el('summary'); sm.style.cssText = 'cursor:pointer;font-weight:700;font-size:16px';
+        sm.appendChild(document.createTextNode(g + '　在編 ' + S.n + '・應出勤 ' + S.due + '・已打卡 ' + S.punched + '・打卡率 ')); sm.appendChild(dkRate(S.punched, S.due));
+        if (S.ms) { var w = el('span', '　有排班未打卡 ' + S.ms); w.style.color = 'var(--bad, #B42318)'; sm.appendChild(w); }
+        det.appendChild(sm);
+        var wrap = el('div', null, 'scroll'), t = el('table'), th = el('thead'), hr = el('tr');
+        ['案場', '主管', '在編', '應出勤', '已打卡', '打卡率', '有排班未打卡', '沒排班也沒打卡'].forEach(function (h) { hr.appendChild(el('th', h)); }); th.appendChild(hr); t.appendChild(th);
+        var tb = el('tbody'); t.appendChild(tb);
+        rs.forEach(function (r) {
+          if (only && !r.missSched.length && !r.missNoSched.length) return;
+          var tr = el('tr'); td(tr, r.site); td(tr, r.leaders.filter(Boolean).join('、') || '—'); td(tr, r.n); td(tr, r.due); td(tr, r.punched);
+          var c = td(tr, ''); c.appendChild(dkRate(r.punched, r.due));
+          td(tr, '').appendChild(dkNames(r.missSched, true)); td(tr, '').appendChild(dkNames(r.missNoSched, false));
+          tb.appendChild(tr);
+        });
+        wrap.appendChild(t); det.appendChild(wrap); box.appendChild(det);
+      });
+      var st = $('dkStats'); st.innerHTML = '';
+      [['在編', T.n], ['應出勤', T.due], ['已打卡', T.punched], ['打卡率', T.due ? (T.punched / T.due * 100).toFixed(1) + '%' : '—'], ['有排班未打卡', T.ms], ['沒排班也沒打卡', T.mn]].forEach(function (x) {
+        var b = el('div', null, 'stat'); b.appendChild(el('b', String(x[1]))); b.appendChild(el('span', x[0])); st.appendChild(b);
+      });
+    }).catch(err('dkMsg'));
+  };
+  $('dkLoad').onclick = function () { loaders.dk(); };
+  $('dkDate').onchange = function () { loaders.dk(); };
+  $('dkOnlyBad').onchange = function () { loaders.dk(); };
   /* 匯入人員 JSON（人事後台備份 {emps:[...]} 或 [{name,no,site}]）：只取姓名、員編、案場，其餘個資不上傳（陳軒朋 12/06） */
   var eJsonList = null;
   $('eJson').onchange = function () {
@@ -8595,6 +8652,52 @@ async function adminRoutes(req, env, url, p, M, DB, b) {
   if (p === "/sites/delete" && M === "POST") {
     await DB.prepare("UPDATE sites SET active = 0 WHERE id = ?").bind(b.id).run();
     return json({ ok: true });
+  }
+  /* 部門案場 KPI（陳軒朋 12/06）：部（架構表 sign_groups）→ 案場 → 誰有排班、誰打卡、誰沒打卡 */
+  if (p === "/dept-kpi" && M === "GET") {
+    const qd = url.searchParams.get("date") || "", date = /^[0-9]{4}-[0-9]{2}-[0-9]{2}$/.test(qd) ? qd : twDate(Date.now());
+    const t0 = twMs(date, "00:00"), t1 = t0 + 864e5;
+    const q = (sql, ...a) => DB.prepare(sql).bind(...a).all().then((r) => r.results).catch(() => []);
+    const [emps, sites, sch, sh, pg, dm, st, nl] = await Promise.all([
+      q("SELECT id, name, emp_no, site_id, nueip_dept FROM employees WHERE active = 1"),
+      q("SELECT id, name FROM sites WHERE active = 1"),
+      q("SELECT emp_id, shift_code, site_id FROM schedule WHERE date = ?", date),
+      q("SELECT code FROM shifts"),
+      q("SELECT DISTINCT emp_id FROM pings WHERE kind IN ('in', 'out') AND ms >= ? AND ms < ?", t0, t1),
+      q("SELECT dept_id, dept_name, site_id, leader_uid FROM dept_map"),
+      q("SELECT uid, name FROM staff"),
+      q("SELECT DISTINCT UPPER(emp_no) AS no FROM nueip_punch_log WHERE date = ?", date)
+    ]);
+    const groups = await signGroups(env);
+    const siteName = new Map(sites.map((x) => [x.id, x.name])), shiftOk = new Set(sh.map((x) => x.code));
+    const schBy = new Map(sch.map((x) => [x.emp_id, x])), punched = new Set(pg.map((x) => x.emp_id)), nueipNo = new Set(nl.map((x) => x.no));
+    const staffName = new Map(st.map((x) => [x.uid, x.name])), deptGroup = new Map(), deptRow = new Map(dm.map((d) => [d.dept_id, d]));
+    groups.forEach((g) => (g.depts || []).forEach((d) => { if (!deptGroup.has(d)) deptGroup.set(d, g.name); }));
+    const siteGroup = new Map(), siteLeaders = new Map();
+    for (const d of dm) {
+      if (!d.site_id) continue;
+      if (deptGroup.has(d.dept_id) && !siteGroup.has(d.site_id)) siteGroup.set(d.site_id, deptGroup.get(d.dept_id));
+      if (d.leader_uid) { const a = siteLeaders.get(d.site_id) || new Set(); a.add(staffName.get(d.leader_uid) || d.leader_uid); siteLeaders.set(d.site_id, a); }
+    }
+    const rows = new Map();
+    for (const e of emps) {
+      const s = schBy.get(e.id), sched = !!(s && shiftOk.has(s.shift_code)), sid = (s && s.site_id) || e.site_id || null;
+      const dx = !sid && e.nueip_dept ? deptRow.get(e.nueip_dept) : null;
+      const grp = (sid && siteGroup.get(sid)) || (e.nueip_dept && deptGroup.get(e.nueip_dept)) || "未分部";
+      const key = grp + "|" + (sid ? "s" + sid : "d" + (dx ? dx.dept_id : "-"));
+      let r = rows.get(key);
+      if (!r) {
+        r = { group: grp, site_id: sid, site: sid ? siteName.get(sid) || "#" + sid : dx ? dx.dept_name + "（未設案場）" : "（未設案場）", leaders: sid ? [...siteLeaders.get(sid) || []] : dx && dx.leader_uid ? [staffName.get(dx.leader_uid) || ""] : [], n: 0, sched: 0, due: 0, punched: 0, missSched: [], missNoSched: [] };
+        rows.set(key, r);
+      }
+      const pun = punched.has(e.id) || !!(e.emp_no && nueipNo.has(String(e.emp_no).toUpperCase()));
+      r.n++;
+      if (sched) r.sched++;
+      if (sched || pun) r.due++;
+      if (pun) r.punched++;
+      else (sched ? r.missSched : r.missNoSched).push(e.name);
+    }
+    return json({ date, groups: groups.map((g) => g.name), rows: [...rows.values()] });
   }
   if (p === "/employees" && M === "GET") {
     const emMap = await employmentMap(env);
