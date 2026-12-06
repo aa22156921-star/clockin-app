@@ -3547,10 +3547,11 @@ var ADMIN_HTML = `<!DOCTYPE html>
         if (S.n - S.p) { var w = el('span', '　沒打卡 ' + (S.n - S.p) + ' 人'); w.style.color = 'var(--bad, #B42318)'; sm.appendChild(w); }
         det.appendChild(sm);
         var wrap = el('div', null, 'scroll'), t = el('table'), hr = el('tr');
-        ['案場', '主管', '現場人員', '有打卡的人', '比例', multi ? '整段都沒打卡的人' : '沒打卡的人'].forEach(function (h) { hr.appendChild(el('th', h)); }); t.appendChild(hr);
+        /* 明細不列幹部／主管（陳軒朋 12/07：幹部不能列入），只看現場同仁 */
+        ['案場', '現場人員', '有打卡', '比例', multi ? '整段沒打卡' : '沒打卡'].forEach(function (h) { hr.appendChild(el('th', h)); }); t.appendChild(hr);
         rs.forEach(function (r) {
           var np = r.noPunch || []; if (only && !np.length) return;
-          var tr = el('tr'); td(tr, r.site); td(tr, r.leaders.filter(Boolean).join('、') || '—'); td(tr, r.n); td(tr, r.people);
+          var tr = el('tr'), sc = td(tr, r.site); sc.style.whiteSpace = 'normal'; td(tr, r.n); td(tr, r.people);
           var c = td(tr, ''); c.appendChild(dkRate(r.people, r.n)); td(tr, '').appendChild(dkNames(np, true));
           t.appendChild(tr);
         });
@@ -3589,10 +3590,10 @@ var ADMIN_HTML = `<!DOCTYPE html>
     L.push(['部', '主管', '案場數', '有打卡的案場', '比例', '沒有人打卡的案場'].join(','));
     d.groups.forEach(function (g) { var k = SK[g]; if (!k) return; L.push([g, ((d.heads && d.heads[g]) || []).join('、'), k.total, k.hit, k.total ? (k.hit / k.total * 100).toFixed(1) + '%' : '', k.missing.join('、')].map(q).join(',')); });
     L.push('', '各案場人員');
-    L.push(['部', '案場', '主管', '現場人員', '有打卡的人', '比例', '沒打卡的人數', '沒打卡名單'].join(','));
+    L.push(['部', '案場', '現場人員', '有打卡的人', '比例', '沒打卡的人數', '沒打卡名單'].join(','));
     d.groups.forEach(function (g) { if (!SK[g]) return; d.rows.filter(function (r) { return r.group === g && r.site_id; }).forEach(function (r) {
       var np = r.noPunch || [];
-      L.push([g, r.site, r.leaders.filter(Boolean).join('、'), r.n, r.people, r.n ? (r.people / r.n * 100).toFixed(1) + '%' : '', np.length, np.join('、')].map(q).join(','));
+      L.push([g, r.site, r.n, r.people, r.n ? (r.people / r.n * 100).toFixed(1) + '%' : '', np.length, np.join('、')].map(q).join(','));
     }); });
     var bl = new Blob([String.fromCharCode(0xFEFF) + L.join(String.fromCharCode(13, 10))], { type: 'text/csv;charset=utf-8' }), a = el('a'), u = URL.createObjectURL(bl);
     a.href = u; a.download = '部門案場打卡_' + d.from + (d.to !== d.from ? '_' + d.to : '') + '.csv'; document.body.appendChild(a); a.click(); a.remove(); setTimeout(function () { URL.revokeObjectURL(u); }, 3e4);
