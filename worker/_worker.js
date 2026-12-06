@@ -1589,7 +1589,7 @@ var ADMIN_HTML = `<!DOCTYPE html>
     <!-- 部門案場 KPI -->
     <section class="sec" id="s-dk">
       <div class="card">
-        <div class="row"><label>從<input type="date" id="dkFrom"></label><label>到<input type="date" id="dkTo"></label><span class="muted">日：</span><button id="dkToday">今天</button><button id="dkYday">昨天</button><span class="muted">週：</span><button id="dkWeek">本週</button><button id="dkLast">上週</button><span class="muted">月：</span><button id="dkMonth">本月</button><button id="dkLastM">上月</button><button class="primary" id="dkLoad">重新整理</button><button id="dkCsv">下載 Excel（CSV）</button><button id="dkPrint">列印 KPI</button><label><input type="checkbox" id="dkOnlyBad"> 明細只看有人沒打卡的案場</label><span class="muted" id="dkMsg"></span></div>
+        <div class="row"><label>從<input type="date" id="dkFrom"></label><label>到<input type="date" id="dkTo"></label><span class="muted">日：</span><button id="dkToday">今天</button><button id="dkYday">昨天</button><span class="muted">週：</span><button id="dkWeek">本週</button><button id="dkLast">上週</button><span class="muted">月：</span><button id="dkMonth">本月</button><button id="dkLastM">上月</button><button class="primary" id="dkLoad">重新整理</button><button id="dkCsv">下載 Excel（CSV）</button><button id="dkPrint">列印 KPI</button><button id="dkAllPdf">三部一起下載 PDF</button><button id="dkAllDoc">三部一起下載 Word</button><label><input type="checkbox" id="dkOnlyBad"> 明細只看有人沒打卡的案場</label><span class="muted" id="dkMsg"></span></div>
         <div class="stats" id="dkStats" style="margin-top:10px"></div>
         <p class="muted" style="margin:8px 0 0">依部門架構分部 → 案場。只算現場人員（幹部、內勤不算），不分有沒有排班，每個人都要打卡；App 或人易打卡都算。</p>
       </div>
@@ -3552,6 +3552,11 @@ var ADMIN_HTML = `<!DOCTYPE html>
         sm.appendChild(document.createTextNode(g.replace(/（.*$/, '') + '　現場人員 ' + S.n + '・有打卡 ' + S.p + ' 人・')); sm.appendChild(dkRate(S.p, S.n));
         if (S.n - S.p) { var w = el('span', '　沒打卡 ' + (S.n - S.p) + ' 人'); w.style.color = 'var(--bad, #B42318)'; sm.appendChild(w); }
         det.appendChild(sm);
+        /* 各部分別下載（PDF／Word），格式照畫面（陳軒朋 12/07） */
+        var dlr = el('div', null, 'row'); dlr.style.margin = '6px 0';
+        var bp = el('button', '下載 ' + g.replace(/（.*$/, '') + ' PDF'), bw = el('button', '下載 ' + g.replace(/（.*$/, '') + ' Word');
+        (function (gg) { bp.onclick = function () { dkPdf([gg]); }; bw.onclick = function () { dkWord([gg]); }; })(g);
+        dlr.appendChild(bp); dlr.appendChild(bw); det.appendChild(dlr);
         var wrap = el('div', null, 'scroll'), t = el('table'), hr = el('tr');
         /* 明細不列幹部／主管（陳軒朋 12/07：幹部不能列入），只看現場同仁 */
         ['案場', '現場人員', '有打卡', '比例', multi ? '整段沒打卡' : '沒打卡'].forEach(function (h) { hr.appendChild(el('th', h)); }); t.appendChild(hr);
@@ -3576,6 +3581,65 @@ var ADMIN_HTML = `<!DOCTYPE html>
       });
     }).catch(err('dkMsg'));
   };
+  /* 部門報表文件（PDF／Word）：白底黑字，內容＝KPI 表＋每天有打卡的案場＋沒人打卡的案場＋各案場人員明細 */
+  function dkEsc(v) { return String(v == null ? '' : v).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;'); }
+  function dkDocHtml(gs) {
+    var d = window._dkData; if (!d) return '';
+    var SK = d.siteKpi || {}, ND = d.dates.length, multi = ND > 1, per = d.from + (d.to !== d.from ? '～' + d.to : '');
+    var wd = function (x) { return x.slice(5) + '（' + '日一二三四五六'.charAt(new Date(x + 'T00:00:00Z').getUTCDay()) + '）'; };
+    var pct = function (a, b) { return b ? (a / b * 100).toFixed(1) + '%' : '—'; };
+    var red = function (a, b) { var t = pct(a, b); return b && a / b < 0.9 ? '<span style="color:#D92D20;font-weight:700">' + t + '</span>' : t; };
+    var TB = 'border-collapse:collapse;width:100%;font-size:12pt;margin:6pt 0 12pt', TH = 'border:1px solid #999;padding:5pt 7pt;background:#eef2f7;text-align:left', TD = 'border:1px solid #999;padding:5pt 7pt;vertical-align:top';
+    var h = '<h1 style="font-size:18pt;margin:0 0 4pt">洪英物業集團　打卡 KPI</h1><p style="margin:0 0 10pt;color:#444">期間：' + dkEsc(per) + (multi ? '（' + ND + ' 天）' : '') + '　' + (gs.length > 1 ? '三部合併' : dkEsc(gs[0])) + '</p>';
+    h += '<table width="100%" style="' + TB + '"><tr><th style="' + TH + '">部</th><th style="' + TH + '">主管</th><th style="' + TH + '">' + (multi ? '有打卡（案場·天）/ 應打卡' : '有打卡的案場 / 案場數') + '</th><th style="' + TH + '">比例</th></tr>';
+    var TG = 0, TU = 0;
+    gs.forEach(function (g) { var k = SK[g]; if (!k) return; var got = d.dates.reduce(function (a, x) { return a + (k.daily[x] || 0); }, 0), due = k.total * ND; TG += got; TU += due;
+      h += '<tr><td style="' + TD + '"><b>' + dkEsc(g.replace(/（.*$/, '')) + '</b></td><td style="' + TD + '">' + dkEsc(((d.heads && d.heads[g]) || []).join('、')) + '</td><td style="' + TD + '"><b>' + got + ' / ' + due + '</b>' + (multi ? '<br><span style="font-size:10pt;color:#555">' + k.total + ' 個案場 × ' + ND + ' 天</span>' : '') + '</td><td style="' + TD + '"><b style="font-size:14pt">' + pct(got, due) + '</b></td></tr>'; });
+    if (gs.length > 1) h += '<tr><td style="' + TD + '"><b>合計</b></td><td style="' + TD + '"></td><td style="' + TD + '"><b>' + TG + ' / ' + TU + '</b></td><td style="' + TD + '"><b style="font-size:14pt">' + pct(TG, TU) + '</b></td></tr>';
+    h += '</table>';
+    if (multi) {
+      /* 每天一列、每部一欄（天數多也印得下） */
+      var gk = gs.filter(function (g) { return SK[g]; });
+      h += '<table width="100%" style="' + TB + '"><tr><th style="' + TH + '">日期（每天有打卡的案場）</th>' + gk.map(function (g) { return '<th style="' + TH + '">' + dkEsc(g.replace(/（.*$/, '')) + '</th>'; }).join('') + '</tr>';
+      d.dates.forEach(function (x) { h += '<tr><td style="' + TD + '">' + wd(x) + '</td>' + gk.map(function (g) { var k = SK[g]; return '<td style="' + TD + '">' + (k.daily[x] || 0) + ' / ' + k.total + '</td>'; }).join('') + '</tr>'; });
+      h += '</table>';
+    }
+    h += '<h2 style="font-size:14pt;margin:8pt 0 4pt">' + (multi ? '整段期間都沒有人打卡的案場' : '當天沒有人打卡的案場') + '</h2>';
+    gs.forEach(function (g) { var k = SK[g]; if (!k) return; h += '<p style="margin:2pt 0"><b>' + dkEsc(g.replace(/（.*$/, '')) + '（' + k.missing.length + ' 個）：</b>' + (k.missing.length ? dkEsc(k.missing.join('、')) : '無') + '</p>'; });
+    gs.forEach(function (g) {
+      var rs = d.rows.filter(function (r) { return r.group === g && r.site_id; }).sort(function (a, b) { return ((b.noPunch || []).length - (a.noPunch || []).length) || (b.n - a.n); });
+      if (!rs.length) return;
+      var n = rs.reduce(function (a, r) { return a + r.n; }, 0), p = rs.reduce(function (a, r) { return a + r.people; }, 0);
+      /* 樣式照畫面：部名＋現場人員・有打卡・比例（紅）＋沒打卡（紅） */
+      h += '<h2 style="font-size:14pt;margin:14pt 0 4pt;page-break-before:auto">' + dkEsc(g.replace(/（.*$/, '')) + '　現場人員 ' + n + '・有打卡 ' + p + ' 人・' + red(p, n) + (n - p ? '　<span style="color:#D92D20">沒打卡 ' + (n - p) + ' 人</span>' : '') + '</h2>';
+      h += '<table width="100%" style="' + TB + '"><tr><th style="' + TH + '">案場</th><th style="' + TH + '">現場人員</th><th style="' + TH + '">有打卡</th><th style="' + TH + '">比例</th><th style="' + TH + '">' + (multi ? '整段沒打卡' : '沒打卡') + '</th></tr>';
+      rs.forEach(function (r) { var np = r.noPunch || []; h += '<tr><td style="' + TD + '">' + dkEsc(r.site) + '</td><td style="' + TD + '">' + r.n + '</td><td style="' + TD + '">' + r.people + '</td><td style="' + TD + '">' + red(r.people, r.n) + '</td><td style="' + TD + '">' + (np.length ? '<span style="color:#D92D20;font-weight:700">⚠️ ' + np.length + ' 人</span><br><span style="font-size:9pt;color:#444">' + dkEsc(np.join('、')) + '</span>' : '0') + '</td></tr>'; });
+      h += '</table>';
+    });
+    h += '<p style="font-size:9pt;color:#666;margin-top:10pt">比例＝每天有現場同仁打卡的案場加總 ÷（案場數 × 天數）；App 或人易打卡都算；幹部、主管、內勤不算；同名案場算一個。產出時間：' + new Date(Date.now() + 8 * 36e5).toISOString().slice(0, 16).replace('T', ' ') + '</p>';
+    return h;
+  }
+  function dkFileName(gs, ext) { var d = window._dkData; return '打卡KPI_' + (gs.length > 1 ? '三部' : gs[0].replace(/（.*$/, '')) + '_' + d.from + (d.to !== d.from ? '_' + d.to : '') + '.' + ext; }
+  function dkSave(blob, name) { var a = el('a'), u = URL.createObjectURL(blob); a.href = u; a.download = name; document.body.appendChild(a); a.click(); a.remove(); setTimeout(function () { URL.revokeObjectURL(u); }, 3e4); }
+  function dkWord(gs) {
+    if (!window._dkData) return msg('dkMsg', '請先載入資料', 'err');
+    var html = '<html xmlns:o="urn:schemas-microsoft-com:office:office" xmlns:w="urn:schemas-microsoft-com:office:word"><head><meta charset="utf-8"><title>打卡 KPI</title><style>@page{size:A4;margin:1.6cm}body{font-family:"Microsoft JhengHei","PingFang TC",sans-serif;color:#000}</style></head><body>' + dkDocHtml(gs) + '</body></html>';
+    dkSave(new Blob([String.fromCharCode(0xFEFF) + html], { type: 'application/msword' }), dkFileName(gs, 'doc'));
+  }
+  function dkPdf(gs) {
+    if (!window._dkData) return msg('dkMsg', '請先載入資料', 'err');
+    msg('dkMsg', '產生 PDF 中…');
+    var go = function () {
+      var box = el('div'); box.style.cssText = 'width:700px;box-sizing:border-box;background:#fff;color:#000;padding:8px;font-family:"Microsoft JhengHei","PingFang TC","Noto Sans TC",sans-serif';
+      box.innerHTML = dkDocHtml(gs);
+      window.html2pdf().set({ margin: [10, 10, 10, 10], filename: dkFileName(gs, 'pdf'), image: { type: 'jpeg', quality: 0.95 }, html2canvas: { scale: 2, backgroundColor: '#ffffff' }, jsPDF: { unit: 'mm', format: 'a4', orientation: 'portrait' }, pagebreak: { mode: ['css', 'legacy'], avoid: 'tr' } }).from(box).save()
+        .then(function () { msg('dkMsg', ''); }).catch(function (e) { msg('dkMsg', 'PDF 產生失敗：' + (e && e.message || e), 'err'); });
+    };
+    if (window.html2pdf) return go();
+    var sc = document.createElement('script'); sc.src = 'https://cdnjs.cloudflare.com/ajax/libs/html2pdf.js/0.10.1/html2pdf.bundle.min.js'; sc.onload = go; sc.onerror = function () { msg('dkMsg', 'PDF 元件載入失敗，請檢查網路，或改用「列印 KPI」另存 PDF', 'err'); }; document.head.appendChild(sc);
+  }
+  $('dkAllPdf').onclick = function () { var d = window._dkData; if (!d) return msg('dkMsg', '請先載入資料', 'err'); dkPdf(d.groups.filter(function (g) { return (d.siteKpi || {})[g]; })); };
+  $('dkAllDoc').onclick = function () { var d = window._dkData; if (!d) return msg('dkMsg', '請先載入資料', 'err'); dkWord(d.groups.filter(function (g) { return (d.siteKpi || {})[g]; })); };
   $('dkLoad').onclick = function () { loaders.dk(); };
   $('dkFrom').onchange = function () { if ($('dkTo').value < $('dkFrom').value) $('dkTo').value = $('dkFrom').value; loaders.dk(); };
   $('dkTo').onchange = function () { loaders.dk(); };
