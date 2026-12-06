@@ -8668,11 +8668,17 @@ async function adminRoutes(req, env, url, p, M, DB, b) {
       q("SELECT uid, name FROM staff"),
       q("SELECT DISTINCT UPPER(emp_no) AS no FROM nueip_punch_log WHERE date = ?", date)
     ]);
-    const groups = await signGroups(env);
+    const groups0 = await signGroups(env);
+    /* 部門案場表（settings.site_groups，陳軒朋 12/06 給的各部案場名單）優先；沒列的案場歸「未列入部門案場表」 */
+    let sg = [];
+    try { const r0 = await DB.prepare("SELECT v FROM settings WHERE k = 'site_groups'").first(); sg = r0 && r0.v ? JSON.parse(r0.v) : []; } catch (x) { sg = []; }
+    const sgBy = new Map(); (Array.isArray(sg) ? sg : []).forEach((g) => (g.sites || []).forEach((id) => { if (!sgBy.has(id)) sgBy.set(id, g.name); }));
+    const pref = (n) => String(n || "").slice(0, 4), sgByPref = new Map(sg.map((g) => [pref(g.name), g.name]));
+    const groups = sg.length ? sg.map((g) => ({ name: g.name })) : groups0;
     const siteName = new Map(sites.map((x) => [x.id, x.name])), shiftOk = new Set(sh.map((x) => x.code));
     const schBy = new Map(sch.map((x) => [x.emp_id, x])), punched = new Set(pg.map((x) => x.emp_id)), nueipNo = new Set(nl.map((x) => x.no));
     const staffName = new Map(st.map((x) => [x.uid, x.name])), deptGroup = new Map(), deptRow = new Map(dm.map((d) => [d.dept_id, d]));
-    groups.forEach((g) => (g.depts || []).forEach((d) => { if (!deptGroup.has(d)) deptGroup.set(d, g.name); }));
+    groups0.forEach((g) => (g.depts || []).forEach((d) => { if (!deptGroup.has(d)) deptGroup.set(d, sg.length ? sgByPref.get(pref(g.name)) || "未列入部門案場表" : g.name); }));
     const siteGroup = new Map(), siteLeaders = new Map();
     for (const d of dm) {
       if (!d.site_id) continue;
@@ -8683,7 +8689,7 @@ async function adminRoutes(req, env, url, p, M, DB, b) {
     for (const e of emps) {
       const s = schBy.get(e.id), sched = !!(s && shiftOk.has(s.shift_code)), sid = (s && s.site_id) || e.site_id || null;
       const dx = !sid && e.nueip_dept ? deptRow.get(e.nueip_dept) : null;
-      const grp = (sid && siteGroup.get(sid)) || (e.nueip_dept && deptGroup.get(e.nueip_dept)) || "未分部";
+      const grp = sg.length ? sid ? sgBy.get(sid) || "未列入部門案場表" : e.nueip_dept && deptGroup.get(e.nueip_dept) || "未分部" : (sid && siteGroup.get(sid)) || (e.nueip_dept && deptGroup.get(e.nueip_dept)) || "未分部";
       const key = grp + "|" + (sid ? "s" + sid : "d" + (dx ? dx.dept_id : "-"));
       let r = rows.get(key);
       if (!r) {
