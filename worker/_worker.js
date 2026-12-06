@@ -1454,6 +1454,7 @@ var ADMIN_HTML = `<!DOCTYPE html>
   .row label { font-size:13px; color:var(--muted); display:flex; flex-direction:column; gap:4px; }
   .tabs { display:flex; gap:6px; margin-bottom:14px; overflow-x:auto; padding-bottom:4px; }
   .tabs button { border-radius:999px; }
+  .tabGroups { margin-bottom:8px; } .tabGroups button { font-weight:700; } .tabGroups button.on { background:var(--brand, #0f766e); border-color:var(--brand, #0f766e); color:#fff; }
   .tabSep { flex:none; width:1px; align-self:stretch; margin:4px 2px; background:var(--line); }
   .tabs button.on { background:var(--text); color:#fff; border-color:var(--text); }
   table { width:100%; border-collapse:collapse; font-size:14px; }
@@ -1554,6 +1555,9 @@ var ADMIN_HTML = `<!DOCTYPE html>
   </div>
 
   <div id="app" style="display:none">
+    <div class="tabs tabGroups" id="tabGroups">
+      <button id="qrBtn" style="margin-left:auto;background:#0f766e;color:#fff;border-color:#0f766e">\u25A6 \u6253\u5361 QR Code</button>
+    </div>
     <div class="tabs" id="tabs">
       <button data-t="today">\u4ECA\u65E5\u7570\u5E38</button>
       <button data-t="ping">\u4ECA\u65E5\u51FA\u52E4</button>
@@ -1578,7 +1582,6 @@ var ADMIN_HTML = `<!DOCTYPE html>
       <button data-t="lab">\u52DE\u6AA2\u8CC7\u6599</button>
       <span class="tabSep"></span>
       <button data-t="audit">\u64CD\u4F5C\u7D00\u9304</button>
-      <button id="qrBtn" style="margin-left:auto;background:#0f766e;color:#fff;border-color:#0f766e">\u25A6 \u6253\u5361 QR Code</button>
     </div>
 
     <!-- \u4ECA\u65E5\u7570\u5E38 -->
@@ -2029,11 +2032,36 @@ var ADMIN_HTML = `<!DOCTYPE html>
   var loaders = {};
   function tab(t) {
     Array.prototype.forEach.call($('tabs').children, function (b) { if (b.dataset.t) b.className = b.dataset.t === t ? 'on' : ''; });
+    if (tabGroupOf[t] != null) showGroup(tabGroupOf[t]);
     var sec = t === 'paycalc' ? 'pay' : t;
     ['today', 'msg', 'req', 'report', 'sched', 'emp', 'staff', 'pf', 'lab', 'hr', 'shift', 'site', 'ping', 'app', 'audit', 'pay', 'att', 'ins'].forEach(function (s) { $('s-' + s).style.display = s === sec ? 'block' : 'none'; });
     if (loaders[t]) loaders[t]();
   }
   Array.prototype.forEach.call($('tabs').children, function (b) { if (b.dataset.t) b.onclick = function () { tab(b.dataset.t); }; });
+  /* 後台分頁依功能收攏：上排選功能，下排只顯示那個功能的分頁（陳軒朋 12/06） */
+  var TAB_GROUPS = ['每日出勤', '排班與案場', '人員資料', '月結與薪資', '操作紀錄'];
+  var tabGroupOf = {}, groupFirst = [];
+  (function () {
+    var g = 0;
+    Array.prototype.forEach.call($('tabs').children, function (b) {
+      if (b.className === 'tabSep') { g++; b.style.display = 'none'; return; }
+      if (b.dataset.t) { b.dataset.g = g; tabGroupOf[b.dataset.t] = g; if (groupFirst[g] == null) groupFirst[g] = b.dataset.t; }
+    });
+    TAB_GROUPS.forEach(function (name, i) {
+      if (groupFirst[i] == null) return;
+      var gb = el('button', name); gb.dataset.g = i; gb.type = 'button';
+      if (i === 0) { var dot = el('span', '!', 'tag t-missing'); dot.id = 'grpBadge'; dot.style.display = 'none'; gb.appendChild(document.createTextNode(' ')); gb.appendChild(dot); }
+      gb.onclick = function () { tab(groupFirst[i]); };
+      $('tabGroups').insertBefore(gb, $('qrBtn'));
+    });
+    /* 訊息、申請有待處理時，「每日出勤」也亮提醒 */
+    var syncDot = function () { var on = ['msgBadge', 'reqBadge'].some(function (id) { var x = $(id); return x && x.style.display !== 'none' && x.textContent; }); $('grpBadge').style.display = on ? '' : 'none'; };
+    ['msgBadge', 'reqBadge'].forEach(function (id) { if ($(id)) new MutationObserver(syncDot).observe($(id), { attributes: true, childList: true, characterData: true, subtree: true }); });
+  })();
+  function showGroup(g) {
+    Array.prototype.forEach.call($('tabs').children, function (b) { if (b.dataset.t) b.style.display = String(b.dataset.g) === String(g) ? '' : 'none'; });
+    Array.prototype.forEach.call($('tabGroups').children, function (b) { if (b.dataset.g != null) b.className = String(b.dataset.g) === String(g) ? 'on' : ''; });
+  }
 
   // ---------- \u54E1\u5DE5\u51FA\u52E4\u7D00\u9304\uFF08\u8207\u624B\u6A5F\u300C\u6211\u7684\u51FA\u52E4\u7D00\u9304\u300D\u76F8\u540C\uFF09----------
   function attOpen(id, name) {
