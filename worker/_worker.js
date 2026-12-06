@@ -1588,7 +1588,7 @@ var ADMIN_HTML = `<!DOCTYPE html>
     <!-- 部門案場 KPI -->
     <section class="sec" id="s-dk">
       <div class="card">
-        <div class="row"><label>從<input type="date" id="dkFrom"></label><label>到<input type="date" id="dkTo"></label><button id="dkToday">今天</button><button id="dkWeek">本週</button><button id="dkLast">上週</button><button class="primary" id="dkLoad">重新整理</button><label><input type="checkbox" id="dkOnlyBad"> 只看有人沒打卡的案場</label><span class="muted" id="dkMsg"></span></div>
+        <div class="row"><label>從<input type="date" id="dkFrom"></label><label>到<input type="date" id="dkTo"></label><span class="muted">日：</span><button id="dkToday">今天</button><button id="dkYday">昨天</button><span class="muted">週：</span><button id="dkWeek">本週</button><button id="dkLast">上週</button><span class="muted">月：</span><button id="dkMonth">本月</button><button id="dkLastM">上月</button><button class="primary" id="dkLoad">重新整理</button><button id="dkCsv">下載 Excel（CSV）</button><label><input type="checkbox" id="dkOnlyBad"> 只看有人沒打卡的案場</label><span class="muted" id="dkMsg"></span></div>
         <div class="stats" id="dkStats" style="margin-top:10px"></div>
         <p class="muted" style="margin:8px 0 0">依架構表分部 → 案場。打卡都算（App 或人易）；打卡率＝已打卡 ÷（有排班＋沒排班但有打卡）；選一段期間時以「人次」計（每人每天算一次）。案場以當天班表為準，沒排班看員工的預設工地。</p>
       </div>
@@ -3479,6 +3479,7 @@ var ADMIN_HTML = `<!DOCTYPE html>
     if (!$('dkTo').value) $('dkTo').value = $('dkFrom').value;
     msg('dkMsg', '讀取中…');
     api('/dept-kpi?from=' + $('dkFrom').value + '&to=' + $('dkTo').value).then(function (d) {
+      window._dkData = d;
       var multi = d.dates && d.dates.length > 1, U = multi ? '人次' : '';
       msg('dkMsg', '');
       var by = {}; d.rows.forEach(function (r) { (by[r.group] = by[r.group] || []).push(r); });
@@ -3528,6 +3529,22 @@ var ADMIN_HTML = `<!DOCTYPE html>
   $('dkToday').onclick = function () { $('dkFrom').value = $('dkTo').value = today(); loaders.dk(); };
   $('dkWeek').onclick = function () { dkWeek(false); };
   $('dkLast').onclick = function () { dkWeek(true); };
+  $('dkYday').onclick = function () { var y = new Date(new Date(today() + 'T00:00:00Z').getTime() - 864e5).toISOString().slice(0, 10); $('dkFrom').value = $('dkTo').value = y; loaders.dk(); };
+  function dkMonth(back) { var t = today(), y = +t.slice(0, 4), m = +t.slice(5, 7); if (back) { m--; if (!m) { m = 12; y--; } } var first = y + '-' + (m < 10 ? '0' : '') + m + '-01', last = new Date(Date.UTC(y, m, 0)).toISOString().slice(0, 10); $('dkFrom').value = first; $('dkTo').value = back ? last : t; loaders.dk(); }
+  $('dkMonth').onclick = function () { dkMonth(false); };
+  $('dkLastM').onclick = function () { dkMonth(true); };
+  /* 匯出目前畫面的部門案場 KPI（CSV，Excel 可直接開） */
+  $('dkCsv').onclick = function () {
+    var d = window._dkData; if (!d) return msg('dkMsg', '請先載入資料', 'err');
+    var q = function (v) { v = String(v == null ? '' : v); return (/[",]/.test(v) || v.indexOf(String.fromCharCode(10)) >= 0) ? '"' + v.replace(/"/g, '""') + '"' : v; };
+    var L = [['期間', d.from + (d.to !== d.from ? '～' + d.to : '')].join(','), ['部', '案場', '主管', '在編', '有打過卡的人', '應出勤（人次）', '已打卡（人次）', '打卡率', '有排班未打卡（人次）', '有排班未打卡名單', '整段沒排班也沒打卡', '名單'].join(',')];
+    var keys = d.groups.concat(Object.keys((d.rows || []).reduce(function (a, r) { if (d.groups.indexOf(r.group) < 0) a[r.group] = 1; return a; }, {})));
+    keys.forEach(function (g) { d.rows.filter(function (r) { return r.group === g; }).forEach(function (r) {
+      L.push([g, r.site, r.leaders.filter(Boolean).join('、'), r.n, r.people, r.due, r.punched, r.due ? (r.punched / r.due * 100).toFixed(1) + '%' : '', r.miss, r.missSched.join('、'), r.missNoSched.length, r.missNoSched.join('、')].map(q).join(','));
+    }); });
+    var bl = new Blob([String.fromCharCode(0xFEFF) + L.join(String.fromCharCode(13, 10))], { type: 'text/csv;charset=utf-8' }), a = el('a'), u = URL.createObjectURL(bl);
+    a.href = u; a.download = '部門案場打卡_' + d.from + (d.to !== d.from ? '_' + d.to : '') + '.csv'; document.body.appendChild(a); a.click(); a.remove(); setTimeout(function () { URL.revokeObjectURL(u); }, 3e4);
+  };
   $('dkOnlyBad').onchange = function () { loaders.dk(); };
   /* 匯入人員 JSON（人事後台備份 {emps:[...]} 或 [{name,no,site}]）：只取姓名、員編、案場，其餘個資不上傳（陳軒朋 12/06） */
   var eJsonList = null;
