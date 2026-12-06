@@ -3537,7 +3537,7 @@ var ADMIN_HTML = `<!DOCTYPE html>
       });
       var tt = el('tr'); tt.style.fontWeight = '700'; td(tt, '全公司'); td(tt, ''); td(tt, TT.total); td(tt, TT.hit + ' / ' + TT.total); var tc = td(tt, ''); tc.appendChild(dkRate(TT.hit, TT.total)); if (multi) td(tt, ''); kt.appendChild(tt);
       var kw = el('div', null, 'scroll'); kw.appendChild(kt); kc.appendChild(kw);
-      var kn = el('p', '「有打卡的案場」＝這段期間該案場至少有一個人打過卡（App 或人易都算）。同名案場算一個。', 'muted'); kn.style.cssText = 'margin:6px 0 0;font-size:12px;white-space:normal'; kc.appendChild(kn);
+      var kn = el('p', '「有打卡的案場」＝這段期間該案場至少有一位人員打過卡（App 或人易都算；幹部不算' + (d.supCount ? '，已排除 ' + d.supCount + ' 位幹部' : '') + '）。同名案場算一個。', 'muted'); kn.style.cssText = 'margin:6px 0 0;font-size:12px;white-space:normal'; kc.appendChild(kn);
       var mh = el('h3', multi ? '整段期間都沒有人打卡的案場' : '當天沒有人打卡的案場'); mh.style.margin = '14px 0 6px'; kc.appendChild(mh);
       var anyMiss = false;
       d.groups.forEach(function (g) {
@@ -8806,16 +8806,29 @@ async function adminRoutes(req, env, url, p, M, DB, b) {
     to = dates[dates.length - 1];
     const date = from, t0 = twMs(from, "00:00"), t1 = twMs(to, "00:00") + 864e5;
     const q = (sql, ...a) => DB.prepare(sql).bind(...a).all().then((r) => r.results).catch(() => []);
-    const [emps, sites, sch, sh, pg, dm, st, nl] = await Promise.all([
-      q("SELECT id, name, emp_no, site_id, nueip_dept FROM employees WHERE active = 1"),
+    const [emps0, sites, sch, sh, pg, dm, st, nl, pfs] = await Promise.all([
+      q("SELECT id, name, emp_no, site_id, nueip_dept, nueip_uid, supervisor FROM employees WHERE active = 1"),
       q("SELECT id, name FROM sites WHERE active = 1"),
       q("SELECT emp_id, date, shift_code, site_id FROM schedule WHERE date >= ? AND date <= ?", from, to),
       q("SELECT code FROM shifts"),
       q("SELECT DISTINCT emp_id, ms FROM pings WHERE kind IN ('in', 'out') AND ms >= ? AND ms < ?", t0, t1),
       q("SELECT dept_id, dept_name, site_id, leader_uid FROM dept_map"),
-      q("SELECT uid, name FROM staff"),
-      q("SELECT DISTINCT UPPER(emp_no) AS no, date FROM nueip_punch_log WHERE date >= ? AND date <= ?", from, to)
+      q("SELECT uid, name, title, dept_name FROM staff"),
+      q("SELECT DISTINCT UPPER(emp_no) AS no, date FROM nueip_punch_log WHERE date >= ? AND date <= ?", from, to),
+      q("SELECT emp_id, title, dept FROM profiles")
     ]);
+    /* 幹部不算進案場（陳軒朋 12/07：案場只算人員）；判定與 supReason 相同：後台設定、職稱、NUEIP 部門主管、幹部部門、自填資料 */
+    const stBy = new Map(st.map((x) => [x.uid, x])), leadSet = new Set(dm.map((d) => d.leader_uid).filter(Boolean)), pfBy = new Map(pfs.map((x) => [x.emp_id, x]));
+    const isSup = (e) => {
+      if (e.supervisor === 0) return false;
+      if (e.supervisor === 1) return true;
+      const s1 = e.nueip_uid ? stBy.get(e.nueip_uid) : null;
+      if (s1 && (SUP_TITLE_RE.test(s1.title || "") || SUP_DEPT_RE.test(s1.dept_name || ""))) return true;
+      if (e.nueip_uid && leadSet.has(e.nueip_uid)) return true;
+      const pf = pfBy.get(e.id);
+      return !!(pf && (SUP_TITLE_RE.test(pf.title || "") || SUP_DEPT_RE.test(pf.dept || "")));
+    };
+    const emps = emps0.filter((e) => !isSup(e)), supCount = emps0.length - emps.length;
     const groups0 = await signGroups(env);
     /* 部門案場表（settings.site_groups，陳軒朋 12/06 給的各部案場名單）優先；沒列的案場歸「未列入部門案場表」 */
     let sg = [];
@@ -8870,6 +8883,7 @@ async function adminRoutes(req, env, url, p, M, DB, b) {
     const nk = (n) => String(n || "").replace(/（[^）]*）|[(][^)]*[)]/g, "").replace(/\s+/g, "").replace(/社區$/, "").toLowerCase();
     const siteKpi = {};
     for (const g of sg.length ? sg : []) {
+      if (/^總公司/.test(g.name)) continue; /* 總公司是內勤，不算案場 KPI */
       const by = new Map();
       for (const id of g.sites || []) { const nm = siteName.get(id); if (!nm) continue; const k = nk(nm); if (!by.has(k)) by.set(k, { name: nm, ids: [], days: {} }); by.get(k).ids.push(id); }
       for (const r of rows.values()) { if (!r.site_id || r.group !== g.name || !r.pdays) continue; const nm = siteName.get(r.site_id); const o = nm && by.get(nk(nm)); if (o) Object.assign(o.days, r.pdays); }
@@ -8877,7 +8891,7 @@ async function adminRoutes(req, env, url, p, M, DB, b) {
       const daily2 = {}; dates.forEach((d) => { daily2[d] = list.filter((o) => o.days[d]).length; });
       siteKpi[g.name] = { total: list.length + extra.length, hit: list.filter((o) => Object.keys(o.days).length).length, missing: list.filter((o) => !Object.keys(o.days).length).map((o) => o.name).concat(extra.map((n) => n + "（系統未建）")), daily: daily2 };
     }
-    return json({ date, from, to, dates, groups: groups.map((g) => g.name), heads, daily, siteKpi, rows: [...rows.values()] });
+    return json({ date, from, to, dates, groups: groups.map((g) => g.name), heads, daily, siteKpi, supCount, rows: [...rows.values()] });
   }
   if (p === "/employees" && M === "GET") {
     const emMap = await employmentMap(env);
