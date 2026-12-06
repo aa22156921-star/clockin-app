@@ -3524,6 +3524,19 @@ var ADMIN_HTML = `<!DOCTYPE html>
       });
       if (!anyMiss) kc.appendChild(el('p', '每個案場都有人打卡 ✓', 'muted'));
       var nt = el('p', '各部人員明細在下方（點開看）。', 'muted'); nt.style.margin = '8px 0 0'; kc.appendChild(nt);
+      /* 幹部系統使用率：只看幹部有沒有使用系統，不算進案場 KPI */
+      if (d.supUsage && Object.keys(d.supUsage).length) {
+        var su = el('details', null, 'card'), sus = el('summary', '幹部系統使用率（不算進案場 KPI）'); sus.style.cssText = 'cursor:pointer;font-weight:700;font-size:16px'; su.appendChild(sus);
+        var uw = el('div', null, 'scroll'), ut = el('table'), uh = el('tr'); ['部', '幹部', '有使用系統', '有打卡'].forEach(function (h) { uh.appendChild(el('th', h)); }); ut.appendChild(uh);
+        var U1 = 0, U2 = 0, UN = 0;
+        d.groups.forEach(function (g) { (d.supUsage[g] || []).forEach(function (x, i) {
+          UN++; if (x.used) U1++; if (x.punched) U2++;
+          var tr = el('tr'); td(tr, i ? '' : g.replace(/（.*$/, '')); td(tr, x.name); td(tr, !x.found ? '找不到帳號' : x.used ? '✓' : '✗'); td(tr, !x.found ? '—' : x.punched ? '✓' : '✗'); ut.appendChild(tr);
+        }); });
+        uw.appendChild(ut); su.appendChild(uw);
+        var up = el('p', '系統使用率 ' + U1 + ' / ' + UN + (UN ? '（' + Math.round(U1 / UN * 100) + '%）' : '') + '・打卡 ' + U2 + ' / ' + UN + '。「有使用系統」＝期間內打開過打卡 App 或有打卡紀錄。', 'muted'); up.style.cssText = 'margin:6px 0 0;font-size:13px;white-space:normal'; su.appendChild(up);
+        box.appendChild(su);
+      }
       /* 各部人員明細：現場人員、有打卡的人、沒打卡的人（名單） */
       var T = { n: 0, p: 0 };
       keys.forEach(function (g) {
@@ -8902,7 +8915,20 @@ async function adminRoutes(req, env, url, p, M, DB, b) {
       const daily2 = {}; dates.forEach((d) => { daily2[d] = list.filter((o) => o.days[d]).length; });
       siteKpi[g.name] = { total: list.length, hit: list.filter((o) => Object.keys(o.days).length).length, missing: list.filter((o) => !Object.keys(o.days).length).map((o) => o.name), empty, notBuilt: extra, daily: daily2 };
     }
-    return json({ date, from, to, dates, groups: groups.map((g) => g.name), heads, daily, siteKpi, supCount, schedCount, rows: [...rows.values()] });
+    /* 幹部（組織架構表上的主管）只算「系統使用率」，不算進案場 KPI（陳軒朋 12/07） */
+    const anyPing = new Set((await q("SELECT DISTINCT emp_id FROM pings WHERE ms >= ? AND ms < ?", t0, t1)).map((x) => x.emp_id));
+    const empByName = new Map(); emps0.forEach((e) => { if (!empByName.has(e.name)) empByName.set(e.name, e); });
+    const supUsage = {};
+    groups.forEach((g) => {
+      const hs = heads[g.name] || []; if (!hs.length) return;
+      supUsage[g.name] = hs.map((h) => {
+        const nm = String(h).replace(/(副總|協理|副理|經理|襄理|督導|專員)$/, ""), e = empByName.get(nm);
+        if (!e) return { name: h, found: false, used: false, punched: false };
+        const pun = dates.some((d) => punched.has(e.id + "|" + d) || !!(e.emp_no && nueipNo.has(String(e.emp_no).toUpperCase() + "|" + d)));
+        return { name: h, found: true, used: anyPing.has(e.id) || pun, punched: pun };
+      });
+    });
+    return json({ date, from, to, dates, groups: groups.map((g) => g.name), heads, daily, siteKpi, supCount, schedCount, supUsage, rows: [...rows.values()] });
   }
   if (p === "/employees" && M === "GET") {
     const emMap = await employmentMap(env);
