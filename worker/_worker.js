@@ -1488,7 +1488,7 @@ if (/\\bLine\\//i.test(navigator.userAgent) && location.search.indexOf('openExte
 <div id="news" role="status" aria-live="polite"></div>
 <script>
 (function () {
-  var NEWS = { id: "", times: 0, lines: [] };
+  var NEWS = { id: "2026-12-08f", times: 3, lines: ["出勤規則說明（12/8 起）", "保全每班 12 小時、物業（總幹事、秘書）每班 9 小時，從上班卡開始算", "保全差 20 分鐘、物業差 15 分鐘內不算早退；同案場有人接班，可提早 30 分鐘交班", "打過的上班／下班卡不能更改；漏打可以補卡，每月 3 次", "有任何疑問，請按「問題反映」"] };
   function get(k) { try { return localStorage.getItem(k); } catch (e) { return null; } }
   function set(k, v) { try { localStorage.setItem(k, v); } catch (e) {} }
   var seen = (get('news_seen') || '').split('|'), cnt = seen[0] === NEWS.id ? (+seen[1] || 0) : 0;
