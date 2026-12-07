@@ -350,6 +350,7 @@ var EMPLOYEE_HTML = `<!DOCTYPE html>
   <section class="view" id="vFix">
     <button class="link" data-back style="width:auto">\u2190 \u8FD4\u56DE</button>
     <h1 class="big">\u88DC\u5361</h1>
+    <p class="muted" id="fLeft" style="margin:-6px 0 10px;display:none"></p>
     <div class="seg" id="fIo"><button data-v="in" class="on">\u4E0A\u73ED</button><button data-v="out">\u4E0B\u73ED</button></div>
     <span class="lbl">\u54EA\u4E00\u5929</span><div class="seg" id="fDay"></div>
     <span class="lbl">\u5E7E\u9EDE</span><input type="time" id="fTime" class="fin">
@@ -881,6 +882,8 @@ if (/\\bLine\\//i.test(navigator.userAgent) && location.search.indexOf('openExte
       var b = el('button', (i === 0 ? '\u4ECA\u5929' : i === 1 ? '\u6628\u5929' : '\u524D\u5929') + ' ' + x.md); b.setAttribute('data-v', iso); if (i === 0) b.className = 'on'; box.appendChild(b);
     }
     $('fMsg').textContent = ''; $('fNote').value = ''; [].forEach.call($('fWhy').querySelectorAll('button'), function (x) { x.classList.remove('on'); });
+    var fl = $('fLeft'), fx = my && my.fix; fl.style.display = 'none'; fl.style.color = '';
+    if (fx && !fx.sup) { fl.style.display = ''; fl.textContent = '本月補卡已用 ' + fx.used + '／' + fx.limit + ' 次' + (fx.used >= fx.limit ? '，已用完，這個月不能再補卡' : '，第 ' + (fx.limit + 1) + ' 次起系統不受理'); if (fx.used >= fx.limit) { fl.style.color = 'var(--bad, #b91c1c)'; fl.style.fontWeight = '700'; } }
     fixDefaultTime(); show('vFix'); window.scrollTo(0, 0);
   };
   $('fGo').onclick = function () {
@@ -1645,6 +1648,11 @@ var ADMIN_HTML = `<!DOCTYPE html>
     </section>
 
     <section class="sec" id="s-req">
+      <details class="card" id="fxCard" open><summary style="font-weight:700;font-size:16px;cursor:pointer">補卡紀錄（案場同仁每人每月 3 次，第 4 次起系統不受理） <span class="muted" id="fxSum"></span></summary>
+        <div class="row" style="margin-top:8px"><input type="month" id="fxMonth"><button id="fxLoad">查詢</button><button id="fxCsv">下載 Excel（CSV）</button><label><input type="checkbox" id="fxSup"> 也顯示幹部（不限次數）</label><span class="muted" id="fxMsg"></span></div>
+        <p class="muted" style="margin:6px 0">12 月從 12/7 開始算（12/7 以前送出的不算）。待核准、已核准都算一次；被退回的不算。幹部、主管、內勤不限次數。</p>
+        <div class="scroll"><table><thead><tr><th>姓名</th><th>案場</th><th>本月已用</th><th>剩餘</th><th>明細</th></tr></thead><tbody id="fxRows"></tbody></table></div>
+      </details>
       <div class="card">
         <div class="row"><select id="qStatus"><option value="pending">\u5F85\u6838\u51C6</option><option value="approved">\u5DF2\u6838\u51C6</option><option value="rejected">\u5DF2\u9000\u56DE</option><option value="all">\u5168\u90E8</option></select>
           <button class="primary" id="qLoad">\u67E5\u8A62</button><button id="qCsv">\u532F\u51FA\uFF08\u7D66\u4EBA\u8CC7\u767B\u9304 NUEIP\uFF09</button><span class="muted" id="qMsg"></span></div>
@@ -2452,7 +2460,45 @@ var ADMIN_HTML = `<!DOCTYPE html>
 
   // ---------- \u7533\u8ACB\u6838\u51C6 ----------
   var lastReqs = [];
+  /* 補卡紀錄：每人每月 3 次（陳軒朋 12/07） */
+  var FX = null;
+  function fxLoad() {
+    if (!$('fxMonth').value) $('fxMonth').value = today().slice(0, 7);
+    $('fxMsg').textContent = '載入中…';
+    api('/fix-stats?month=' + $('fxMonth').value).then(function (d) {
+      FX = d; $('fxMsg').textContent = '';
+      var tb = $('fxRows'); tb.innerHTML = '';
+      var ppl = d.people.filter(function (x) { return $('fxSup').checked || !x.sup; });
+      var full = d.people.filter(function (x) { return !x.sup && x.used >= d.limit; }).length, any = d.people.filter(function (x) { return !x.sup && x.used > 0; }).length;
+      $('fxSum').textContent = '・' + d.month + '：' + any + ' 人用過，' + full + ' 人已用完';
+      if (!ppl.length) { var tr0 = el('tr'), c0 = td(tr0, '這個月還沒有補卡'); c0.colSpan = 5; tb.appendChild(tr0); return; }
+      ppl.forEach(function (x) {
+        var tr = el('tr'), nc = td(tr, x.name + (x.emp_no ? '（' + x.emp_no + '）' : '') + (x.active ? '' : '（已停用）')); nc.style.whiteSpace = 'normal';
+        td(tr, x.site || '—');
+        var uc = td(tr, x.sup ? '幹部不限' : x.used + ' / ' + d.limit); if (!x.sup && x.used >= d.limit) { uc.style.color = 'var(--bad)'; uc.style.fontWeight = '700'; }
+        td(tr, x.sup ? '—' : String(Math.max(0, d.limit - x.used)));
+        var dt = el('details'), sm = el('summary', x.list.length + ' 筆' + (x.rejected ? '（退回 ' + x.rejected + '）' : '') + (x.before ? '（12/7 前 ' + x.before + '）' : '')); sm.style.cursor = 'pointer'; dt.appendChild(sm);
+        x.list.forEach(function (r) {
+          var st = r.status === 'approved' ? '已核准' : r.status === 'pending' ? '待核准' : r.status === 'rejected' ? '退回' : r.status;
+          var ln = el('div', r.date.slice(5) + ' ' + (r.io === 'in' ? '上班' : '下班') + ' ' + (r.time || '') + '｜' + st + (r.counts ? '' : '（不算）') + '｜' + r.reason + '｜送出 ' + r.created);
+          ln.style.cssText = 'font-size:13px;white-space:normal'; if (!r.counts) ln.style.color = 'var(--muted)'; dt.appendChild(ln);
+        });
+        var dc = td(tr, ''); dc.style.whiteSpace = 'normal'; dc.appendChild(dt);
+        tb.appendChild(tr);
+      });
+    }).catch(function (e) { $('fxMsg').textContent = e.message || String(e); });
+  }
+  $('fxLoad').onclick = fxLoad; $('fxMonth').onchange = fxLoad; $('fxSup').onchange = fxLoad;
+  $('fxCsv').onclick = function () {
+    if (!FX) return;
+    var q = function (v) { v = String(v == null ? '' : v); return /[",\\n]/.test(v) ? '"' + v.replace(/"/g, '""') + '"' : v; };
+    var L = [['月份', '姓名', '員編', '案場', '幹部', '本月已用', '剩餘', '日期', '上下班', '時間', '狀態', '算不算', '原因', '送出時間'].join(',')];
+    FX.people.forEach(function (x) { x.list.forEach(function (r) { L.push([FX.month, x.name, x.emp_no || '', x.site, x.sup ? '是（不限）' : '', x.sup ? '' : x.used, x.sup ? '' : Math.max(0, FX.limit - x.used), r.date, r.io === 'in' ? '上班' : '下班', r.time || '', r.status, r.counts ? '算' : '不算', r.reason, r.created].map(q).join(',')); }); });
+    var bl = new Blob([String.fromCharCode(0xFEFF) + L.join(String.fromCharCode(13, 10))], { type: 'text/csv;charset=utf-8' }), a = el('a'), u = URL.createObjectURL(bl);
+    a.href = u; a.download = '補卡紀錄_' + FX.month + '.csv'; document.body.appendChild(a); a.click(); a.remove(); setTimeout(function () { URL.revokeObjectURL(u); }, 3e4);
+  };
   loaders.req = function () {
+    fxLoad();
     $('qMsg').textContent = '\u8F09\u5165\u4E2D\u2026';
     api('/requests?status=' + $('qStatus').value).then(function (d) {
       lastReqs = d.requests; $('qMsg').textContent = '\u5171 ' + d.requests.length + ' \u7B46';
@@ -5798,6 +5844,15 @@ async function apiLeaveHint(req, env, url) {
 __name(apiLeaveHint, "apiLeaveHint");
 /* 案場遲到／早退新規則與補卡阻攔的生效日（適應期結束，陳軒朋 12/05） */
 var RULE_FROM = "2026-12-07";
+/* 補卡每月 3 次（只限案場同仁，幹部不限）：12/7 起送出的補卡才算（陳軒朋 12/07：12 月從現在開始算） */
+var FIX_LIMIT = 3;
+var fixFromMs = /* @__PURE__ */ __name(() => twMs(RULE_FROM, "00:00"), "fixFromMs");
+async function fixUsed(DB, empId, date) {
+  const m0 = date.slice(0, 8) + "01", m1 = date.slice(0, 8) + "31";
+  const r = await DB.prepare("SELECT COUNT(*) AS n FROM requests WHERE emp_id = ? AND kind = 'punch' AND status IN ('pending','approved') AND date BETWEEN ? AND ? AND (date >= ? OR created_ms >= ?)").bind(empId, m0, m1, RULE_FROM, fixFromMs()).first();
+  return r ? r.n : 0;
+}
+__name(fixUsed, "fixUsed");
 var ATT_DEF = { grace: 30, report: 45, after: 60, outRep: 120, lateOut: 60, absentFrom: "2026-12-01" };
 async function attParams(env) {
   const r = await env.DB.prepare("SELECT v FROM settings WHERE k = 'att_rule'").first();
@@ -6273,6 +6328,7 @@ async function apiMy(req, env) {
     sites: (await activeSites(env)).map((x) => x.name),
     leaveTypes: types.length ? types : ["\u7279\u4F11", "\u4E8B\u5047", "\u75C5\u5047", "\u751F\u7406\u5047", "\u5BB6\u5EAD\u7167\u9867\u5047", "\u516C\u5047", "\u5A5A\u5047", "\u55AA\u5047", "\u88DC\u4F11/\u8ABF\u4F11"],
     recent: sched,
+    fix: { used: await fixUsed(DB, emp.id, today), limit: FIX_LIMIT, sup: !!await supReason(DB, emp) },
     today
   });
 }
@@ -6319,10 +6375,9 @@ async function apiRequest(req, env) {
       }
     }
     /* 補卡每人每月最多 3 次（遲到、早退、忘記打卡、定位失敗合併計算），第 4 次起自動阻攔；12/7 起生效；幹部不限（陳軒朋 12/05） */
-    if (b.date >= RULE_FROM && !await supReason(DB, emp)) {
-      const m0 = b.date.slice(0, 8) + "01", m1 = b.date.slice(0, 8) + "31";
-      const used = (await DB.prepare("SELECT COUNT(*) AS n FROM requests WHERE emp_id = ? AND kind = 'punch' AND status IN ('pending','approved') AND date BETWEEN ? AND ?").bind(emp.id, m0 < RULE_FROM ? RULE_FROM : m0, m1).first()).n;
-      if (used >= 3)
+    if (Date.now() >= fixFromMs() && !await supReason(DB, emp)) {
+      const used = await fixUsed(DB, emp.id, b.date);
+      if (used >= FIX_LIMIT)
         return json({ error: "\u88DC\u5361\u6BCF\u4EBA\u6BCF\u6708\u6700\u591A 3 \u6B21\uFF0C\u4F60\u9019\u500B\u6708\u5DF2\u7D93\u7528\u5B8C\uFF0C\u7CFB\u7D71\u4E0D\u53D7\u7406\u3002\u6253\u5361\u6709\u554F\u984C\u8ACB\u6383\u6848\u5834\u7684\u7D19\u672C QR\uFF0C\u6216\u5230\u300C\u6709\u554F\u984C\u53CD\u6620\u300D\u8AAA\u660E\u3002" }, 409);
     }
     const dup = await DB.prepare(`SELECT id FROM requests WHERE emp_id = ? AND kind = 'punch' AND date = ? AND io = ? AND status IN ('pending','approved')`).bind(emp.id, b.date, b.io).first();
@@ -8494,6 +8549,22 @@ async function adminRoutes(req, env, url, p, M, DB, b) {
   if (p === "/exceptions" && M === "GET") {
     const date = DATE_RE.test(url.searchParams.get("date") || "") ? url.searchParams.get("date") : twDate(Date.now());
     return json(await exceptionsData(env, date));
+  }
+  /* 補卡紀錄（每人每月 3 次，案場同仁；幹部不限）：某月每人已用幾次＋明細（陳軒朋 12/07：12 月從現在開始算） */
+  if (p === "/fix-stats" && M === "GET") {
+    const mo = /^[0-9]{4}-[0-9]{2}$/.test(url.searchParams.get("month") || "") ? url.searchParams.get("month") : twDate(Date.now()).slice(0, 7);
+    const rs = (await DB.prepare("SELECT r.id, r.emp_id, r.date, r.io, r.time, r.reason, r.status, r.created_ms, e.name, e.emp_no, e.site_id, e.supervisor, e.nueip_uid, e.viewer, e.active, s.name AS site FROM requests r JOIN employees e ON e.id = r.emp_id LEFT JOIN sites s ON s.id = e.site_id WHERE r.kind = 'punch' AND r.date BETWEEN ? AND ? ORDER BY r.date, r.id").bind(mo + "-01", mo + "-31").all()).results;
+    const from = fixFromMs(), by = new Map();
+    for (const r of rs) {
+      let x = by.get(r.emp_id);
+      if (!x) { x = { id: r.emp_id, name: r.name, emp_no: r.emp_no, site: r.site || "", active: r.active, sup: await supReason(DB, { id: r.emp_id, supervisor: r.supervisor, nueip_uid: r.nueip_uid, viewer: r.viewer }), used: 0, rejected: 0, before: 0, list: [] }; by.set(r.emp_id, x); }
+      const counts = r.date >= RULE_FROM || r.created_ms >= from;
+      const live = r.status === "pending" || r.status === "approved";
+      if (live && counts) x.used++; else if (live) x.before++; else x.rejected++;
+      x.list.push({ date: r.date, io: r.io, time: r.time, reason: r.reason || "", status: r.status, counts: live && counts, created: twDate(r.created_ms) + " " + twClock(r.created_ms) });
+    }
+    const people = [...by.values()].sort((a, b) => (!!a.sup - !!b.sup) || (b.used - a.used) || String(a.name).localeCompare(String(b.name), "zh-Hant"));
+    return json({ month: mo, limit: FIX_LIMIT, from: RULE_FROM, people });
   }
   if (p === "/requests" && M === "GET") {
     const st = url.searchParams.get("status") || "pending";
