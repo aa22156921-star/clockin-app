@@ -1956,7 +1956,7 @@ var ADMIN_HTML = `<!DOCTYPE html>
       </div>
       <div class="card"><table><thead><tr><th>\u5DE5\u5730</th><th>\u7D93\u7DEF\u5EA6</th><th>\u7BC4\u570D</th><th></th></tr></thead><tbody id="sRows"></tbody></table></div>
       <div class="card" id="orgCard">
-        <div class="row"><h2 style="margin:0 auto 0 0">部門架構（各部案場與主管）</h2><button id="orgAdd">＋ 新增一個部</button><button class="primary" id="orgSave">儲存</button></div>
+        <div class="row"><h2 style="margin:0 auto 0 0">部門架構（各部案場與主管）</h2><button id="orgQrAll">下載各部案場 QR（PDF，每部一份）</button><button id="orgAdd">＋ 新增一個部</button><button class="primary" id="orgSave">儲存</button></div>
         <p class="muted" style="margin:6px 0 10px">「部門案場 KPI」照這裡分部。主管用頓號分開（例：池仁貴副總、羅振瑋襄理）；案場可從下拉選單加入，按 × 移除。一個案場只會在一個部。</p>
         <div id="orgBox"></div><div class="msg" id="orgMsg"></div>
       </div>
@@ -3467,7 +3467,8 @@ var ADMIN_HTML = `<!DOCTYPE html>
       var nm = el('input'); nm.value = g.name; nm.placeholder = '部名，例：綜管一部（池仁貴副總）'; nm.style.minWidth = '240px'; nm.oninput = function () { g.name = nm.value; };
       var hd = el('input'); hd.value = g.heads.join('、'); hd.placeholder = '主管（用頓號分開）'; hd.style.cssText = 'flex:1;min-width:240px'; hd.oninput = function () { g.heads = hd.value.split(/[、,，]/).map(function (x) { return x.trim(); }).filter(Boolean); };
       var del = confirmBtn('刪除這個部', 'danger', function () { ORG.splice(gi, 1); orgRender(); });
-      r1.appendChild(nm); r1.appendChild(hd); r1.appendChild(del); c.appendChild(r1);
+      var qb2 = el('button', '下載本部 QR（PDF）'); qb2.onclick = function () { refreshBase().then(function () { deptQrPdf(g); }); };
+      r1.appendChild(nm); r1.appendChild(hd); r1.appendChild(qb2); r1.appendChild(del); c.appendChild(r1);
       var chips = el('div'); chips.style.cssText = 'margin:8px 0;line-height:2.1';
       g.sites.forEach(function (id, si) {
         var ch = el('span', sname(id), 'tag'); ch.style.marginRight = '6px';
@@ -3491,6 +3492,13 @@ var ADMIN_HTML = `<!DOCTYPE html>
     }).catch(err('orgMsg'));
   }
   $('orgAdd').onclick = function () { ORG.push({ name: '', heads: [], sites: [] }); orgRender(); };
+  $('orgQrAll').onclick = function () {
+    refreshBase().then(function () {
+      var gs = ORG.filter(function (g) { return g.sites.length && !/^總公司/.test(g.name); }), k = 0;
+      var go = function () { if (k >= gs.length) return; return deptQrPdf(gs[k++]).then(function () { return new Promise(function (r) { setTimeout(r, 800); }); }).then(go); };
+      go();
+    });
+  };
   $('orgSave').onclick = function () {
     if (ORG.some(function (g) { return !String(g.name).trim(); })) return msg('orgMsg', '每個部都要有名稱', 'err');
     api('/org', { groups: ORG }).then(function (d) { msg('orgMsg', '已儲存（' + d.groups + ' 個部）', 'ok'); orgLoad(); }).catch(err('orgMsg'));
@@ -3734,14 +3742,21 @@ var ADMIN_HTML = `<!DOCTYPE html>
   $('eQ').oninput = empFilter;
   /* 工地「QR 圖」：產生案場打卡海報 JPG，網址 /q/案場編號，掃了打開打卡頁並帶上案場（陳軒朋 12/06） */
   function sitePoster(s) {
-    loadQR().then(function () {
+    posterCanvas(s, '').then(function (c) {
+      var fn = '案場打卡QR_' + s.id + '_' + s.name + '.jpg';
+      c.toBlob(function (bl) { var a = el('a'), u = URL.createObjectURL(bl); a.href = u; a.download = fn; document.body.appendChild(a); a.click(); a.remove(); setTimeout(function () { URL.revokeObjectURL(u); }, 3e4); }, 'image/jpeg', 0.92);
+    }).catch(function (e) { alert(e.message || e); });
+  }
+  /* 案場打卡海報畫布（label＝部名，例「綜管一部」，可空白） */
+  function posterCanvas(s, label) {
+    return loadQR().then(function () {
       var url = location.origin + '/q/' + s.id, q = qrcode(0, 'M'); q.addData(url); q.make();
       var W = 1076, H = 1522, c = document.createElement('canvas'); c.width = W; c.height = H;
       var g = c.getContext('2d'), F = '"Noto Sans TC","PingFang TC","Microsoft JhengHei",sans-serif';
       g.fillStyle = '#fff'; g.fillRect(0, 0, W, H);
       g.fillStyle = '#0f766e'; g.fillRect(0, 0, W, 138);
       g.textAlign = 'center'; g.textBaseline = 'middle';
-      g.fillStyle = '#fff'; g.font = 'bold 54px ' + F; g.fillText('洪英夥伴　案場打卡', W / 2, 72);
+      g.fillStyle = '#fff'; g.font = 'bold 54px ' + F; g.fillText('洪英夥伴　案場打卡' + (label ? '　｜　' + label : ''), W / 2, 72);
       var fs = 110; g.font = 'bold ' + fs + 'px ' + F; while (g.measureText(s.name).width > W - 120 && fs > 40) { fs -= 4; g.font = 'bold ' + fs + 'px ' + F; }
       g.fillStyle = '#1F2937'; g.fillText(s.name, W / 2, 262);
       g.fillStyle = '#0f766e'; g.font = 'bold 40px ' + F; g.fillText('案場編號 #' + s.id, W / 2, 342);
@@ -3752,9 +3767,35 @@ var ADMIN_HTML = `<!DOCTYPE html>
       g.fillStyle = '#1F2937'; g.font = 'bold 62px ' + F; g.fillText('用手機相機掃這裡', W / 2, 1180);
       g.font = '40px ' + F; ['① 打開手機相機，對準上面的方塊', '② 按「上班」或「下班」', '③ 看到綠色「打卡 ✓」就完成'].forEach(function (t, i) { g.fillText(t, W / 2, 1262 + i * 60); });
       g.fillStyle = '#6b7280'; g.font = '24px ' + F; g.fillText(Number(s.lat).toFixed(6) + ', ' + Number(s.lng).toFixed(6) + '　｜　' + url, W / 2, 1470);
-      var fn = '案場打卡QR_' + s.id + '_' + s.name + '.jpg';
-      c.toBlob(function (bl) { var a = el('a'), u = URL.createObjectURL(bl); a.href = u; a.download = fn; document.body.appendChild(a); a.click(); a.remove(); setTimeout(function () { URL.revokeObjectURL(u); }, 3e4); }, 'image/jpeg', 0.92);
-    }).catch(function (e) { alert(e.message || e); });
+      return c;
+    });
+  }
+  /* 各部案場 QR 一次下載成 PDF（一頁一個案場，A4）；同名案場只出一張，挑有人員的那個編號（陳軒朋 12/07） */
+  function loadJsPDF() {
+    if (window.jspdf) return Promise.resolve();
+    return new Promise(function (res, rej) { var sc = document.createElement('script'); sc.src = 'https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js'; sc.onload = res; sc.onerror = function () { rej(new Error('PDF 元件載入失敗，請檢查網路')); }; document.head.appendChild(sc); });
+  }
+  function deptSites(g) {
+    var nk = function (n) { return String(n || '').replace(/（[^）]*）|[(][^)]*[)]/g, '').replace(/[ 　\t]+/g, '').replace(/(公寓大廈|管理委員會|社區|大廈|大樓)$/, '').toLowerCase(); };
+    var cnt = {}; (EMPS || []).forEach(function (e) { if (e.active && e.site_id) cnt[e.site_id] = (cnt[e.site_id] || 0) + 1; });
+    var best = {};
+    g.sites.forEach(function (id) { var x = SITES.filter(function (z) { return z.id === id && z.active !== 0; })[0]; if (!x) return; var k = nk(x.name), cur = best[k];
+      if (!cur || (cnt[x.id] || 0) > (cnt[cur.id] || 0) || ((cnt[x.id] || 0) === (cnt[cur.id] || 0) && x.id < cur.id)) best[k] = x; });
+    return Object.keys(best).map(function (k) { return best[k]; }).sort(function (a, b) { return a.id - b.id; });
+  }
+  function deptQrPdf(g, done) {
+    var label = String(g.name || '').replace(/（.*$/, ''), list = deptSites(g);
+    if (!list.length) { msg('orgMsg', label + ' 沒有可產生 QR 的案場', 'err'); return Promise.resolve(); }
+    msg('orgMsg', '產生 ' + label + ' QR（' + list.length + ' 張）中…');
+    return loadJsPDF().then(function () {
+      var doc = new window.jspdf.jsPDF({ unit: 'mm', format: 'a4', orientation: 'portrait' }), i = 0;
+      var next = function () {
+        if (i >= list.length) { doc.save(label + '_案場打卡QR.pdf'); msg('orgMsg', label + ' 完成（' + list.length + ' 張）', 'ok'); return Promise.resolve(); }
+        var s = list[i++];
+        return posterCanvas(s, label).then(function (c) { if (i > 1) doc.addPage(); doc.addImage(c.toDataURL('image/jpeg', 0.9), 'JPEG', 5, 5, 200, 283); return next(); });
+      };
+      return next();
+    }).catch(function (e) { msg('orgMsg', e.message || String(e), 'err'); });
   }
   function svgQR(text, box) { var q = qrcode(0, 'M'); q.addData(text); q.make(); box.innerHTML = q.createSvgTag({ cellSize: 10, margin: 3, scalable: true }); var s = box.querySelector('svg'); s.style.width = '100%'; s.style.height = 'auto'; return q; }
   $('qrBtn').onclick = function () {
