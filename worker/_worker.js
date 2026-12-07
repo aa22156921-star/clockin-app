@@ -1018,6 +1018,17 @@ if (/\\bLine\\//i.test(navigator.userAgent) && location.search.indexOf('openExte
   // \u52A0\u73ED\u7533\u8ACB
   function otHint() { var a = $('otT1').value, b = $('otT2').value; if (!a || !b) { $('otHint').textContent = ''; return; } var m = (+b.slice(0, 2) * 60 + +b.slice(3) - (+a.slice(0, 2) * 60 + +a.slice(3)) + 1440) % 1440; $('otHint').textContent = m ? '\u5171 ' + Math.round(m / 6) / 10 + ' \u5C0F\u6642' + (b <= a ? '\uFF08\u5230\u9694\u5929\uFF09' : '') : ''; }
   $('otT1').onchange = otHint; $('otT2').onchange = otHint;
+  /* 內勤超過 9 小時沒申請加班：下班後請本人選擇（陳軒朋 12/08） */
+  function otAskShow(x) {
+    var ov = el('div'); ov.style.cssText = 'position:fixed;inset:0;z-index:90;background:rgba(0,0,0,.55);display:flex;align-items:center;justify-content:center;padding:16px;box-sizing:border-box';
+    var bx = el('div', '', 'card'); bx.style.cssText = 'max-width:420px;width:100%;background:#fff;color:#1c2421';
+    bx.appendChild(el('h2', '今天超過 ' + x.hours + ' 小時'));
+    bx.appendChild(el('div', x.in + ' 上班，多了 ' + x.over + ' 分鐘，今天沒有加班申請。加班要申請核准才算，請選一個：', 'muted'));
+    var go = function (c) { api('/api/ot-choice', { method: 'POST', body: JSON.stringify({ choice: c, date: x.date }) }).then(function () { ov.remove(); if (c === 'company') $('btnOt').click(); }).catch(function () { ov.remove(); }); };
+    var b1 = el('button', '個人因素留下（不算加班）'), b2 = el('button', '公司交辦，補申請加班', 'main'); b1.style.marginTop = '12px'; b2.style.cssText = 'margin-top:8px;color:#fff';
+    b1.onclick = function () { go('personal'); }; b2.onclick = function () { go('company'); };
+    bx.appendChild(b1); bx.appendChild(b2); ov.appendChild(bx); document.body.appendChild(ov);
+  }
   $('btnOt').onclick = function () {
     var t = new Date(now() + 8 * 3600e3); $('otDate').value = t.toISOString().slice(0, 10); $('otT1').value = '09:00'; $('otT2').value = '18:00'; $('otNote').value = ''; $('otMsg').textContent = ''; otHint();
     show('vOt'); window.scrollTo(0, 0);
@@ -1363,6 +1374,7 @@ if (/\\bLine\\//i.test(navigator.userAgent) && location.search.indexOf('openExte
           if (!d.located) return setStatus('warn', kl + '\u672A\u8A08\u5165', t.hm + '\u3000\u6C92\u6709\u5B9A\u4F4D\uFF0C\u8ACB\u958B\u555F\u5B9A\u4F4D\u518D\u6309\u4E00\u6B21');
           if (!d.at && !roamer) return setStatus('warn', kl + '\u672A\u8A08\u5165', t.hm + '\u3000\u4E0D\u5728\u6848\u5834\u7BC4\u570D\uFF0C\u8ACB\u5230\u6848\u5834\u518D\u6309\u4E00\u6B21\uFF08\u6216\u7533\u8ACB\u88DC\u5361\uFF09');
           if (d.kind === 'in' && d.odd) return setStatus('warn', kl + '\u6253\u5361 \u2713', t.hm + (d.at ? '\u3000' + d.at.name : '') + '\u3000上班時間不在正常時段（保全最晚 9 點／晚上 9 點上班），請按「問題反映」說明原因');
+          if (d.kind === 'out' && d.otAsk) otAskShow(d.otAsk);
           if (d.kind === 'out' && d.duty && d.duty.short > 0) return setStatus('warn', kl + '\u6253\u5361 \u2713', t.hm + (d.at ? '\u3000' + d.at.name : '') + '\u3000' + d.duty.in + ' 上班，未滿 ' + d.duty.hours + ' 小時（差 ' + d.duty.short + ' 分），會記早退；同案場有人接班、提早 30 分內不算');
           return setStatus('ok', kl + '\u6253\u5361 \u2713', t.hm + (d.at ? '\u3000' + d.at.name : '') + '\u3000' + pick(CHEER[d.kind])); }
         // \u55AE\u7D14\u6253\u958B App\uFF1A\u53EA\u5728\u5F8C\u53F0\u7559\u5B9A\u4F4D\uFF0C\u4E0D\u7B97\u6253\u5361\uFF0C\u524D\u53F0\u4E0D\u986F\u793A\u5B9A\u4F4D\u7D00\u9304
@@ -6437,6 +6449,15 @@ async function attMonth(env, month, scope) {
         if (d.E <= d.T)
           e0 += 864e5;
         if (HRd) e0 = pin.ms + HRd * 36e5;
+        /* 內勤超過 9 小時（otAfter）沒申請加班：列今日異常（只記錄），附本人聲明（陳軒朋 12/08） */
+        if (HRd && DR.role === "office") {
+          const R2 = await dutyRules(DB), lim2 = (+R2.office.otAfter || 9) * 60, lo = Math.max(0, ...outs.concat(nOuts).filter((ms) => ms > pin.ms && ms <= pin.ms + 20 * 36e5));
+          if (lo && Math.round((lo - pin.ms) / 6e4) > lim2 + 5 && !(await DB.prepare("SELECT 1 FROM requests WHERE emp_id = ? AND kind = 'ot' AND status IN ('pending','approved') AND date = ?").bind(e.id, d.date).first())) {
+            let dc = null;
+            try { await DB.prepare(OT_DECL_SQL).run(); dc = await DB.prepare("SELECT choice FROM ot_decl WHERE emp_id = ? AND date = ? ORDER BY id DESC LIMIT 1").bind(e.id, d.date).first(); } catch (x) {}
+            push({ verdict: "超過 " + lim2 / 60 + " 小時未申請加班", kind: "info", minutes: Math.round((lo - pin.ms) / 6e4) - lim2, mark: dc ? (dc.choice === "personal" ? "本人聲明：個人因素留下，不算加班" : "本人聲明：公司交辦，請補加班申請") : "本人沒有聲明，請主管確認、提醒準時下班", note: "上班 " + twClock(pin.ms) + "、下班 " + twClock(lo), amount: null });
+          }
+        }
         let hoName = null;
         const eLbl = HRd ? "上班 " + twClock(pin.ms) + "，做滿 " + HRd + " 小時應到 " + twClock(e0) : "\u4E0B\u73ED\u6642\u9593 " + d.E;
         let outList = outs.filter((ms) => ms > pin.ms && ms <= e0 + 6 * 36e5);
@@ -8620,6 +8641,7 @@ async function apiPing(req, env) {
     distance,
     inRange,
     duty: kind === "out" ? await dutyShort(env.DB, emp, now) : null,
+    otAsk: kind === "out" ? await otAskOf(env.DB, emp, now).catch(() => null) : null,
     odd: kind === "in" ? await (async () => { const D = await dutyOf(env.DB, emp).catch(() => null); return D && D.starts && twDate(now) >= DUTY_FROM && !dutyStartOkR(D, twClock(now)) ? twClock(now) : null; })() : null,
     last: await lastPunch(env, emp, sites, now)
   });
@@ -8689,6 +8711,33 @@ async function dutyOf(DB, emp) {
 }
 __name(dutyOf, "dutyOf");
 var dutyWeekend = /* @__PURE__ */ __name((D, date) => !!(D && D.weekdays && [0, 6].includes((/* @__PURE__ */ new Date(date + "T00:00:00Z")).getUTCDay())), "dutyWeekend");
+/* 內勤超過 9 小時（otAfter）又沒有加班申請：下班後請本人選「個人因素留下（不算加班）」或「公司交辦，補申請加班」，存 ot_decl 當證據（陳軒朋 12/08 同意） */
+var OT_DECL_SQL = "CREATE TABLE IF NOT EXISTS ot_decl (id INTEGER PRIMARY KEY AUTOINCREMENT, emp_id INTEGER NOT NULL, date TEXT NOT NULL, out_ms INTEGER, choice TEXT NOT NULL, created_ms INTEGER NOT NULL)";
+async function otAskOf(DB, emp, now) {
+  const D = await dutyOf(DB, emp);
+  if (!D || D.role !== "office") return null;
+  const R = await dutyRules(DB), lim = (+R.office.otAfter || 9) * 60;
+  const pin = await DB.prepare("SELECT ms FROM pings WHERE emp_id = ? AND kind = 'in' AND ms >= ? AND ms < ? ORDER BY ms DESC LIMIT 1").bind(emp.id, now - 20 * 36e5, now).first();
+  if (!pin) return null;
+  const worked = Math.round((now - pin.ms) / 6e4), date = twDate(pin.ms);
+  if (worked <= lim + 5) return null;
+  const ot = await DB.prepare("SELECT 1 FROM requests WHERE emp_id = ? AND kind = 'ot' AND status IN ('pending','approved') AND date = ?").bind(emp.id, date).first();
+  if (ot) return null;
+  return { date, over: worked - lim, hours: lim / 60, in: twClock(pin.ms) };
+}
+__name(otAskOf, "otAskOf");
+async function apiOtChoice(req, env) {
+  const emp = await currentEmployee(req, env);
+  if (!emp || !emp.active) return json({ error: "請先綁定" }, 401);
+  const b = await body(req) || {}, choice = b.choice === "company" ? "company" : b.choice === "personal" ? "personal" : "";
+  if (!choice || !DATE_RE.test(b.date || "")) return json({ error: "資料格式錯誤" }, 400);
+  await env.DB.prepare(OT_DECL_SQL).run();
+  const out = await env.DB.prepare("SELECT MAX(ms) AS ms FROM pings WHERE emp_id = ? AND kind = 'out'").bind(emp.id).first();
+  await env.DB.prepare("INSERT INTO ot_decl (emp_id, date, out_ms, choice, created_ms) VALUES (?, ?, ?, ?, ?)").bind(emp.id, b.date, out && out.ms || null, choice, Date.now()).run();
+  await audit(env, emp.name, "超過工時聲明", b.date + "｜" + (choice === "personal" ? "個人因素留下，不算加班" : "公司交辦，補申請加班"));
+  return json({ ok: true });
+}
+__name(apiOtChoice, "apiOtChoice");
 async function dutyShort(DB, emp, now) {
   try {
     const R = await dutyRules(DB);
@@ -10567,6 +10616,8 @@ var worker_default = {
         return apiBoss(req, env, url);
       if (p === "/api/notices")
         return apiNotices(req, env);
+      if (p === "/api/ot-choice" && M === "POST")
+        return apiOtChoice(req, env);
       if (p === "/api/msg" || p.startsWith("/api/msg/"))
         return apiMsg(req, env, url);
       if (p.startsWith("/api/admin/"))
