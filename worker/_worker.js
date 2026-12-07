@@ -1486,7 +1486,7 @@ if (/\\bLine\\//i.test(navigator.userAgent) && location.search.indexOf('openExte
 <div id="news" role="status" aria-live="polite"></div>
 <script>
 (function () {
-  var NEWS = { id: "2026-12-02a", times: 2, lines: ["\u4ECB\u9762\u66F4\u65B0", "\u9996\u9801\u56DE\u5230\u539F\u672C\u7684\u529F\u80FD\u9801\uFF0C\u540D\u7A31\u6539\u56DE\u300C\u6D2A\u82F1\u5925\u4F34 \u00D7 \u4EBA\u6613\u7CFB\u7D71\u300D", "\u4E0A\u73ED\u4E00\u5929\u53EA\u8A18\u7B2C\u4E00\u6B21\uFF0C\u8981\u5148\u6253\u4E0B\u73ED\u624D\u80FD\u518D\u6253\u4E0A\u73ED", "\u8981\u5728\u6848\u5834\u6253\u5361\u624D\u6703\u8A18\u9304\uFF0C\u4E0D\u5728\u6848\u5834\u8ACB\u6309\u300C\u88DC\u5361\u300D", "\u60F3\u7528\u6253\u5361\u9418\uFF1A\u6309\u5DE6\u4E0A\u89D2\u300C\u6253\u5361\u9418\u300D\u5207\u63DB"] };
+  var NEWS = { id: "2026-12-07a", times: 3, lines: ["介面更新（12/7）", "補卡每月最多 3 次：從 12/8 起，只算補 12/8 以後日期的（回補 12/7 以前的不算）", "主頁「補卡」按鈕下面會顯示本月還剩幾次", "通知收成一條：未讀／已讀，點開才看內容", "換手機重新登入：姓名＋身分證後三碼就可以"] };
   function get(k) { try { return localStorage.getItem(k); } catch (e) { return null; } }
   function set(k, v) { try { localStorage.setItem(k, v); } catch (e) {} }
   var seen = (get('news_seen') || '').split('|'), cnt = seen[0] === NEWS.id ? (+seen[1] || 0) : 0;
@@ -2567,13 +2567,15 @@ var ADMIN_HTML = `<!DOCTYPE html>
         td(tr, x.site || '—');
         var uc = td(tr, x.sup ? '幹部不限' : x.used + ' / ' + d.limit); if (!x.sup && x.used >= d.limit) { uc.style.color = 'var(--bad)'; uc.style.fontWeight = '700'; }
         td(tr, x.sup ? '—' : String(Math.max(0, d.limit - x.used)));
-        var dt = el('details'), sm = el('summary', x.list.length + ' 筆' + (x.rejected ? '（退回 ' + x.rejected + '）' : '') + (x.before ? '（補 12/7 以前 ' + x.before + ' 筆，不算）' : '')); sm.style.cursor = 'pointer'; dt.appendChild(sm);
+        var dt = el('details'), sm = el('summary', x.list.length + ' 筆' + (x.rejected ? '（退回 ' + x.rejected + '）' : '') + (x.before ? '（不算 ' + x.before + ' 筆：補 12/7 以前或重置前）' : '')); sm.style.cursor = 'pointer'; dt.appendChild(sm);
         x.list.forEach(function (r) {
           var st = r.status === 'approved' ? '已核准' : r.status === 'pending' ? '待核准' : r.status === 'rejected' ? '退回' : r.status;
           var ln = el('div', r.date.slice(5) + ' ' + (r.io === 'in' ? '上班' : '下班') + ' ' + (r.time || '') + '｜' + st + (r.counts ? '' : '（不算）') + '｜' + r.reason + '｜送出 ' + r.created);
           ln.style.cssText = 'font-size:13px;white-space:normal'; if (!r.counts) ln.style.color = 'var(--muted)'; dt.appendChild(ln);
         });
         var dc = td(tr, ''); dc.style.whiteSpace = 'normal'; dc.appendChild(dt);
+        if (x.reset) dc.appendChild(el('div', '已重置：' + x.reset, 'muted'));
+        if (!x.sup) { var rb = el('button', '重置額度', 'sm'); rb.style.marginTop = '4px'; rb.onclick = function () { if (!confirm('把「' + x.name + '」' + d.month + ' 的補卡額度重置成 0／' + d.limit + '？')) return; api('/fix-reset', { id: x.id, month: d.month }).then(function () { fxLoad(); }).catch(function (e) { alert(e.message || e); }); }; dc.appendChild(rb); }
         tb.appendChild(tr);
       });
     }).catch(function (e) { $('fxMsg').textContent = e.message || String(e); });
@@ -4458,6 +4460,7 @@ async function ensureSchema(env) {
     env.DB.prepare(`CREATE TABLE IF NOT EXISTS employees (id INTEGER PRIMARY KEY AUTOINCREMENT, name TEXT NOT NULL UNIQUE, site_id INTEGER,
       active INTEGER NOT NULL DEFAULT 1, reg_code TEXT NOT NULL, device_hash TEXT, bound_at TEXT, bound_ua TEXT, consent_at TEXT, created_at TEXT NOT NULL)`),
     env.DB.prepare(`CREATE TABLE IF NOT EXISTS shifts (code TEXT PRIMARY KEY, name TEXT NOT NULL, start TEXT NOT NULL, end TEXT NOT NULL)`),
+    env.DB.prepare(`CREATE TABLE IF NOT EXISTS fix_reset (emp_id INTEGER NOT NULL, month TEXT NOT NULL, ms INTEGER NOT NULL, by TEXT)`),
     env.DB.prepare(`CREATE TABLE IF NOT EXISTS schedule (emp_id INTEGER NOT NULL, date TEXT NOT NULL, shift_code TEXT NOT NULL, site_id INTEGER,
       PRIMARY KEY (emp_id, date))`),
     env.DB.prepare(`CREATE TABLE IF NOT EXISTS pings (id INTEGER PRIMARY KEY AUTOINCREMENT, emp_id INTEGER NOT NULL, ms INTEGER NOT NULL,
@@ -5948,7 +5951,7 @@ var FIX_LIMIT = 3, FIX_FROM = "2026-12-08";
 var fixFromMs = /* @__PURE__ */ __name(() => twMs(FIX_FROM, "00:00"), "fixFromMs");
 async function fixUsed(DB, empId, date) {
   const m0 = date.slice(0, 8) + "01", m1 = date.slice(0, 8) + "31";
-  const r = await DB.prepare("SELECT COUNT(*) AS n FROM requests WHERE emp_id = ? AND kind = 'punch' AND status IN ('pending','approved') AND date BETWEEN ? AND ? AND date >= ?").bind(empId, m0, m1, FIX_FROM).first();
+  const r = await DB.prepare("SELECT COUNT(*) AS n FROM requests WHERE emp_id = ? AND kind = 'punch' AND status IN ('pending','approved') AND date BETWEEN ? AND ? AND date >= ? AND created_ms > COALESCE((SELECT MAX(ms) FROM fix_reset WHERE emp_id = ? AND month = ?), 0)").bind(empId, m0, m1, FIX_FROM, empId, date.slice(0, 7)).first();
   return r ? r.n : 0;
 }
 __name(fixUsed, "fixUsed");
@@ -7807,9 +7810,10 @@ async function apiDept(req, env, url) {
   /* 本月補卡（只算現場同仁） */
   const mo = twDate(Date.now()).slice(0, 7), sites = JSON.stringify(g.sites || []);
   const fr = (await DB.prepare("SELECT r.emp_id, e.name, e.emp_no, e.supervisor, e.nueip_uid, e.viewer, s.name AS site, r.date, r.status, r.created_ms FROM requests r JOIN employees e ON e.id = r.emp_id LEFT JOIN sites s ON s.id = e.site_id WHERE r.kind = 'punch' AND r.date BETWEEN ? AND ? AND e.active = 1 AND e.site_id IN (SELECT value FROM json_each(?))").bind(mo + "-01", mo + "-31", sites).all()).results;
-  const by = new Map(), from = fixFromMs();
+  const by = new Map(), rsm = new Map();
+  try { for (const x of (await DB.prepare("SELECT emp_id, MAX(ms) AS ms FROM fix_reset WHERE month = ? GROUP BY emp_id").bind(mo).all()).results) rsm.set(x.emp_id, x.ms); } catch (e) {}
   for (const r of fr) {
-    if (!(r.status === "pending" || r.status === "approved") || !(r.date >= FIX_FROM)) continue;
+    if (!(r.status === "pending" || r.status === "approved") || !(r.date >= FIX_FROM) || r.created_ms <= (rsm.get(r.emp_id) || 0)) continue;
     let x = by.get(r.emp_id);
     if (!x) { if (await supReason(DB, { id: r.emp_id, supervisor: r.supervisor, nueip_uid: r.nueip_uid, viewer: r.viewer })) continue; x = { name: r.name, site: r.site || "", used: 0 }; by.set(r.emp_id, x); }
     x.used++;
@@ -8793,6 +8797,7 @@ var ADMIN_ACTION = {
   "/al-lookup": "查詢特休",
   "/org": "修改部門架構",
   "/bind-cfg": "修改員工登入方式",
+  "/fix-reset": "重置補卡額度",
   "/sites/bulk": "\u6279\u6B21\u532F\u5165\u5DE5\u5730",
   "/sites/delete": "\u522A\u9664\u5DE5\u5730",
   "/employees": "\u65B0\u589E\u54E1\u5DE5",
@@ -9085,17 +9090,28 @@ async function adminRoutes(req, env, url, p, M, DB, b) {
   if (p === "/fix-stats" && M === "GET") {
     const mo = /^[0-9]{4}-[0-9]{2}$/.test(url.searchParams.get("month") || "") ? url.searchParams.get("month") : twDate(Date.now()).slice(0, 7);
     const rs = (await DB.prepare("SELECT r.id, r.emp_id, r.date, r.io, r.time, r.reason, r.status, r.created_ms, e.name, e.emp_no, e.site_id, e.supervisor, e.nueip_uid, e.viewer, e.active, s.name AS site FROM requests r JOIN employees e ON e.id = r.emp_id LEFT JOIN sites s ON s.id = e.site_id WHERE r.kind = 'punch' AND r.date BETWEEN ? AND ? ORDER BY r.date, r.id").bind(mo + "-01", mo + "-31").all()).results;
-    const from = fixFromMs(), by = new Map();
+    const from = fixFromMs(), by = new Map(), rsMap = new Map();
+    try { for (const x of (await DB.prepare("SELECT emp_id, MAX(ms) AS ms FROM fix_reset WHERE month = ? GROUP BY emp_id").bind(mo).all()).results) rsMap.set(x.emp_id, x.ms); } catch (e) {}
     for (const r of rs) {
       let x = by.get(r.emp_id);
       if (!x) { x = { id: r.emp_id, name: r.name, emp_no: r.emp_no, site: r.site || "", active: r.active, sup: await supReason(DB, { id: r.emp_id, supervisor: r.supervisor, nueip_uid: r.nueip_uid, viewer: r.viewer }), used: 0, rejected: 0, before: 0, list: [] }; by.set(r.emp_id, x); }
-      const counts = r.date >= FIX_FROM;
+      const counts = r.date >= FIX_FROM && r.created_ms > (rsMap.get(r.emp_id) || 0);
       const live = r.status === "pending" || r.status === "approved";
       if (live && counts) x.used++; else if (live) x.before++; else x.rejected++;
+      if (rsMap.get(r.emp_id)) x.reset = twDate(rsMap.get(r.emp_id)).slice(5) + " " + twClock(rsMap.get(r.emp_id));
       x.list.push({ date: r.date, io: r.io, time: r.time, reason: r.reason || "", status: r.status, counts: live && counts, created: twDate(r.created_ms) + " " + twClock(r.created_ms) });
     }
     const people = [...by.values()].sort((a, b) => (!!a.sup - !!b.sup) || (b.used - a.used) || String(a.name).localeCompare(String(b.name), "zh-Hant"));
     return json({ month: mo, limit: FIX_LIMIT, from: FIX_FROM, people });
+  }
+  /* 重置某人某月的補卡額度：之前用掉的次數歸零重新算（陳軒朋 12/07） */
+  if (p === "/fix-reset" && M === "POST") {
+    const id = Number(b.id) || 0, mo = /^[0-9]{4}-[0-9]{2}$/.test(b.month || "") ? b.month : twDate(Date.now()).slice(0, 7);
+    const e = await DB.prepare("SELECT name FROM employees WHERE id = ?").bind(id).first();
+    if (!e) return json({ error: "找不到這個人" }, 404);
+    await DB.prepare("INSERT INTO fix_reset (emp_id, month, ms, by) VALUES (?, ?, ?, '管理員')").bind(id, mo, Date.now()).run();
+    await audit(env, "管理員", "重置補卡額度", e.name + "｜" + mo);
+    return json({ ok: true });
   }
   if (p === "/requests" && M === "GET") {
     const st = url.searchParams.get("status") || "pending";
