@@ -898,7 +898,7 @@ if (/\\bLine\\//i.test(navigator.userAgent) && location.search.indexOf('openExte
       $('fGo').disabled = false;
       if (d.error) { $('fMsg').className = 'msg big err'; $('fMsg').textContent = d.error; return; }
       if (d.rejected) { $('fMsg').className = 'msg big err'; $('fMsg').textContent = '\u5DF2\u9000\u56DE\uFF1A' + d.message; loadMy(); return; }
-      $('fMsg').textContent = '\u5DF2\u9001\u51FA \u2713 \u7B49\u4E3B\u7BA1\u6838\u51C6'; setTimeout(function () { show('vMain'); loadMy(); }, 1200);
+      $('fMsg').textContent = '\u5DF2\u9001\u51FA \u2713 \u7B49\u4E3B\u7BA1\u6838\u51C6' + (d.fix ? '（本月剩 ' + d.fix.left + ' 次）' : ''); setTimeout(function () { show('vMain'); loadMy(); }, d.fix ? 2500 : 1200);
     }).catch(function () { $('fGo').disabled = false; $('fMsg').className = 'msg big err'; $('fMsg').textContent = '\u7DB2\u8DEF\u932F\u8AA4\uFF0C\u8ACB\u518D\u6309\u4E00\u6B21'; });
   };
 
@@ -6343,6 +6343,7 @@ async function apiRequest(req, env) {
   if (!b)
     return json({ error: "\u8CC7\u6599\u683C\u5F0F\u932F\u8AA4" }, 400);
   const today = twDate(Date.now()), DB = env.DB;
+  let fixInfo = null;
   const reason = String(b.reason || "").trim().slice(0, 200);
   const loc = isNum(b.lat) && isNum(b.lng) ? [b.lat, b.lng, isNum(b.acc) ? b.acc : null] : [null, null, null];
   if (b.kind === "punch") {
@@ -6391,6 +6392,12 @@ async function apiRequest(req, env) {
       const msg = (sc.verdict === "abusive" ? "\u3010\u4E0D\u7576\u8A00\u8A9E\u3011" : "\u3010\u7406\u7531\u4E0D\u6210\u7ACB\u3011") + (sc.reply || (sc.verdict === "abusive" ? "\u7533\u8ACB\u5167\u5BB9\u542B\u4E0D\u7576\u8A00\u8A9E\uFF0C\u5DF2\u9000\u56DE\u4E26\u7559\u5B58\u7D00\u9304\uFF0C\u8ACB\u9075\u5B88\u516C\u53F8\u5DE5\u4F5C\u898F\u5247\u3002" : "\u9019\u500B\u7406\u7531\u7121\u6CD5\u4F5C\u70BA\u88DC\u5361\u4F9D\u64DA\uFF0C\u8ACB\u9644\u4E0A\u5BE6\u969B\u539F\u56E0\u91CD\u65B0\u7533\u8ACB\u3002"));
       await decide(env, last.id, false, msg, SCREEN_ACTOR);
       return json({ ok: true, rejected: true, message: msg });
+    }
+    /* 每補卡一次，系統發通知告訴本人剩幾次（陳軒朋 12/07）；幹部不限、不發 */
+    if (Date.now() >= fixFromMs() && !await supReason(DB, emp)) {
+      const used = await fixUsed(DB, emp.id, b.date), left = Math.max(0, FIX_LIMIT - used), mo = +b.date.slice(5, 7);
+      fixInfo = { used, left, limit: FIX_LIMIT };
+      await DB.prepare("INSERT INTO admin_notices (ms, title, body, to_emp_nos, source, read_json) VALUES (?, ?, ?, ?, ?, '{}')").bind(Date.now(), "補卡已送出：" + mo + " 月剩 " + left + " 次", b.date.slice(5) + " " + (b.io === "in" ? "上班" : "下班") + " " + b.time + " 補卡已送出，等主管核准。\n" + mo + " 月補卡已用 " + used + "／" + FIX_LIMIT + " 次，剩 " + left + " 次" + (left ? "" : "，這個月不能再補卡") + "。每月 1 號重新計算；被退回的不算。", msgKey(emp), "補卡次數#" + emp.id).run().catch(() => {});
     }
   } else if (b.kind === "leave") {
     const to = b.date_to || b.date;
@@ -6454,7 +6461,7 @@ async function apiRequest(req, env) {
   } else
     return json({ error: "\u4E0D\u652F\u63F4\u7684\u7533\u8ACB" }, 400);
   await audit(env, emp.name, "\u9001\u51FA" + KIND_NAME[b.kind], b.kind === "punch" ? b.date + " " + (b.io === "in" ? "\u4E0A\u73ED" : "\u4E0B\u73ED") + " " + b.time : b.kind === "ot" ? b.date + " " + b.time + "\u2013" + b.time_to + " \u52A0\u73ED" : b.leave_type + " " + b.date + "\uFF5E" + (b.date_to || b.date));
-  return json({ ok: true });
+  return json(fixInfo ? { ok: true, fix: fixInfo } : { ok: true });
 }
 __name(apiRequest, "apiRequest");
 async function apiRequestCancel(req, env) {
