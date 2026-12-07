@@ -1891,7 +1891,7 @@ var ADMIN_HTML = `<!DOCTYPE html>
         <div class="row"><b style="font-size:16px">\u6838\u7B97\u540D\u518A</b>
           <label>\u52A0\u5165\u4EBA\u54E1<input id="pcAddName" placeholder="\u59D3\u540D" size="8" list="pcNames"></label><datalist id="pcNames"></datalist>
           <button class="sm" id="pcAdd">\u52A0\u5165</button><button class="primary sm" id="pcSync">\u5F9E\u6253\u5361\u5E36\u5165\u51FA\u52E4</button><span class="muted" id="pcMsg">\u672C\u85AA\u3001\u52A0\u7D66\u53D6\u81EA\u85AA\u8CC7\u7D1A\u8DDD\uFF1B\u6838\u7B97\u65E5\u6578\u9810\u8A2D\u7528\u6253\u5361\u51FA\u52E4\uFF08\u6B63\u5E38\uFF0B\u7F3A\u5361\u5929\u6578\uFF09\uFF0C\u6709\u624B\u586B\u5C31\u4EE5\u624B\u586B\u70BA\u6E96\u3002</span></div>
-        <div class="scroll" style="margin-top:8px"><table><thead><tr><th>\u59D3\u540D</th><th>\u90E8\u9580\uFF0F\u6848\u5834</th><th>\u8077\u7A31</th><th>\u672C\u85AA</th><th>\u65E5\u85AA</th><th>\u52A0\u7D66\u5408\u8A08</th><th>\u6392\u73ED</th><th>\u6253\u5361\u51FA\u52E4</th><th>\u8ACB\u5047</th><th>\u6838\u7B97\u65E5\u6578</th><th>\u6838\u7B97\u898F\u5247</th><th>\u6838\u7B97\u7D50\u679C\uFF08\u61C9\u767C\uFF09</th><th>勞保級距</th><th>勞保自付</th><th>健保自付</th><th>勞退自提</th><th>實發（應發−勞健保）</th><th></th></tr></thead><tbody id="pyCRows"></tbody></table></div>
+        <details id="pyDeptBox" open style="margin-top:8px"><summary style="cursor:pointer;font-weight:700">各部門合計（點部門名稱只看那個部門的個人明細）</summary><div class="scroll" id="pyDeptSum"></div></details><div class="scroll" style="margin-top:8px"><table><thead><tr><th>\u59D3\u540D</th><th>\u90E8\u9580\uFF0F\u6848\u5834</th><th>\u8077\u7A31</th><th>\u672C\u85AA</th><th>\u65E5\u85AA</th><th>\u52A0\u7D66\u5408\u8A08</th><th>\u6392\u73ED</th><th>\u6253\u5361\u51FA\u52E4</th><th>\u8ACB\u5047</th><th>\u6838\u7B97\u65E5\u6578</th><th>\u6838\u7B97\u898F\u5247</th><th>\u6838\u7B97\u7D50\u679C\uFF08\u61C9\u767C\uFF09</th><th>勞保級距</th><th>勞保自付</th><th>健保自付</th><th>勞退自提</th><th>實發（應發−勞健保）</th><th></th></tr></thead><tbody id="pyCRows"></tbody></table></div>
       </div>
       <div class="card" id="pyLevelCard"><div class="scroll"><table><thead><tr><th>\u59D3\u540D</th><th>\u90E8\u9580\uFF0F\u6848\u5834</th><th>\u8077\u7A31</th><th>\u72C0\u614B</th><th>\u672C\u85AA</th><th>\u65E5\u85AA</th><th>\u8077\u52D9\u52A0\u7D66</th><th>\u5168\u52E4</th><th>\u7E3E\u6548</th><th>\u4F19\u98DF\uFF0F\u5176\u4ED6</th><th>\u4E0A\u73ED\u65E5\u6578</th><th>\u5BE6\u9818</th><th>\u52DE\u4FDD\u7D1A\u8DDD</th><th>\u5099\u8A3B</th></tr></thead><tbody id="pyRows"></tbody></table></div></div>
     </section>
@@ -2873,7 +2873,29 @@ var ADMIN_HTML = `<!DOCTYPE html>
     PY_LIST.forEach(function (r) { var ru = ruleById(ASSIGN[akey(r)]); if (!ru) { unset++; return; } var x = pyCalc(effRow(r), ru); if (x.err) bad++; else { ok++; sum += x.amt; var o = insCalc(r); if (o.miss) noG++; else ins += o.labor + o.health + o.pension; } });
     pyStats([['\u540D\u518A\u4EBA\u6578', PY_LIST.length], ['\u5DF2\u7B97\u51FA', ok], ['\u5F85\u8A2D\u5B9A\u898F\u5247', unset], ['\u7F3A\u8CC7\u6599', bad], ['\u61C9\u767C\u5408\u8A08', pyMoney(Math.round(sum))], ['勞健保自付合計', pyMoney(ins)], ['實發合計', pyMoney(Math.round(sum - ins))], ['缺勞保級距', noG]]);
   }
+  /* 結算對應部門、對應個人（陳軒朋 12/08）：各部門人數、應發、勞健保、實發、缺資料；點部門＝篩選下面的個人明細 */
+  function calcDeptSum() {
+    var box = $('pyDeptSum'); if (!box) return; box.innerHTML = '';
+    var q = $('pyQ').value.trim(), stv = $('pyStatus').value, G = {}, order = [];
+    CALC.filter(function (r) { return (!stv || r.status === stv) && (!q || (r.name + (r.title || '')).indexOf(q) >= 0); }).forEach(function (r) {
+      var k = r.dept || '（未填部門）'; if (!G[k]) { G[k] = { n: 0, ok: 0, bad: 0, pay: 0, ins: 0, noG: 0 }; order.push(k); } var g = G[k]; g.n++;
+      var ru = ruleById(ASSIGN[akey(r)]); if (!ru) { g.bad++; return; } var x = pyCalc(effRow(r), ru); if (x.err) { g.bad++; return; }
+      g.ok++; g.pay += x.amt; var o = insCalc(r); if (o.miss) g.noG++; else g.ins += o.labor + o.health + o.pension;
+    });
+    order.sort(function (a, b) { return a.localeCompare(b, 'zh-Hant'); });
+    var t = el('table'), h = el('tr'); ['部門／案場', '人數', '已算出', '缺資料', '應發合計', '勞健保自付', '實發合計', '缺級距'].forEach(function (x) { h.appendChild(el('th', x)); }); t.appendChild(h);
+    var T = { n: 0, ok: 0, bad: 0, pay: 0, ins: 0, noG: 0 };
+    order.forEach(function (k) { var g = G[k], tr = el('tr'); Object.keys(T).forEach(function (f) { T[f] += g[f]; });
+      var a = el('a', k); a.href = '#'; a.onclick = function (e) { e.preventDefault(); var sel = $('pyDept'); if ([].some.call(sel.options, function (o) { return o.value === k; })) { sel.value = k; payRows(); } };
+      var c0 = el('td'); c0.appendChild(a); tr.appendChild(c0);
+      [g.n, g.ok, g.bad, pyMoney(Math.round(g.pay)), pyMoney(g.ins), pyMoney(Math.round(g.pay - g.ins)), g.noG].forEach(function (v, i) { var c = el('td', String(v)); c.style.textAlign = 'right'; if ((i === 2 || i === 6) && v) c.style.color = 'var(--bad)'; tr.appendChild(c); });
+      t.appendChild(tr); });
+    var tt = el('tr'); tt.style.fontWeight = '700'; tt.appendChild(el('td', '全部'));
+    [T.n, T.ok, T.bad, pyMoney(Math.round(T.pay)), pyMoney(T.ins), pyMoney(Math.round(T.pay - T.ins)), T.noG].forEach(function (v) { var c = el('td', String(v)); c.style.textAlign = 'right'; tt.appendChild(c); }); t.appendChild(tt);
+    box.appendChild(t);
+  }
   function calcRows() {
+    calcDeptSum();
     var list = pyFilter(CALC); PY_LIST = list; $('prCnt').textContent = list.length;
     var per = PY_SEL.ca, tb = $('pyCRows'); tb.innerHTML = '';
     list.forEach(function (r) {
