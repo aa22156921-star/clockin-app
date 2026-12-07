@@ -78,6 +78,7 @@ var EMPLOYEE_HTML = `<!DOCTYPE html>
 <link rel="manifest" href="/manifest.json">
 <title>\u6D2A\u82F1\u5925\u4F34 \u00D7 \u4EBA\u6613\u7CFB\u7D71</title>
 <style>
+  .hbOff { display:none !important; }
   :root { --brand:#0f766e; --ok:#15803d; --warn:#b45309; --bad:#b91c1c; --bg:#f4f6f5; --text:#1c2421; --muted:#5f6b67; --line:#e2e8e6; }
   * { box-sizing:border-box; }
   body { margin:0; font-family:-apple-system,BlinkMacSystemFont,"PingFang TC","Noto Sans TC","Microsoft JhengHei",sans-serif; background:var(--bg); color:var(--text);
@@ -260,6 +261,7 @@ var EMPLOYEE_HTML = `<!DOCTYPE html>
       <a id="toClock" href="/clock" aria-label="\u5207\u63DB\u5230\u6253\u5361\u9418" style="position:absolute;left:0;top:0;width:50px;padding:6px 0 4px;border-radius:12px;background:#1F2A44;color:#F3EBD8;text-decoration:none;display:flex;flex-direction:column;align-items:center;gap:2px;box-shadow:0 1px 3px rgba(0,0,0,.25)"><svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="#F3EBD8" stroke-width="2" stroke-linecap="round"><rect x="4" y="3" width="16" height="18" rx="3"/><circle cx="12" cy="12" r="5"/><path d="M12 9.5V12l1.8 1.2"/></svg><span style="font-size:11px;font-weight:700;letter-spacing:1px">\u6253\u5361\u9418</span></a>
       <a id="scanBtn" href="#" aria-label="掃案場 QR 打卡" style="position:absolute;right:0;top:0;width:50px;padding:6px 0 4px;border-radius:12px;background:#0f766e;color:#fff;text-decoration:none;display:flex;flex-direction:column;align-items:center;gap:2px;box-shadow:0 1px 3px rgba(0,0,0,.25)"><svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="2" stroke-linecap="round"><path d="M4 8V5a1 1 0 0 1 1-1h3M16 4h3a1 1 0 0 1 1 1v3M20 16v3a1 1 0 0 1-1 1h-3M8 20H5a1 1 0 0 1-1-1v-3M4 12h16"/></svg><span style="font-size:11px;font-weight:700;letter-spacing:1px">掃碼</span></a>
       <div id="fbTip" style="position:absolute;left:16px;top:60px;writing-mode:vertical-rl;letter-spacing:2px;font-size:12px;line-height:1.3;color:var(--muted);cursor:pointer;border-left:2px solid var(--brand);padding:4px 2px;white-space:nowrap">\u554F\u984C\u53CD\u6620\u5728\u4E0B\u65B9</div>
+      <div id="hbEdit" title="調整主頁區塊、通知（管理員）" style="display:none;position:absolute;left:10px;top:176px;width:34px;height:34px;border-radius:50%;background:#fff;box-shadow:0 1px 3px rgba(0,0,0,.25);font-size:17px;line-height:34px;text-align:center;cursor:pointer">✏️</div>
       <div id="who" style="font-size:30px;font-weight:700;letter-spacing:.5px"></div>
       <div id="greet" style="font-size:19px;opacity:.9;margin-top:4px"></div>
       <div id="clock">--:--:--</div>
@@ -276,12 +278,12 @@ var EMPLOYEE_HTML = `<!DOCTYPE html>
     </div>
     <div class="row2" style="margin-bottom:14px"><button class="main" id="btnClockIn" style="font-size:22px;padding:16px 0;color:#fff">\u4E0A\u73ED</button><button class="main" id="btnClockOut" style="font-size:22px;padding:16px 0;color:#fff">\u4E0B\u73ED</button></div>
         <button class="main" id="btnRetry" style="display:none">\u91CD\u65B0\u6253\u5361</button>
-    <details class="card" id="ntcCard" style="display:none;padding:10px 14px;border-left:4px solid var(--warn)"><summary style="cursor:pointer;font-size:15px;font-weight:700">\uD83D\uDD14 \u901A\u77E5 <span id="ntcN" style="color:var(--bad)"></span><span class="muted" style="float:right;font-weight:normal;font-size:13px">\u9EDE\u958B\u770B \u203A</span><div id="ntcPeek" style="font-size:14px;font-weight:normal"></div></summary><div id="ntcList" style="margin-top:8px"></div></details>
+    <details class="card" id="ntcCard" style="display:none;padding:6px 12px;border-left:4px solid var(--warn)"><summary style="cursor:pointer;font-size:14px;font-weight:700">\uD83D\uDD14 \u901A\u77E5 <span id="ntcN" style="color:var(--bad)"></span> <span id="ntcR" class="muted" style="font-weight:normal"></span><span class="muted" style="float:right;font-weight:normal;font-size:13px">\u9EDE\u958B\u770B \u203A</span><div id="ntcPeek" style="display:none"></div></summary><div id="ntcList" style="margin-top:8px"></div></details>
     <div class="card" id="myCard" style="display:none"><h2>\u6211\u7684\u7533\u8ACB</h2><div id="myRecent"></div></div>
-    <div class="row2"><button id="btnFix">\u88DC\u5361</button><button id="btnLeave">\u8ACB\u5047</button></div>
-    <div class="row2"><button id="btnCheck">\u7C3D\u5230<small style="display:block;font-size:12px;font-weight:normal;opacity:.75;margin-top:2px">\uFF08\u5916\u52D9\u53EF\u6253\u5361\u7D00\u9304\uFF09</small></button><button id="btnOt">\u52A0\u73ED<small style="display:block;font-size:12px;font-weight:normal;opacity:.75;margin-top:2px">\uFF08\u5047\u65E5\u652F\u63F4\uFF09</small></button></div>
-    <div class="row2"><button id="btnOut">\u5916\u51FA</button><button id="btnMine">\u6838\u51C6\u67E5\u8A62</button></div>
-    <div class="row2"><button id="btnAtt">\u6211\u7684\u51FA\u52E4\u7D00\u9304</button><button id="btnBal">\u5047\u671F\u9918\u984D</button></div>
+    <div class="row2" id="hbFix"><button id="btnFix">\u88DC\u5361</button><button id="btnLeave">\u8ACB\u5047</button></div>
+    <div class="row2" id="hbCheck"><button id="btnCheck">\u7C3D\u5230<small style="display:block;font-size:12px;font-weight:normal;opacity:.75;margin-top:2px">\uFF08\u5916\u52D9\u53EF\u6253\u5361\u7D00\u9304\uFF09</small></button><button id="btnOt">\u52A0\u73ED<small style="display:block;font-size:12px;font-weight:normal;opacity:.75;margin-top:2px">\uFF08\u5047\u65E5\u652F\u63F4\uFF09</small></button></div>
+    <div class="row2" id="hbOut"><button id="btnOut">\u5916\u51FA</button><button id="btnMine">\u6838\u51C6\u67E5\u8A62</button></div>
+    <div class="row2" id="hbAtt"><button id="btnAtt">\u6211\u7684\u51FA\u52E4\u7D00\u9304</button><button id="btnBal">\u5047\u671F\u9918\u984D</button></div>
     <div class="row2" id="payRow"><button id="btnPay">\u85AA\u8CC7\u67E5\u8A62</button><button id="btnReport" class="main" style="color:#fff;visibility:hidden">\u5831\u73ED<small style="display:block;font-size:12px;font-weight:normal;opacity:.85;margin-top:2px">\uFF08\u8A18\u9304\u73FE\u5728\u4F4D\u7F6E\uFF09</small></button></div>
     <div class="row2" id="bossRow" style="display:none"><button id="btnBoss">\u90E8\u9580\u51FA\u52E4</button><button style="visibility:hidden" tabindex="-1" aria-hidden="true">\u3000</button></div>
     <div class="row2" id="msgRow"><button id="msgBtn" type="button">\u554F\u984C\u53CD\u6620<small style="display:block;font-size:12px;font-weight:normal;opacity:.75;margin-top:2px">\uFF08\u8A0A\u606F\u30FB\u56DE\u8986\uFF09</small><span id="msgDot" style="display:none;margin-left:5px;font-size:11px;color:#fff;background:var(--bad);border-radius:8px;padding:0 5px;vertical-align:top"></span></button><button style="visibility:hidden" tabindex="-1" aria-hidden="true">\u3000</button></div>
@@ -636,6 +638,7 @@ if (/\\bLine\\//i.test(navigator.userAgent) && location.search.indexOf('openExte
   function setStatus(kind, title, detail) { $('status').className = 'card ' + (kind || ''); $('sTitle').textContent = title; $('sDetail').textContent = detail || ''; }
 
   function enterMain() {
+    hbApply(me.layout);
     show('vMain'); $('bossRow').style.display = me.viewer ? 'flex' : 'none'; $('btnReport').style.visibility = me.canReport ? 'visible' : 'hidden'; if (!me.canReport) { $('btnReport').style.display = 'none'; $('payRow').appendChild($('msgBtn')); $('msgRow').style.display = 'none'; } if (!me.viewer && !me.isSup) { ['btnCheck', 'btnOut'].forEach(function (id) { $(id).parentNode.style.display = 'none'; }); $('btnBal').style.display = 'none'; $('btnBal').parentNode.appendChild($('btnPay')); } /* \u4E0D\u80FD\u5831\u73ED\u7684\u4EBA\uFF1A\u554F\u984C\u53CD\u6620\u653E\u5230\u85AA\u8CC7\u55AE\u65C1\u908A\u7684\u7A7A\u4F4D */ $('who').textContent = icon() + ' ' + greet() + '\uFF0C' + given(me.name); $('greet').textContent = subline(); if (me.empNo) { var sn = document.createElement('small'); sn.textContent = me.name + '\u3000' + me.empNo; /* 員編旁邊放全名 */ sn.style.cssText = 'display:block;font-size:.55em;margin-top:4px;opacity:.7;font-weight:normal;letter-spacing:.5px'; $('who').appendChild(sn); }
     var box = $('shifts'); box.innerHTML = '';
     $('shiftCard').style.display = me.upcoming.length ? '' : 'none';
@@ -678,8 +681,60 @@ if (/\\bLine\\//i.test(navigator.userAgent) && location.search.indexOf('openExte
           api('/api/msg/reply', { method: 'POST', body: JSON.stringify({ id: r.id, body: t }) }).then(function (x) { if (x && x.error) alert(x.error); madInbox(); }); }); };
         d1.appendChild(bt); box.appendChild(d1); }); }).catch(function () {});
   }
+  /* 主頁區塊排列＋通知管理（管理員，左邊鉛筆；陳軒朋 12/07）。打卡區（名字、時間、定位、上班下班）固定不動 */
+  var HB = [['ntcCard', '通知'], ['myCard', '我的申請'], ['hbFix', '補卡／請假'], ['hbCheck', '簽到／加班'], ['hbOut', '外出／核准查詢'], ['hbAtt', '我的出勤紀錄／假期餘額'], ['payRow', '薪資查詢／報班'], ['bossRow', '部門出勤（只有主管看得到）', 1], ['msgRow', '問題反映'], ['apprCard', '待我核准（只有主管看得到）', 1], ['supCard', '部屬出勤消息（只有主管看得到）', 1], ['depCard', '代理人（有設定才看得到）', 1], ['shiftCard', '我的班'], ['gCard', '休息一下 2048']];
+  var HB0 = HB.map(function (x) { return x[0]; }), HBL = null, hbMark = null;
+  function hbApply(L) {
+    HBL = L || null; var first = $(HB0[0]); if (!first) return;
+    if (!hbMark) { hbMark = document.createComment('hb'); first.parentNode.insertBefore(hbMark, first); }
+    var order = (L && L.order || []).filter(function (id) { return HB0.indexOf(id) >= 0; });
+    HB0.forEach(function (id) { if (order.indexOf(id) < 0) order.push(id); });
+    var par = hbMark.parentNode, after = hbMark.nextSibling;
+    while (after && HB0.indexOf(after.id) >= 0) after = after.nextSibling;
+    order.forEach(function (id) { var e = $(id); if (e) par.insertBefore(e, after); });
+    HB0.forEach(function (id) { var e = $(id); if (e) e.classList.toggle('hbOff', !!(L && (L.hide || []).indexOf(id) >= 0)); });
+  }
+  function hbEditor() {
+    var ov = el('div'); ov.style.cssText = 'position:fixed;inset:0;z-index:80;background:rgba(0,0,0,.55);overflow:auto;padding:12px';
+    var bx = el('div', '', 'card'); bx.style.cssText = 'max-width:520px;margin:0 auto;background:#fff'; ov.appendChild(bx);
+    var top = el('div'); top.style.cssText = 'display:flex;justify-content:space-between;align-items:center'; top.appendChild(el('h2', '調整主頁')); var cx = el('button', '關閉'); cx.style.cssText = 'width:auto;padding:6px 14px'; cx.onclick = function () { ov.remove(); }; top.appendChild(cx); bx.appendChild(top);
+    bx.appendChild(el('div', '名字、時間、定位、上班／下班固定在最上面，不會動。下面的區塊可以排順序、隱藏；儲存後全部同仁的主頁都一樣。', 'muted'));
+    var cur = (HBL && HBL.order || []).filter(function (id) { return HB0.indexOf(id) >= 0; }); HB0.forEach(function (id) { if (cur.indexOf(id) < 0) cur.push(id); });
+    var hid = {}; ((HBL && HBL.hide) || []).forEach(function (id) { hid[id] = 1; });
+    var list = el('div'); list.style.margin = '10px 0'; bx.appendChild(list);
+    function lab(id) { var x = HB.filter(function (y) { return y[0] === id; })[0]; return x || [id, id]; }
+    function draw() { list.innerHTML = ''; cur.forEach(function (id, i) { var x = lab(id), r = el('div'); r.style.cssText = 'display:flex;align-items:center;gap:6px;padding:6px 0;border-bottom:1px solid var(--line)';
+      var cb = el('input'); cb.type = 'checkbox'; cb.checked = !hid[id]; cb.style.cssText = 'width:22px;height:22px'; cb.onchange = function () { if (cb.checked) delete hid[id]; else hid[id] = 1; }; r.appendChild(cb);
+      var nm = el('span', x[1]); nm.style.flex = '1'; r.appendChild(nm);
+      var up = el('button', '↑'), dn = el('button', '↓'); [up, dn].forEach(function (b) { b.style.cssText = 'width:auto;padding:4px 12px'; });
+      up.disabled = i === 0; dn.disabled = i === cur.length - 1;
+      up.onclick = function () { cur.splice(i - 1, 0, cur.splice(i, 1)[0]); draw(); }; dn.onclick = function () { cur.splice(i + 1, 0, cur.splice(i, 1)[0]); draw(); };
+      r.appendChild(up); r.appendChild(dn); list.appendChild(r); }); }
+    draw();
+    var info = el('div', '', 'muted'); var rw = el('div', '', 'row2');
+    var sv = el('button', '儲存（全部同仁套用）', 'main'); sv.style.color = '#fff';
+    sv.onclick = function () { var L = { order: cur.slice(), hide: Object.keys(hid) }; api('/api/msg/layout', { method: 'POST', body: JSON.stringify(L) }).then(function (d) { if (d && d.error) { info.textContent = d.error; return; } hbApply(L); info.textContent = '已儲存 ✓ 同仁下次打開就會看到'; }); };
+    var rs = el('button', '恢復原本排列'); rs.onclick = function () { if (!confirm('恢復成原本的排列、全部顯示？')) return; api('/api/msg/layout', { method: 'POST', body: JSON.stringify({ reset: 1 }) }).then(function () { hbApply(null); cur = HB0.slice(); hid = {}; draw(); info.textContent = '已恢復原本排列'; }); };
+    rw.appendChild(sv); rw.appendChild(rs); bx.appendChild(rw); bx.appendChild(info);
+    bx.appendChild(el('h2', '通知（近 14 天）'));
+    var nt = el('input'); nt.placeholder = '標題'; nt.maxLength = 60; nt.style.cssText = 'width:100%;margin:4px 0'; var nb = el('textarea'); nb.placeholder = '內容'; nb.style.cssText = 'width:100%;min-height:70px';
+    var ns = el('button', '發給全部在職同仁'); var ni = el('div', '', 'muted');
+    ns.onclick = function () { if (!nt.value.trim() || !nb.value.trim()) { ni.textContent = '標題和內容都要填'; return; } if (!confirm('發給全部在職同仁？')) return; api('/api/msg/notices/all', { method: 'POST', body: JSON.stringify({ title: nt.value, body: nb.value }) }).then(function (d) { if (d && d.error) { ni.textContent = d.error; return; } ni.textContent = '已發給 ' + d.n + ' 人'; nt.value = ''; nb.value = ''; nl(); }); };
+    bx.appendChild(nt); bx.appendChild(nb); bx.appendChild(ns); bx.appendChild(ni);
+    var nbox = el('div'); bx.appendChild(nbox);
+    function nl() { nbox.innerHTML = '讀取中…'; api('/api/msg/notices').then(function (d) { nbox.innerHTML = ''; ((d && d.rows) || []).forEach(function (x) {
+      var r = el('div', '', 'shift'); r.style.cssText = 'display:block';
+      r.appendChild(el('b', x.title)); r.appendChild(el('div', x.when + '｜收件 ' + x.to + ' 人｜已讀 ' + x.read, 'muted'));
+      var bd = el('div', x.body); bd.style.cssText = 'white-space:pre-wrap;font-size:14px;margin:4px 0'; r.appendChild(bd);
+      var e1 = el('button', '修改'), e2 = el('button', '刪除'); [e1, e2].forEach(function (b) { b.style.cssText = 'width:auto;padding:5px 12px;margin-right:6px'; }); e2.style.color = 'var(--bad)';
+      e1.onclick = function () { var t = prompt('標題', x.title); if (t == null) return; var b2 = prompt('內容', x.body); if (b2 == null) return; api('/api/msg/notices/edit', { method: 'POST', body: JSON.stringify({ id: x.id, title: t, body: b2 }) }).then(function (d) { if (d && d.error) alert(d.error); nl(); }); };
+      e2.onclick = function () { if (!confirm('刪除「' + x.title + '」？同仁那邊也會不見。')) return; api('/api/msg/notices/delete', { method: 'POST', body: JSON.stringify({ id: x.id }) }).then(function () { nl(); }); };
+      r.appendChild(e1); r.appendChild(e2); nbox.appendChild(r); }); if (!nbox.childNodes.length) nbox.appendChild(el('div', '近 14 天沒有通知', 'muted')); }).catch(function () { nbox.textContent = '讀取失敗'; }); }
+    nl(); document.body.appendChild(ov);
+  }
+  $('hbEdit').onclick = hbEditor;
   function madInit() {
-    $('madCard').style.display = '';
+    $('madCard').style.display = ''; $('hbEdit').style.display = '';
     api('/api/msg/people').then(function (d) { MAD.people = (d && d.people) || []; var dl = $('madList'); dl.innerHTML = ''; var sites = {};
       MAD.people.forEach(function (e) { var o = document.createElement('option'); o.value = e.name + (e.emp_no ? ' ' + e.emp_no : ''); dl.appendChild(o); if (e.site_id) sites[e.site_id] = e.site; });
       var ss = $('madSite'); ss.length = 1; Object.keys(sites).sort(function (a, b) { return sites[a] < sites[b] ? -1 : 1; }).forEach(function (id) { var o = document.createElement('option'); o.value = id; o.textContent = sites[id]; ss.appendChild(o); }); madDraw(); });
@@ -727,7 +782,7 @@ if (/\\bLine\\//i.test(navigator.userAgent) && location.search.indexOf('openExte
     api('/api/notices').then(function (d) {
       var items = (d && d.items) || [], box = $('ntcList'); box.innerHTML = '';
       var un = items.filter(function (x) { return !x.read; }).length;
-      $('ntcCard').style.display = items.length ? '' : 'none'; $('ntcN').textContent = un ? '\u672A\u8B80 ' + un : ''; var pk = $('ntcPeek'); pk.innerHTML = ''; items.filter(function (x) { return !x.read; }).slice(0, 4).forEach(function (x) { var r = el('div', '\u25CF ' + x.title + '\u3000' + x.when); r.style.cssText = 'margin-top:4px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;color:var(--text)'; pk.appendChild(r); });
+      $('ntcCard').style.display = items.length ? '' : 'none'; $('ntcN').textContent = '\u672A\u8B80 ' + un; $('ntcR').textContent = '\uFF5C\u5DF2\u8B80 ' + (items.length - un); var pk = $('ntcPeek'); pk.innerHTML = ''; items.filter(function (x) { return !x.read; }).slice(0, 4).forEach(function (x) { var r = el('div', '\u25CF ' + x.title + '\u3000' + x.when); r.style.cssText = 'margin-top:4px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;color:var(--text)'; pk.appendChild(r); });
       items.slice(0, 20).forEach(function (x) {
         var d1 = el('div', '', 'shift'); d1.style.cssText = 'display:block;cursor:pointer';
         var t = el('div'); var dot = el('span', x.read ? '' : '\u25CF '); dot.style.color = 'var(--bad)'; t.appendChild(dot);
@@ -735,7 +790,7 @@ if (/\\bLine\\//i.test(navigator.userAgent) && location.search.indexOf('openExte
         var bd = MF.fill(el('div'), x.body); bd.style.cssText = 'display:none;white-space:pre-wrap;margin-top:6px;font-size:15px';
         d1.appendChild(t); d1.appendChild(bd);
         d1.onclick = function () { if (x.go === 'appr') { var ac = $('apprCard'); if (ac && ac.style.display !== 'none') { $('ntcCard').open = false; ac.scrollIntoView({ behavior: 'smooth', block: 'start' }); } else { loadMy(); } return; } bd.style.display = bd.style.display === 'none' ? 'block' : 'none';
-          if (!x.read) { x.read = true; dot.textContent = ''; tt.style.fontWeight = 'normal'; un--; $('ntcN').textContent = un > 0 ? '\u672A\u8B80 ' + un : '';
+          if (!x.read) { x.read = true; dot.textContent = ''; tt.style.fontWeight = 'normal'; un--; $('ntcN').textContent = '\u672A\u8B80 ' + Math.max(0, un); $('ntcR').textContent = '\uFF5C\u5DF2\u8B80 ' + (items.length - Math.max(0, un));
             api('/api/notices', { method: 'POST', body: JSON.stringify({ id: x.id }) }); } };
         box.appendChild(d1);
       });
@@ -1530,7 +1585,7 @@ var ADMIN_HTML = `<!DOCTYPE html>
       <button class="primary" id="loginBtn">\u767B\u5165</button>
     </div>
     <div class="msg err" id="loginMsg"></div>
-    <p class="muted" style="margin:8px 0 0">主管簽核（不用密碼）請按：<a href="/sign">簽核後台 ›</a>　各部主管看自己部門考勤：<a href="/dept" target="_blank">主管考勤 ›</a>（姓名＋身分證後四碼）</p>
+    <p class="muted" style="margin:8px 0 0">主管簽核（不用密碼）請按：<a href="/sign">簽核後台 ›</a>　各部主管看自己部門考勤：<a href="/dept" target="_blank">主管考勤 ›</a>（姓名＋身分證後三碼）</p>
   </div>
 
   <div id="qrBox" style="display:none;position:fixed;inset:0;background:#fff;z-index:50;overflow:auto;text-align:center;padding:24px 16px">
@@ -6682,7 +6737,41 @@ async function apiMsg(req, env, url) {
       return json({ people: (await DB.prepare("SELECT e.id, e.name, e.emp_no, e.site_id, (SELECT name FROM sites WHERE id = e.site_id) AS site FROM employees e WHERE e.active = 1 ORDER BY e.name").all()).results });
     if (sub === "/inbox")
       return json({ rows: await msgList(DB) });
+    if (sub === "/notices" && req.method === "GET") {
+      const rows = (await DB.prepare("SELECT id, ms, title, body, to_emp_nos, source, read_json FROM admin_notices WHERE ms >= ? ORDER BY ms DESC LIMIT 60").bind(Date.now() - 14 * 864e5).all()).results;
+      return json({ rows: rows.map((r) => { let rd = {}; try { rd = JSON.parse(r.read_json || "{}") || {}; } catch (e) {} const to = String(r.to_emp_nos || "").split(/[,，\s]+/).filter(Boolean); return { id: r.id, when: twDate(r.ms).slice(5) + " " + twClock(r.ms), title: r.title, body: r.body, to: to.length, read: Object.keys(rd).length, source: r.source || "" }; }) });
+    }
     const b = await body(req) || {};
+    if (sub === "/layout" && req.method === "POST") {
+      const ok = /* @__PURE__ */ __name((a) => (Array.isArray(a) ? a : []).map(String).filter((x) => /^[A-Za-z0-9]{2,30}$/.test(x)).slice(0, 40), "ok");
+      const v = b.reset ? null : { order: ok(b.order), hide: ok(b.hide) };
+      if (v) await DB.prepare("INSERT OR REPLACE INTO settings (k, v) VALUES ('home_layout', ?)").bind(JSON.stringify(v)).run();
+      else await DB.prepare("DELETE FROM settings WHERE k = 'home_layout'").run();
+      await audit(env, emp.name, "調整主頁區塊", v ? "順序：" + v.order.join(",") + "｜隱藏：" + (v.hide.join(",") || "無") : "恢復預設");
+      return json({ ok: true, layout: v });
+    }
+    if (sub === "/notices/edit" && req.method === "POST") {
+      const t = String(b.title || "").trim().slice(0, 60), x = String(b.body || "").trim().slice(0, 1e3);
+      if (!t || !x) return json({ error: "標題和內容都要填" }, 400);
+      await DB.prepare("UPDATE admin_notices SET title = ?, body = ? WHERE id = ?").bind(t, x, Number(b.id) || 0).run();
+      await audit(env, emp.name, "修改通知", t);
+      return json({ ok: true });
+    }
+    if (sub === "/notices/delete" && req.method === "POST") {
+      const r = await DB.prepare("SELECT title FROM admin_notices WHERE id = ?").bind(Number(b.id) || 0).first();
+      if (!r) return json({ error: "找不到這則通知" }, 404);
+      await DB.prepare("DELETE FROM admin_notices WHERE id = ?").bind(Number(b.id) || 0).run();
+      await audit(env, emp.name, "刪除通知", r.title);
+      return json({ ok: true });
+    }
+    if (sub === "/notices/all" && req.method === "POST") {
+      const t = String(b.title || "").trim().slice(0, 60), x = String(b.body || "").trim().slice(0, 1e3);
+      if (!t || !x) return json({ error: "標題和內容都要填" }, 400);
+      const es = (await DB.prepare("SELECT id, emp_no FROM employees WHERE active = 1").all()).results;
+      await DB.prepare("INSERT INTO admin_notices (ms, title, body, to_emp_nos, source, read_json) VALUES (?, ?, ?, ?, ?, '{}')").bind(Date.now(), t, x + "\n\u2014\u2014 " + emp.name, [...new Set(es.map(msgKey))].join(","), "全體通知#" + emp.name).run();
+      await audit(env, emp.name, "發通知給全部同仁", es.length + " 人｜" + t);
+      return json({ ok: true, n: es.length });
+    }
     if (sub === "/send" && req.method === "POST") {
       const r = await msgSend(DB, b.ids, b.title, b.body, emp.name);
       if (r.ok)
@@ -6976,9 +7065,9 @@ summary{cursor:pointer}
 </style></head><body><main>
 <h1><img src="/icon-180.png" alt="">主管考勤 <span id="who" class="muted" style="margin-left:auto;font-weight:400"></span></h1>
 <div class="card" id="loginBox" style="display:none;max-width:420px">
-  <b>登入</b><p class="muted" style="margin:4px 0">各部主管看自己部門的考勤。綁定過洪英夥伴的手機會直接進來；電腦請輸入姓名和身分證後四碼。</p>
+  <b>登入</b><p class="muted" style="margin:4px 0">各部主管看自己部門的考勤。綁定過洪英夥伴的手機會直接進來；電腦請輸入姓名和身分證後三碼。</p>
   <label>姓名</label><input id="lName" autocomplete="username">
-  <label>身分證後四碼</label><input id="lPin" inputmode="numeric" maxlength="4" autocomplete="current-password" type="password">
+  <label>身分證後三碼</label><input id="lPin" inputmode="numeric" maxlength="3" autocomplete="current-password" type="password">
   <div id="fullBox" style="display:none"><label>第一次登入：完整身分證字號（只核對這一次，不會存起來）</label><input id="lFull" maxlength="10" autocapitalize="characters"></div>
   <div class="row" style="margin-top:12px"><button class="pri" id="lGo">登入</button><span id="lMsg" class="muted"></span></div>
 </div>
@@ -7175,10 +7264,22 @@ async function apiMe(req, env) {
     upcoming,
     checks: track.checks,
     poll,
-    locate
+    locate,
+    layout: await homeLayout(env.DB)
   });
 }
 __name(apiMe, "apiMe");
+/* 主頁區塊排列（陳軒朋 12/07：管理員在 App 主頁左邊鉛筆自己調）：settings.home_layout = { order: [區塊 id], hide: [區塊 id] } */
+async function homeLayout(DB) {
+  try {
+    const r = await DB.prepare("SELECT v FROM settings WHERE k = 'home_layout'").first();
+    const x = r && r.v ? JSON.parse(r.v) : null;
+    return x && Array.isArray(x.order) ? { order: x.order.map(String).slice(0, 40), hide: (x.hide || []).map(String).slice(0, 40) } : null;
+  } catch (e) {
+    return null;
+  }
+}
+__name(homeLayout, "homeLayout");
 var NOT_SITE_RE = /^[一二三四]?(處|部)|人員|機動|幹部|內勤|總管理|總公司|董事長|總經理|營運長|財務|品保|稽核|綜管|協理|^.?$/;
 function siteNorm(s) {
   let t = String(s || "").toLowerCase().replace(/[\s()（）]/g, "");
@@ -7549,7 +7650,7 @@ async function deptKpiData(env, url) {
 }
 __name(deptKpiData, "deptKpiData");
 /* 主管部門考勤（陳軒朋 12/07）：各部主管看自己部的考勤（案場打卡 KPI、案場明細、沒打卡名單、本月補卡）。
-   登入：綁定過的手機直接進；電腦用「姓名＋身分證後四碼」（第一次要輸入完整身分證核對一次，之後只要後四碼）。部門照「部門架構」（org_chart＋site_groups）。 */
+   登入：綁定過的手機直接進；電腦用「姓名＋身分證後三碼」（陳軒朋 12/07；第一次要輸入完整身分證核對一次，之後只要後三碼；錯 5 次鎖 1 小時、一天錯 10 次鎖到隔天）。部門照「部門架構」（org_chart＋site_groups）。 */
 async function deptTables(DB) {
   await DB.batch([
     DB.prepare("CREATE TABLE IF NOT EXISTS sup_pin (name TEXT PRIMARY KEY, h TEXT NOT NULL, set_ms INTEGER NOT NULL)"),
@@ -7572,7 +7673,7 @@ async function deptGroupOf(DB, name) {
   return null;
 }
 __name(deptGroupOf, "deptGroupOf");
-var deptPinHash = /* @__PURE__ */ __name((env, name, d4) => sha256((env.ID_SALT || env.ADMIN_KEY || "clockin") + "|sup4|" + name + "|" + d4), "deptPinHash");
+var deptPinHash = /* @__PURE__ */ __name((env, name, d4) => sha256((env.ID_SALT || env.ADMIN_KEY || "clockin") + "|sup3|" + name + "|" + d4), "deptPinHash");
 async function deptWho(req, env) {
   const DB = env.DB, t = req.headers.get("X-Sup") || "";
   if (t) {
@@ -7587,20 +7688,20 @@ async function apiDeptLogin(req, env) {
   const DB = env.DB;
   await deptTables(DB);
   const b = await body(req) || {}, name = String(b.name || "").replace(/\s+/g, "").slice(0, 20), d4 = String(b.pin || "").replace(/\D+/g, ""), full = normId(b.full || "");
-  if (name.length < 2 || !/^\d{4}$/.test(d4)) return json({ error: "請輸入姓名和身分證後四碼" }, 400);
+  if (name.length < 2 || !/^\d{3}$/.test(d4)) return json({ error: "請輸入姓名和身分證後三碼" }, 400);
   const now = Date.now();
   await DB.prepare("DELETE FROM sup_fail WHERE ms < ?").bind(now - 864e5).run();
-  const fails = (await DB.prepare("SELECT COUNT(*) AS n FROM sup_fail WHERE name = ? AND ms > ?").bind(name, now - 30 * 6e4).first()).n;
-  if (fails >= 5) return json({ error: "輸入錯誤太多次，請 30 分鐘後再試" }, 429);
+  const fails = (await DB.prepare("SELECT COUNT(*) AS n FROM sup_fail WHERE name = ? AND ms > ?").bind(name, now - 60 * 6e4).first()).n, failsDay = (await DB.prepare("SELECT COUNT(*) AS n FROM sup_fail WHERE name = ? AND ms > ?").bind(name, now - 864e5).first()).n;
+  if (fails >= 5 || failsDay >= 10) return json({ error: failsDay >= 10 ? "今天輸入錯誤太多次，請明天再試或找管理處" : "輸入錯誤太多次，請 1 小時後再試" }, 429);
   const g = await deptGroupOf(DB, name);
   if (!g) return json({ error: "你不在「部門架構」的主管名單裡；需要開通請找管理處" }, 403);
   const fail = /* @__PURE__ */ __name(async (msg) => { await DB.prepare("INSERT INTO sup_fail (name, ms) VALUES (?, ?)").bind(name, now).run(); return json({ error: msg }, 401); }, "fail");
   const h4 = await deptPinHash(env, name, d4), pin = await DB.prepare("SELECT h FROM sup_pin WHERE name = ?").bind(name).first();
   if (pin) {
-    if (pin.h !== h4) return fail("姓名或身分證後四碼不對");
+    if (pin.h !== h4) return fail("姓名或身分證後三碼不對");
   } else {
-    if (!full) return json({ needFull: true, message: "第一次登入請輸入完整身分證字號核對一次，之後只要後四碼" });
-    if (full.slice(-4) !== d4) return fail("完整身分證的後四碼和上面輸入的不一樣");
+    if (!full) return json({ needFull: true, message: "第一次登入請輸入完整身分證字號核對一次，之後只要後三碼" });
+    if (full.slice(-3) !== d4) return fail("完整身分證的後三碼和上面輸入的不一樣");
     const m = await matchId(env, name, full);
     if (m.none) return json({ error: "系統沒有你的身分證資料，請找管理處" }, 403);
     if (!m.match) return fail("身分證核對不符");
