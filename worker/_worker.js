@@ -1362,6 +1362,7 @@ if (/\\bLine\\//i.test(navigator.userAgent) && location.search.indexOf('openExte
         if (d.kind) { var kl = KL[d.kind]; var roamer = d.last && d.last.roam;
           if (!d.located) return setStatus('warn', kl + '\u672A\u8A08\u5165', t.hm + '\u3000\u6C92\u6709\u5B9A\u4F4D\uFF0C\u8ACB\u958B\u555F\u5B9A\u4F4D\u518D\u6309\u4E00\u6B21');
           if (!d.at && !roamer) return setStatus('warn', kl + '\u672A\u8A08\u5165', t.hm + '\u3000\u4E0D\u5728\u6848\u5834\u7BC4\u570D\uFF0C\u8ACB\u5230\u6848\u5834\u518D\u6309\u4E00\u6B21\uFF08\u6216\u7533\u8ACB\u88DC\u5361\uFF09');
+          if (d.kind === 'out' && d.duty && d.duty.short > 0) return setStatus('warn', kl + '\u6253\u5361 \u2713', t.hm + (d.at ? '\u3000' + d.at.name : '') + '\u3000' + d.duty.in + ' 上班，未滿 ' + d.duty.hours + ' 小時（差 ' + d.duty.short + ' 分），會記早退；同案場有人接班、提早 30 分內不算');
           return setStatus('ok', kl + '\u6253\u5361 \u2713', t.hm + (d.at ? '\u3000' + d.at.name : '') + '\u3000' + pick(CHEER[d.kind])); }
         // \u55AE\u7D14\u6253\u958B App\uFF1A\u53EA\u5728\u5F8C\u53F0\u7559\u5B9A\u4F4D\uFF0C\u4E0D\u7B97\u6253\u5361\uFF0C\u524D\u53F0\u4E0D\u986F\u793A\u5B9A\u4F4D\u7D00\u9304
         if (d.qsite) return setStatus('', '已掃描「' + d.qsite.name + '」案場 QR', '請按下方「上班」或「下班」打卡');
@@ -1486,7 +1487,7 @@ if (/\\bLine\\//i.test(navigator.userAgent) && location.search.indexOf('openExte
 <div id="news" role="status" aria-live="polite"></div>
 <script>
 (function () {
-  var NEWS = { id: "2026-12-07a", times: 3, lines: ["介面更新（12/7）", "補卡每月最多 3 次：從 12/8 起，只算補 12/8 以後日期的（回補 12/7 以前的不算）", "主頁「補卡」按鈕下面會顯示本月還剩幾次", "通知收成一條：未讀／已讀，點開才看內容", "換手機重新登入：姓名＋身分證後三碼就可以"] };
+  var NEWS = { id: "2026-12-08a", times: 3, lines: ["出勤新規則（12/8 起，奉董事會指示）", "總幹事要做滿 9 小時、保全要做滿 12 小時：幾點上班都可以，從上班卡算起，做不滿就記早退", "打了就不能改：已經打過的上班／下班卡不能重打，也不能用補卡改", "下班不再擋時間，做滿了就打下班卡", "補卡每月最多 3 次（只算補 12/8 以後的日子），按鈕下方看剩幾次"] };
   function get(k) { try { return localStorage.getItem(k); } catch (e) { return null; } }
   function set(k, v) { try { localStorage.setItem(k, v); } catch (e) {} }
   var seen = (get('news_seen') || '').split('|'), cnt = seen[0] === NEWS.id ? (+seen[1] || 0) : 0;
@@ -6151,6 +6152,7 @@ async function attMonth(env, month, scope) {
     }, "repWhere");
     const repValid = /* @__PURE__ */ __name((ms) => repAt.has(ms), "repValid");
     const leaves = (await DB.prepare("SELECT date, date_to, time, time_to, leave_type FROM requests WHERE emp_id IN (SELECT value FROM json_each(?)) AND kind = 'leave' AND status = 'approved' AND date <= ? AND date_to >= ?").bind(idsJ, to, from).all()).results;
+    const HR = await dutyHours(DB, e).catch(() => 0);
     const pay = await monthlyPay(env, e), perHour = pay ? pay.month / 30 / 8 : null, guard = guardOf(e);
     const ots = (await DB.prepare("SELECT date, time, time_to FROM requests WHERE emp_id IN (SELECT value FROM json_each(?)) AND kind = 'ot' AND status = 'approved' AND date BETWEEN ? AND ?").bind(idsJ, from, to).all()).results;
     let otMin = 0, otPay = 0;
@@ -6180,6 +6182,7 @@ async function attMonth(env, month, scope) {
     const perMin = pay ? pay.month / 30 / 8 / 60 : null;
     const sum = { emp_id: e.id, name: e.name, emp_no: e.emp_no, why: sup || "\u6709\u73ED\u8868", pay: pay ? pay.month : null, paySrc: pay ? pay.src : "\u5F85\u8A2D\u5B9A\u6708\u85AA", days: days.length, ok: 0, late: 0, lateMin: 0, absent: 0, noout: 0, early: 0, earlyMin: 0, confEarlyMin: 0, info: 0, otMin, otPay: pay ? otPay : null, leaveDed: pay ? leaveDed : null, leaveNote: leaveNote.join("\u3001"), confLateMin: 0, confAbsent: 0, confAmt: 0, pending: 0 };
     for (const d of days) {
+      const HRd = HR && d.date >= DUTY_FROM ? HR : 0;
       const lv = leaves.find((l) => l.date <= d.date && (l.date_to || l.date) >= d.date);
       let T = d.T, note = "";
       if (lv && !lv.time) {
@@ -6226,7 +6229,7 @@ async function attMonth(env, month, scope) {
       let diffNote = null, kind = null, mark = "", minutes = null, verdict, missIn = pin && /^補卡/.test(pin.src) ? "\u4EE5\u88DC\u5361 " + twClock(pin.ms) + " \u4EE3\u66FF" : null;
       /* 案場遲到規則（陳軒朋 12/05）：晚 1–15 分當月前 3 次只告知；第 4 次起記遲到（依規定記 15 分）；晚超過 15 分照實際分鐘記遲到。
          扣薪一律只按實際分鐘、主管在月結確認才計入（工資全額給付，避免勞資糾紛）。幹部不適用。 */
-      const R15 = !sup && d.date >= RULE_FROM && pin && pm > 0 && pm <= P.grace && !(repOk && pm <= P.after) && !(rollAt && fixAt != null) ? (pm <= 15 ? "w" : "l") : null;
+      const R15 = !sup && !HRd && d.date >= RULE_FROM && pin && pm > 0 && pm <= P.grace && !(repOk && pm <= P.after) && !(rollAt && fixAt != null) ? (pm <= 15 ? "w" : "l") : null;
       if (R15 === "w") {
         sum.lateWarn = (sum.lateWarn || 0) + 1;
         verdict = sum.lateWarn <= 3 ? "\u9072\u5230\u8B66\u544A" : "\u9072\u5230";
@@ -6291,6 +6294,8 @@ async function attMonth(env, month, scope) {
         mark = "\u5F85\u78BA\u8A8D\uFF5C\u6263\u85AA\u7531\u51FA\u7D0D\u7D44\u6C7A\u5B9A";
         note += "\u6C92\u6709\u4E0A\u73ED\u5361\uFF0C\u4EE5\u7B2C\u4E00\u7B46\u5831\u73ED " + twClock(rep) + " \u5224\u5B9A";
       }
+      /* 工時制（總幹事 9、保全 12 小時）：不看幾點到，有上班卡就不算遲到，只看有沒有做滿（陳軒朋 12/08） */
+      if (HRd && pin && (kind === "late" || /^遲到/.test(verdict || ""))) { verdict = "正常"; kind = null; minutes = null; mark = ""; note += "工時制 " + HRd + " 小時，不看上班時間；"; }
       if (repAny != null && repAny !== rep && canRep)
         note += (note ? "\uFF1B" : "") + "\u6709\u6C92\u5B9A\u4F4D\u7684\u5831\u73ED " + twClock(repAny) + "\uFF0C\u4E0D\u63A1\u8A08";
       const base = { emp_id: e.id, name: e.name, emp_no: e.emp_no, date: d.date, T, basis: d.basis, punch: pin ? twClock(pin.ms) + (pin.src !== "\u6253\u5361" ? "\uFF08" + pin.src + "\uFF09" : "") : null, report: rep != null ? twClock(rep) + "\uFF20" + repWhere(rep) : null, nueip: nTxt.get(d.date) || null };
@@ -6332,6 +6337,9 @@ async function attMonth(env, month, scope) {
         let e0 = twMs(d.date, d.E);
         if (d.E <= d.T)
           e0 += 864e5;
+        if (HRd) e0 = pin.ms + HRd * 36e5;
+        let hoName = null;
+        const eLbl = HRd ? "上班 " + twClock(pin.ms) + "，做滿 " + HRd + " 小時應到 " + twClock(e0) : "\u4E0B\u73ED\u6642\u9593 " + d.E;
         let outList = outs.filter((ms) => ms > pin.ms && ms <= e0 + 6 * 36e5);
         if (!outList.length)
           outList = nOuts.filter((ms) => ms > pin.ms && ms <= e0 + 6 * 36e5);
@@ -6341,6 +6349,8 @@ async function attMonth(env, month, scope) {
           const lr = !canRep ? null : reps.filter((ms) => ms > pin.ms && ms <= e0 + 6 * 36e5).sort((a, b) => b - a)[0];
           if (lr != null && lr >= e0 - P.outRep * 6e4 && repValid(lr))
             push({ verdict: "\u5831\u73ED\u62B5\u65E9\u9000", kind: "info", minutes: null, mark: "\u4E0D\u6263\uFF0C\u8ACB\u770B\u5730\u9EDE\u662F\u5426\u5408\u7406", note: "\u4E0B\u73ED\u5361 " + twClock(lastOut) + "\uFF0C" + twClock(lr) + " \u5831\u73ED @ " + repWhere(lr), amount: null });
+          else if (HRd && Math.round((e0 - lastOut) / 6e4) <= 30 && (hoName = await handoverAt(DB, sitesA, e.id, lastOut)))
+            push({ verdict: "交班提早", kind: "info", minutes: Math.round((e0 - lastOut) / 6e4), mark: "同案場有人接班，提早 30 分內不算早退", note: "下班卡 " + twClock(lastOut) + "，" + eLbl + "；接班：" + hoName, amount: null });
           else {
             const em2 = Math.round((e0 - lastOut) / 6e4);
             dayOk = false;
@@ -6348,9 +6358,9 @@ async function attMonth(env, month, scope) {
             if (!sup && d.date >= RULE_FROM) {
               const w = em2 <= 15 ? (sum.earlyWarn = (sum.earlyWarn || 0) + 1) : 0;
               const only = w && w <= 3;
-              push({ verdict: only ? "\u65E9\u9000\u8B66\u544A" : "\u65E9\u9000", kind: only ? "info" : "early", minutes: em2, mark: only ? "\u672C\u6708\u7B2C " + w + " \u6B21\u65E9\u9000 15 \u5206\u5167\uFF5C\u53EA\u544A\u77E5" : w ? "\u672C\u6708\u7B2C " + w + " \u6B21\uFF08\u8D85\u904E 3 \u6B21\uFF09\uFF0C\u4F9D\u898F\u5B9A\u8A18\u65E9\u9000 15 \u5206\uFF5C\u6263\u85AA\u53EA\u6309\u5BE6\u969B " + em2 + " \u5206\uFF0C\u7531\u4E3B\u7BA1\u6C7A\u5B9A" : "\u65E9\u9000 " + em2 + " \u5206\uFF08\u8D85\u904E 15 \u5206\uFF09\uFF5C\u6263\u85AA\u7531\u4E3B\u7BA1\u6C7A\u5B9A", note: "\u4E0B\u73ED\u5361 " + twClock(lastOut) + "\uFF0C\u4E0B\u73ED\u6642\u9593 " + d.E, amount: !only && perMin ? Math.round(perMin * em2) : null });
+              push({ verdict: only ? "\u65E9\u9000\u8B66\u544A" : "\u65E9\u9000", kind: only ? "info" : "early", minutes: em2, mark: only ? "\u672C\u6708\u7B2C " + w + " \u6B21\u65E9\u9000 15 \u5206\u5167\uFF5C\u53EA\u544A\u77E5" : w ? "\u672C\u6708\u7B2C " + w + " \u6B21\uFF08\u8D85\u904E 3 \u6B21\uFF09\uFF0C\u4F9D\u898F\u5B9A\u8A18\u65E9\u9000 15 \u5206\uFF5C\u6263\u85AA\u53EA\u6309\u5BE6\u969B " + em2 + " \u5206\uFF0C\u7531\u4E3B\u7BA1\u6C7A\u5B9A" : "\u65E9\u9000 " + em2 + " \u5206\uFF08\u8D85\u904E 15 \u5206\uFF09\uFF5C\u6263\u85AA\u7531\u4E3B\u7BA1\u6C7A\u5B9A", note: "\u4E0B\u73ED\u5361 " + twClock(lastOut) + "\uFF0C" + eLbl, amount: !only && perMin ? Math.round(perMin * em2) : null });
             } else
-            push({ verdict: "\u65E9\u9000", kind: "info", minutes: em2, mark: "\u65E9\u9000\uFF5C\u53EA\u8A18\u9304\uFF0C\u4E0D\u6263\uFF0812/01 \u898F\u5247\uFF09", note: "\u4E0B\u73ED\u5361 " + twClock(lastOut) + "\uFF0C\u4E0B\u73ED\u6642\u9593 " + d.E, amount: null });
+            push({ verdict: "\u65E9\u9000", kind: "info", minutes: em2, mark: "\u65E9\u9000\uFF5C\u53EA\u8A18\u9304\uFF0C\u4E0D\u6263\uFF0812/01 \u898F\u5247\uFF09", note: "\u4E0B\u73ED\u5361 " + twClock(lastOut) + "\uFF0C" + eLbl, amount: null });
           }
         }
         if (!pout) {
@@ -6511,6 +6521,17 @@ async function apiRequest(req, env) {
       const used = await fixUsed(DB, emp.id, b.date);
       if (used >= FIX_LIMIT)
         return json({ error: "\u88DC\u5361\u6BCF\u4EBA\u6BCF\u6708\u6700\u591A 3 \u6B21\uFF0C\u4F60\u9019\u500B\u6708\u5DF2\u7D93\u7528\u5B8C\uFF0C\u7CFB\u7D71\u4E0D\u53D7\u7406\u3002\u6253\u5361\u6709\u554F\u984C\u8ACB\u6383\u6848\u5834\u7684\u7D19\u672C QR\uFF0C\u6216\u5230\u300C\u6709\u554F\u984C\u53CD\u6620\u300D\u8AAA\u660E\u3002" }, 409);
+    }
+    /* 打了就不能改卡（陳軒朋 12/08）：這天已經有打卡紀錄的上班／下班，不能再用補卡改 */
+    {
+      const d0 = twMs(b.date, "00:00"), pi = await DB.prepare("SELECT ms FROM pings WHERE emp_id = ? AND kind = 'in' AND ms >= ? AND ms < ? ORDER BY ms LIMIT 1").bind(emp.id, d0, d0 + 864e5).first();
+      if (b.io === "in" && pi)
+        return json({ error: "這天 " + twClock(pi.ms) + " 已經打過上班卡，打了就不能改，不能用補卡改" }, 409);
+      if (b.io === "out" && pi) {
+        const po = await DB.prepare("SELECT ms FROM pings WHERE emp_id = ? AND kind = 'out' AND ms > ? AND ms <= ? ORDER BY ms LIMIT 1").bind(emp.id, pi.ms, pi.ms + 20 * 36e5).first();
+        if (po)
+          return json({ error: "這天 " + twClock(po.ms) + " 已經打過下班卡，打了就不能改，不能用補卡改" }, 409);
+      }
     }
     const dup = await DB.prepare(`SELECT id FROM requests WHERE emp_id = ? AND kind = 'punch' AND date = ? AND io = ? AND status IN ('pending','approved')`).bind(emp.id, b.date, b.io).first();
     if (dup)
@@ -8382,30 +8403,7 @@ async function apiPing(req, env) {
         kind = "in";
     }
   }
-  if (kind === "out" && b.kind === "out") {
-    const P = await attParams(env), sh = (await shiftsAround(env, emp.id, now)).filter((x) => x.start <= now && now - x.end < 16 * 36e5).sort((a, c) => c.start - a.start)[0];
-    let endMs = sh ? sh.end : null, sDate = sh ? sh.date : null;
-    if (!sh && await supReason(env.DB, emp)) {
-      const td = twDate(now), wd = (/* @__PURE__ */ new Date(td + "T00:00:00Z")).getUTCDay();
-      if (wd && wd !== 6 && !LEAVE_HOLIDAYS.has(td) && now >= twMs(td, "09:00")) {
-        endMs = twMs(td, "18:00");
-        sDate = td;
-      }
-    }
-    if (endMs) {
-      let until = endMs + P.lateOut * 6e4;
-      for (const x of (await env.DB.prepare("SELECT date, time, time_to FROM requests WHERE emp_id = ? AND kind = 'ot' AND status = 'approved' AND date IN (?, ?)").bind(emp.id, sDate, addDays(sDate, 1)).all()).results) {
-        let oe = twMs(x.date, x.time_to);
-        if (x.time_to <= x.time)
-          oe += 864e5;
-        until = Math.max(until, oe + 30 * 6e4);
-      }
-      if (now > until) {
-        await audit(env, emp.name, "\u4E0B\u73ED\u904E\u665A\u88AB\u64CB", twClock(now) + "\uFF08\u4E0B\u73ED\u6642\u9593 " + twClock(endMs) + "\uFF0C\u8D85\u904E " + Math.round((now - endMs) / 6e4) + " \u5206\uFF09");
-        return json({ ok: false, lateOut: true, now, error: "\u5DF2\u8D85\u904E\u4E0B\u73ED\u6642\u9593 " + twClock(endMs) + " \u592A\u4E45\uFF08" + Math.round((now - endMs) / 6e4) + " \u5206\u9418\uFF09\uFF0C\u4E0D\u80FD\u76F4\u63A5\u6309\u4E0B\u73ED\u3002\u8ACB\u6309\u300C\u88DC\u5361\u300D\u7533\u8ACB\u4E0B\u73ED\u6642\u9593\u4E26\u5BEB\u539F\u56E0\uFF1B\u6709\u52A0\u73ED\u8ACB\u5148\u7533\u8ACB\u52A0\u73ED\u3002" });
-      }
-    }
-  }
+  /* 陳軒朋 12/08：拿掉「依班段超過下班時間太久不能打下班」的阻擋；幾點來就幾點走，只看做滿幾小時（總幹事 9、保全 12） */
   if ((b.kind === "in" || b.kind === "out") && !(emp.roam || emp.auto_ping)) {
     if (!ok) {
       await audit(env, emp.name, "\u6C92\u6709\u5B9A\u4F4D\u6253\u5361\u88AB\u64CB", twClock(now) + "\uFF08" + (b.kind === "in" ? "\u4E0A\u73ED" : "\u4E0B\u73ED") + "\uFF0C" + err + "\uFF09");
@@ -8422,7 +8420,15 @@ async function apiPing(req, env) {
     if (lk && lk.kind === "in")
       return json({ ok: false, dupIn: true, now, error: "\u4ECA\u5929 " + twClock(lk.ms) + " \u5DF2\u7D93\u6253\u904E\u4E0A\u73ED\uFF0C\u9019\u6B21\u4E0D\u8A18\u9304\u3002\u8981\u5148\u6253\u4E0B\u73ED\uFF0C\u624D\u80FD\u518D\u6253\u4E0A\u73ED\u3002" });
   }
-  const last = await env.DB.prepare("SELECT id, ms, lat FROM pings WHERE emp_id = ? ORDER BY ms DESC LIMIT 1").bind(emp.id).first();
+  /* 打了就不能改卡（陳軒朋 12/08）：已經打過下班（上一次上下班卡是下班）不能再按下班；剛打的卡 20 秒內也不能改成另一種 */
+  if (b.kind === "out") {
+    const lk2 = await env.DB.prepare("SELECT ms, kind FROM pings WHERE emp_id = ? AND kind IN ('in', 'out') AND ms >= ? ORDER BY ms DESC LIMIT 1").bind(emp.id, now - 20 * 36e5).first();
+    if (lk2 && lk2.kind === "out")
+      return json({ ok: false, dupOut: true, now, error: twClock(lk2.ms) + " 已經打過下班，打了就不能改，這次不記錄。要上班請先打上班卡。" });
+  }
+  const last = await env.DB.prepare("SELECT id, ms, lat, kind FROM pings WHERE emp_id = ? ORDER BY ms DESC LIMIT 1").bind(emp.id).first();
+  if (kind && last && now - last.ms < 2e4 && (last.kind === "in" || last.kind === "out") && last.kind !== kind)
+    return json({ ok: false, locked: true, now, error: "剛剛 " + twClock(last.ms) + " 已經打了" + (last.kind === "in" ? "上班" : "下班") + "卡，打了就不能改。" });
   if (kind && last && now - last.ms < 2e4) {
     if (ok)
       await env.DB.prepare("UPDATE pings SET kind = ?, ms = ?, lat = ?, lng = ?, acc = ?, err = NULL WHERE id = ?").bind(kind, now, b.lat, b.lng, isNum(b.acc) ? b.acc : null, last.id).run();
@@ -8512,10 +8518,53 @@ async function apiPing(req, env) {
     site,
     distance,
     inRange,
+    duty: kind === "out" ? await dutyShort(env.DB, emp, now) : null,
     last: await lastPunch(env, emp, sites, now)
   });
 }
 __name(apiPing, "apiPing");
+/* 工時規則（陳軒朋 12/08 起）：不看排班時段，上班卡到下班卡要做滿——總幹事 9 小時、保全（含安管、機動、特勤）12 小時；
+   幾點來都可以，做不滿就是早退（差幾分記幾分）；幹部、主管、內勤與其他職稱照舊。只看出勤紀錄（打卡）本身。 */
+var DUTY_FROM = "2026-12-08";
+/* 交班：下班前 60 分到下班後 10 分內，同一個案場有別人打上班卡，就算有人接班（陳軒朋 12/08：提早半小時交班可以算） */
+async function handoverAt(DB, sites, empId, outMs) {
+  try {
+    const o = await DB.prepare("SELECT lat, lng FROM pings WHERE emp_id = ? AND kind = 'out' AND ms = ?").bind(empId, outMs).first();
+    if (!o || o.lat == null) return null;
+    const mo = matchSite(sites, o.lat, o.lng);
+    if (!mo.at) return null;
+    const cs = (await DB.prepare("SELECT p.lat, p.lng, e.name FROM pings p JOIN employees e ON e.id = p.emp_id WHERE p.kind = 'in' AND p.emp_id <> ? AND p.ms BETWEEN ? AND ? AND p.lat IS NOT NULL").bind(empId, outMs - 60 * 6e4, outMs + 10 * 6e4).all()).results;
+    const hit = cs.find((c) => { const m = matchSite(sites, c.lat, c.lng); return m.at && m.at.name === mo.at.name; });
+    return hit ? hit.name : null;
+  } catch (e) {
+    return null;
+  }
+}
+__name(handoverAt, "handoverAt");
+async function dutyHours(DB, emp) {
+  if (await supReason(DB, emp)) return 0;
+  const st = emp.nueip_uid ? await DB.prepare("SELECT title FROM staff WHERE uid = ?").bind(emp.nueip_uid).first() : null;
+  const pf = await DB.prepare("SELECT title FROM profiles WHERE emp_id = ?").bind(emp.id).first();
+  const t = (st && st.title || "") + " " + (pf && pf.title || "");
+  if (/總幹事/.test(t)) return 9;
+  if (/保全|安管|機動|特勤|警衛/.test(t)) return 12;
+  return 0;
+}
+__name(dutyHours, "dutyHours");
+async function dutyShort(DB, emp, now) {
+  try {
+    if (twDate(now) < DUTY_FROM) return null;
+    const H = await dutyHours(DB, emp);
+    if (!H) return null;
+    const pin = await DB.prepare("SELECT ms FROM pings WHERE emp_id = ? AND kind = 'in' AND ms >= ? AND ms < ? ORDER BY ms DESC LIMIT 1").bind(emp.id, now - 20 * 36e5, now).first();
+    if (!pin) return null;
+    const worked = Math.round((now - pin.ms) / 6e4);
+    return { hours: H, in: twClock(pin.ms), worked, short: Math.max(0, H * 60 - worked) };
+  } catch (e) {
+    return null;
+  }
+}
+__name(dutyShort, "dutyShort");
 async function apiClearToday(req, env) {
   const emp = await currentEmployee(req, env);
   if (!emp || !emp.active)
