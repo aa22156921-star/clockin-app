@@ -1883,7 +1883,7 @@ var ADMIN_HTML = `<!DOCTYPE html>
         <div class="row"><b style="font-size:16px">\u6838\u7B97\u540D\u518A</b>
           <label>\u52A0\u5165\u4EBA\u54E1<input id="pcAddName" placeholder="\u59D3\u540D" size="8" list="pcNames"></label><datalist id="pcNames"></datalist>
           <button class="sm" id="pcAdd">\u52A0\u5165</button><button class="primary sm" id="pcSync">\u5F9E\u6253\u5361\u5E36\u5165\u51FA\u52E4</button><span class="muted" id="pcMsg">\u672C\u85AA\u3001\u52A0\u7D66\u53D6\u81EA\u85AA\u8CC7\u7D1A\u8DDD\uFF1B\u6838\u7B97\u65E5\u6578\u9810\u8A2D\u7528\u6253\u5361\u51FA\u52E4\uFF08\u6B63\u5E38\uFF0B\u7F3A\u5361\u5929\u6578\uFF09\uFF0C\u6709\u624B\u586B\u5C31\u4EE5\u624B\u586B\u70BA\u6E96\u3002</span></div>
-        <div class="scroll" style="margin-top:8px"><table><thead><tr><th>\u59D3\u540D</th><th>\u90E8\u9580\uFF0F\u6848\u5834</th><th>\u8077\u7A31</th><th>\u672C\u85AA</th><th>\u65E5\u85AA</th><th>\u52A0\u7D66\u5408\u8A08</th><th>\u6392\u73ED</th><th>\u6253\u5361\u51FA\u52E4</th><th>\u8ACB\u5047</th><th>\u6838\u7B97\u65E5\u6578</th><th>\u6838\u7B97\u898F\u5247</th><th>\u6838\u7B97\u7D50\u679C\uFF08\u61C9\u767C\uFF09</th><th></th></tr></thead><tbody id="pyCRows"></tbody></table></div>
+        <div class="scroll" style="margin-top:8px"><table><thead><tr><th>\u59D3\u540D</th><th>\u90E8\u9580\uFF0F\u6848\u5834</th><th>\u8077\u7A31</th><th>\u672C\u85AA</th><th>\u65E5\u85AA</th><th>\u52A0\u7D66\u5408\u8A08</th><th>\u6392\u73ED</th><th>\u6253\u5361\u51FA\u52E4</th><th>\u8ACB\u5047</th><th>\u6838\u7B97\u65E5\u6578</th><th>\u6838\u7B97\u898F\u5247</th><th>\u6838\u7B97\u7D50\u679C\uFF08\u61C9\u767C\uFF09</th><th>勞保級距</th><th>勞保自付</th><th>健保自付</th><th>勞退自提</th><th>實發（應發−勞健保）</th><th></th></tr></thead><tbody id="pyCRows"></tbody></table></div>
       </div>
       <div class="card" id="pyLevelCard"><div class="scroll"><table><thead><tr><th>\u59D3\u540D</th><th>\u90E8\u9580\uFF0F\u6848\u5834</th><th>\u8077\u7A31</th><th>\u72C0\u614B</th><th>\u672C\u85AA</th><th>\u65E5\u85AA</th><th>\u8077\u52D9\u52A0\u7D66</th><th>\u5168\u52E4</th><th>\u7E3E\u6548</th><th>\u4F19\u98DF\uFF0F\u5176\u4ED6</th><th>\u4E0A\u73ED\u65E5\u6578</th><th>\u5BE6\u9818</th><th>\u52DE\u4FDD\u7D1A\u8DDD</th><th>\u5099\u8A3B</th></tr></thead><tbody id="pyRows"></tbody></table></div></div>
     </section>
@@ -2712,7 +2712,7 @@ var ADMIN_HTML = `<!DOCTYPE html>
   $('aLoad2').onclick = loaders.audit;
 
   // ---------- \u7D50\u7B97\u7CFB\u7D71\uFF1A\u85AA\u8CC7\u7D1A\u8DDD\uFF08\u552F\u8B80\uFF09\uFF0B \u6838\u7B97\uFF08\u6BCF\u6708\u540D\u518A \xD7 \u898F\u5247\uFF09 ----------
-  var PAY = [], CALC = [], PY_PERIODS = { lv: [], ca: [] }, PY_SEL = { lv: '', ca: '' }, PYV = 'lv', NAMES = [];
+  var PAY = [], CALC = [], PY_PERIODS = { lv: [], ca: [] }, PY_SEL = { lv: '', ca: '' }, PYV = 'lv', NAMES = [], INS = {};
   var RULES = [], ASSIGN = {}, PR_EDIT = null, PY_LIST = [];
   function pyMoney(v) { return v == null ? '' : Number(v).toLocaleString('zh-TW', { maximumFractionDigits: 2 }); }
   function pyFill(sel, vals, keep) { var cur = sel.value; sel.innerHTML = ''; if (keep) sel.appendChild(new Option('\u5168\u90E8', '')); vals.forEach(function (v) { sel.appendChild(new Option(v, v)); }); if (vals.indexOf(cur) >= 0 || (keep && cur === '')) sel.value = cur; }
@@ -2804,6 +2804,34 @@ var ADMIN_HTML = `<!DOCTYPE html>
     return { amt: amt + add + it, f: f };
   }
   function effRow(r) { if (r.days != null || r.att_days == null) return r; var o = {}; for (var k in r) o[k] = r[k]; o.days = r.att_days; o._auto = true; return o; }
+  /* 勞健保自付（依級距表 INS）：勞保＝勞保級距的自付額；健保＝健保級距（沒填用勞保級距）自付額 ×（本人＋眷屬，眷屬最多 3 口），有固定健保額就用固定額；註記免扣的不扣；勞退自提 ≤6 視為百分比 */
+  function insLook(kind, s, col) {
+    var T = INS[kind] || []; if (!T.length || s == null || s === '') return null; s = Number(s); var hit = null;
+    for (var i = 0; i < T.length; i++) { if (T[i][0] > 0 && T[i][0] >= s) { hit = T[i]; break; } }
+    if (!hit) hit = T[T.length - 1]; return { salary: hit[0], amt: hit[col == null ? 1 : col] };
+  }
+  function insCalc(r) {
+    var o = { labor: 0, health: 0, pension: 0, miss: '', note: [] };
+    if (r.grade == null || r.grade === '') { o.miss = '缺勞保級距'; return o; }
+    if (r.labor_x) o.note.push('勞保免扣'); else { var L = insLook('勞保', r.grade); if (L && L.amt != null) { o.labor = L.amt; o.note.push('勞保 ' + pyMoney(L.salary) + ' 級'); } else o.miss = '級距表沒有勞保'; }
+    if (r.health_x) o.note.push('健保免扣');
+    else if (r.health_fix != null && r.health_fix !== '') { o.health = Number(r.health_fix); o.note.push('健保固定 ' + pyMoney(o.health)); }
+    else { var hg = r.health_grade != null && r.health_grade !== '' ? r.health_grade : r.grade, H = insLook('健保', hg), dep = Math.min(3, Math.max(0, Number(r.dependents) || 0));
+      if (H && H.amt != null) { o.health = H.amt * (1 + dep); o.note.push('健保 ' + pyMoney(H.salary) + ' 級' + (dep ? ' ×（本人＋眷屬 ' + dep + '）' : '')); } else o.miss = o.miss || '級距表沒有健保'; }
+    if (r.pension_self != null && r.pension_self !== '' && Number(r.pension_self) > 0) { var ps = Number(r.pension_self);
+      if (ps <= 6) { var P = insLook('勞退', r.grade, 2); o.pension = Math.round((P ? P.salary : Number(r.grade)) * ps / 100); o.note.push('勞退自提 ' + ps + '%'); } else { o.pension = ps; o.note.push('勞退自提 ' + pyMoney(ps)); } }
+    return o;
+  }
+  function insCells(cs, r, amt) {
+    var o = insCalc(r); cs.forEach(function (c) { c.innerHTML = ''; c.style.textAlign = 'right'; c.className = ''; });
+    cs[0].textContent = r.grade == null || r.grade === '' ? '' : pyMoney(r.grade);
+    if (o.miss) { cs[1].appendChild(el('span', o.miss, 'tag t-missing')); cs[4].textContent = amt == null ? '—' : pyMoney(amt); cs[4].title = '沒扣勞健保'; return o; }
+    cs[1].textContent = pyMoney(o.labor); cs[2].textContent = pyMoney(o.health); cs[3].textContent = o.pension ? pyMoney(o.pension) : '';
+    cs[1].title = cs[2].title = o.note.join('；');
+    if (amt == null) { cs[4].textContent = '—'; cs[4].className = 'muted'; return o; }
+    cs[4].textContent = pyMoney(amt - o.labor - o.health - o.pension); cs[4].style.fontWeight = '700'; cs[4].title = '應發 ' + pyMoney(amt) + ' − 勞保 ' + pyMoney(o.labor) + ' − 健保 ' + pyMoney(o.health) + (o.pension ? ' − 勞退自提 ' + pyMoney(o.pension) : '');
+    return o;
+  }
   function resultCell(c, r) {
     r = effRow(r); var rule = ruleById(ASSIGN[akey(r)]); c.innerHTML = ''; c.title = ''; c.className = ''; c.style.textAlign = 'right'; c.style.fontWeight = '';
     if (!rule) { c.textContent = '\u2014'; c.className = 'muted'; return null; }
@@ -2817,8 +2845,9 @@ var ADMIN_HTML = `<!DOCTYPE html>
   }
   function calcStats() {
     var sum = 0, ok = 0, unset = 0, bad = 0;
-    PY_LIST.forEach(function (r) { var ru = ruleById(ASSIGN[akey(r)]); if (!ru) { unset++; return; } var x = pyCalc(effRow(r), ru); if (x.err) bad++; else { ok++; sum += x.amt; } });
-    pyStats([['\u540D\u518A\u4EBA\u6578', PY_LIST.length], ['\u5DF2\u7B97\u51FA', ok], ['\u5F85\u8A2D\u5B9A\u898F\u5247', unset], ['\u7F3A\u8CC7\u6599', bad], ['\u61C9\u767C\u5408\u8A08', pyMoney(Math.round(sum))]]);
+    var ins = 0, noG = 0;
+    PY_LIST.forEach(function (r) { var ru = ruleById(ASSIGN[akey(r)]); if (!ru) { unset++; return; } var x = pyCalc(effRow(r), ru); if (x.err) bad++; else { ok++; sum += x.amt; var o = insCalc(r); if (o.miss) noG++; else ins += o.labor + o.health + o.pension; } });
+    pyStats([['\u540D\u518A\u4EBA\u6578', PY_LIST.length], ['\u5DF2\u7B97\u51FA', ok], ['\u5F85\u8A2D\u5B9A\u898F\u5247', unset], ['\u7F3A\u8CC7\u6599', bad], ['\u61C9\u767C\u5408\u8A08', pyMoney(Math.round(sum))], ['勞健保自付合計', pyMoney(ins)], ['實發合計', pyMoney(Math.round(sum - ins))], ['缺勞保級距', noG]]);
   }
   function calcRows() {
     var list = pyFilter(CALC); PY_LIST = list; $('prCnt').textContent = list.length;
@@ -2829,17 +2858,17 @@ var ADMIN_HTML = `<!DOCTYPE html>
       [pyMoney(r.base), pyMoney(r.daily), add ? pyMoney(add) : ''].forEach(function (x) { var c = td(tr, x); c.style.textAlign = 'right'; });
       [r.sched_days, r.att_days, r.leave_days].forEach(function (x) { var c = td(tr, x == null ? '' : String(x)); c.style.textAlign = 'right'; });
       var di = el('input'); di.type = 'number'; di.min = 0; di.max = 31; di.style.width = '64px'; di.value = r.days == null ? '' : r.days; di.placeholder = r.att_days == null ? '\u2014' : String(r.att_days); di.title = '\u7A7A\u767D\uFF1D\u7528\u6253\u5361\u51FA\u52E4'; td(tr, di);
-      var sel = ruleSelect(ASSIGN[akey(r)]); td(tr, sel); var rc = td(tr, ''); resultCell(rc, r);
+      var sel = ruleSelect(ASSIGN[akey(r)]); td(tr, sel); var rc = td(tr, ''), ics = [td(tr, ''), td(tr, ''), td(tr, ''), td(tr, ''), td(tr, '')]; insCells(ics, r, resultCell(rc, r));
       var rm = el('button', '\u79FB\u9664', 'sm'); td(tr, rm);
       di.onchange = function () {
         var v = di.value === '' ? null : Number(di.value); di.disabled = true;
-        api('/paycalc/days', { period: per, name: r.name, dept: r.dept || '', days: v }).then(function () { r.days = v; resultCell(rc, r); calcStats(); })
+        api('/paycalc/days', { period: per, name: r.name, dept: r.dept || '', days: v }).then(function () { r.days = v; insCells(ics, r, resultCell(rc, r)); calcStats(); })
           .catch(function (x) { alert(x.message); di.value = r.days == null ? '' : r.days; }).then(function () { di.disabled = false; });
       };
       sel.onchange = function () {
         var id = sel.value ? Number(sel.value) : null; sel.disabled = true;
         api('/payrules/assign', { name: r.name, dept: r.dept || '', rule_id: id }).then(function () {
-          if (id) ASSIGN[akey(r)] = id; else delete ASSIGN[akey(r)]; resultCell(rc, r); ruleRows(); calcStats();
+          if (id) ASSIGN[akey(r)] = id; else delete ASSIGN[akey(r)]; insCells(ics, r, resultCell(rc, r)); ruleRows(); calcStats();
         }).catch(function (x) { alert(x.message); sel.value = ASSIGN[akey(r)] ? String(ASSIGN[akey(r)]) : ''; }).then(function () { sel.disabled = false; });
       };
       rm.onclick = function () {
@@ -2849,7 +2878,7 @@ var ADMIN_HTML = `<!DOCTYPE html>
       };
       tb.appendChild(tr);
     });
-    if (!list.length) { var tr = el('tr'); var c = td(tr, CALC.length ? '\u627E\u4E0D\u5230' : '\u9019\u500B\u6708\u4EFD\u7684\u540D\u518A\u9084\u662F\u7A7A\u7684'); c.colSpan = 13; c.className = 'muted'; tb.appendChild(tr); }
+    if (!list.length) { var tr = el('tr'); var c = td(tr, CALC.length ? '\u627E\u4E0D\u5230' : '\u9019\u500B\u6708\u4EFD\u7684\u540D\u518A\u9084\u662F\u7A7A\u7684'); c.colSpan = 18; c.className = 'muted'; tb.appendChild(tr); }
     calcStats();
   }
   function ruleRows() {
@@ -2941,7 +2970,7 @@ var ADMIN_HTML = `<!DOCTYPE html>
   }
   function loadCalc() {
     return api('/paycalc' + (PY_SEL.ca ? '?period=' + encodeURIComponent(PY_SEL.ca) : '')).then(function (d) {
-      PY_PERIODS.ca = d.periods; PY_SEL.ca = d.period || ''; CALC = d.rows; if (PYV === 'ca') { pyOpts(); ruleRows(); payRows(); }
+      PY_PERIODS.ca = d.periods; PY_SEL.ca = d.period || ''; CALC = d.rows; INS = d.ins || {}; if (PYV === 'ca') { pyOpts(); ruleRows(); payRows(); }
     });
   }
   loaders.pay = function () { PYV = 'lv'; pyLoadAll(); };
@@ -9157,9 +9186,19 @@ async function adminRoutes(req, env, url, p, M, DB, b) {
     const periods = (await DB.prepare("SELECT DISTINCT period FROM pay_calc_member ORDER BY period DESC").all()).results.map((r) => r.period);
     const want = url.searchParams.get("period");
     const period = periods.includes(want) ? want : periods[0] || null;
-    const rows = period ? (await DB.prepare(`SELECT name, dept, title, status, base, daily, duty, full_att, perf, other, days, src_period, sched_days, att_days, leave_days, leave_json, att_ms
+    const rows = period ? (await DB.prepare(`SELECT name, dept, title, status, base, daily, duty, full_att, perf, other, days, src_period, sched_days, att_days, leave_days, leave_json, att_ms,
+      grade, labor_x, health_x, dependents, health_grade, health_fix, pension_self, ins_src
       FROM pay_calc_member WHERE period = ? ORDER BY dept, name`).bind(period).all()).results : [];
-    return json({ periods, period, rows });
+    /* 勞健保級距表（ins_grade，該年度）：核算時扣勞保、健保自付（陳軒朋 12/08） */
+    const ins = {};
+    if (period) {
+      let yr = +period.slice(0, 4);
+      try {
+        let g = (await DB.prepare("SELECT kind, year, salary, emp_amt, er_amt FROM ins_grade WHERE year = (SELECT MAX(year) FROM ins_grade WHERE year <= ?) ORDER BY kind, salary").bind(yr).all()).results;
+        for (const x of g) { (ins[x.kind] = ins[x.kind] || []).push([x.salary, x.emp_amt, x.er_amt]); ins.year = x.year; }
+      } catch (e) {}
+    }
+    return json({ periods, period, rows, ins });
   }
   if (p === "/paycalc/add" && M === "POST") {
     const period = String(b.period || ""), name = String(b.name || "").trim().slice(0, 30);
