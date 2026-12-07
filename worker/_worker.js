@@ -3702,11 +3702,11 @@ var ADMIN_HTML = `<!DOCTYPE html>
         else if (b.k === 'p') kids.push(new D.Paragraph({ children: runs(b.runs), spacing: { after: 60 } }));
         else if (b.k === 'note') kids.push(new D.Paragraph({ children: runs(b.runs, 18), spacing: { before: 200 } }));
         else {
-          var nc = b.head.length, CW = nc === 5 ? [3700, 1300, 1300, 1300, 2506] : nc === 4 ? [1800, 3000, 3200, 2106] : [2600].concat(b.head.slice(1).map(function () { return Math.floor(7506 / (nc - 1)); }));
+          /* iPhone 預覽 Word 會把「重複標題列」放錯位置、表格太寬會切字（陳軒朋 12/07 截圖），所以不用重複標題列、總寬縮到 9600 */ var nc = b.head.length, CW = nc === 5 ? [2900, 1000, 1000, 1100, 3600] : nc === 4 ? [1700, 2800, 3000, 2100] : [2400].concat(b.head.slice(1).map(function () { return Math.floor(7200 / (nc - 1)); }));
           var cw = function (i) { return { size: CW[i], type: D.WidthType.DXA }; };
-          var hr = new D.TableRow({ tableHeader: true, cantSplit: true, children: b.head.map(function (h, i) { return new D.TableCell({ width: cw(i), margins: M, shading: { fill: 'EEF2F7', type: D.ShadingType.CLEAR, color: 'auto' }, children: [new D.Paragraph({ children: runs([{ t: h, b: 1 }]) })] }); }) });
-          kids.push(new D.Table({ width: { size: 10106, type: D.WidthType.DXA }, columnWidths: CW, layout: D.TableLayoutType.FIXED, rows: [hr].concat(b.rows.map(function (r) {
-            return new D.TableRow({ cantSplit: true, children: r.map(function (c, i) { var ps = [new D.Paragraph({ children: runs([c], c.big ? 28 : 22) })]; if (c.sub) ps.push(new D.Paragraph({ children: runs([{ t: c.sub }], 18) })); return new D.TableCell({ width: cw(i), margins: M, children: ps }); }) });
+          var hr = new D.TableRow({ children: b.head.map(function (h, i) { return new D.TableCell({ width: cw(i), margins: M, shading: { fill: 'EEF2F7', type: D.ShadingType.CLEAR, color: 'auto' }, children: [new D.Paragraph({ children: runs([{ t: h, b: 1 }]) })] }); }) });
+          kids.push(new D.Table({ width: { size: 9600, type: D.WidthType.DXA }, columnWidths: CW, rows: [hr].concat(b.rows.map(function (r) {
+            return new D.TableRow({ children: r.map(function (c, i) { var ps = [new D.Paragraph({ children: runs([c], c.big ? 28 : 22) })]; if (c.sub) ps.push(new D.Paragraph({ children: runs([{ t: c.sub }], 18) })); return new D.TableCell({ width: cw(i), margins: M, children: ps }); }) });
           })) }));
           kids.push(new D.Paragraph({ children: [] }));
         }
