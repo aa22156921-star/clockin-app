@@ -247,7 +247,7 @@ var EMPLOYEE_HTML = `<!DOCTYPE html>
     <div style="text-align:center"><img src="/icon-180.png" alt="\u6D2A\u82F1" style="width:76px;height:76px;border-radius:18px;box-shadow:0 1px 4px rgba(0,0,0,.2)"></div>
     <h1 class="big">\u8F38\u5165\u59D3\u540D\u8207\u8EAB\u5206\u8B49\u5B57\u865F</h1>
     <input class="name huge" id="code" autocomplete="name" maxlength="30" placeholder="\u4F8B\uFF1A\u738B\u5C0F\u660E">
-    <input class="name huge" id="id5" maxlength="10" autocomplete="off" autocapitalize="characters" spellcheck="false" placeholder="\u8EAB\u5206\u8B49\u5B57\u865F" style="text-transform:uppercase">
+    <input class="name huge" id="id5" maxlength="10" autocomplete="off" autocapitalize="characters" spellcheck="false" placeholder="身分證後三碼（或完整字號）" style="text-transform:uppercase">
     <p class="muted" style="text-align:center;margin:-6px 0 12px;font-size:13px">\u53EA\u7528\u4F86\u78BA\u8A8D\u662F\u4F60\u672C\u4EBA\uFF0C\u7CFB\u7D71\u4E0D\u6703\u5132\u5B58\u8EAB\u5206\u8B49\u865F\u78BC</p>
     <button class="main huge" id="btnStart">\u958B\u59CB</button>
     <div class="msg big" id="rMsg"></div>
@@ -566,7 +566,7 @@ if (/\\bLine\\//i.test(navigator.userAgent) && location.search.indexOf('openExte
   $('btnStart').onclick = function () {
     var name = $('code').value.replace(/\\s+/g, ''), id5 = $('id5').value.toUpperCase().replace(/[\\s-]+/g, '');
     if (name.length < 2) return rErr('\u8ACB\u8F38\u5165\u4F60\u7684\u59D3\u540D');
-    if (!/^[A-Z][0-9A-D]\\d{8}$/.test(id5)) return rErr('\u8ACB\u8F38\u5165\u5B8C\u6574\u8EAB\u5206\u8B49\u5B57\u865F\uFF08\u4F8B\uFF1AA123456789\uFF09');
+    if (!/^[A-Z][0-9A-D]\\d{8}$/.test(id5) && !/^\\d{3,4}$/.test(id5)) return rErr('請輸入身分證後三碼（或完整身分證字號）');
     $('btnStart').disabled = true; $('rMsg').className = 'msg big'; $('rMsg').textContent = '\u5B9A\u4F4D\u4E2D\u2026';
     getPos().then(function (p) {
       if (p.err === 'denied') {
@@ -7479,7 +7479,30 @@ async function processLineQueue(env) {
   }
 }
 __name(processLineQueue, "processLineQueue");
+/* 身分證後三碼（陳軒朋 12/07：登入只要 3 碼或 4 碼）：idv full=3 存「姓名＋後三碼」雜湊；匯入身分證名單或用完整身分證核對成功時自動建立 */
+var idHash3 = /* @__PURE__ */ __name((env, name, d3) => sha256((env.ID_SALT || env.ADMIN_KEY || "clockin") + "|id3|" + name + "|" + d3), "idHash3");
 async function checkId(env, name, idRaw, ip) {
+  const DB = env.DB, raw = normId(idRaw);
+  if (/^\d{3,4}$/.test(raw)) {
+    const now = Date.now(), f = await DB.prepare("SELECT n, until FROM bind_fail WHERE ip = ?").bind(ip).first();
+    if (f && f.until > now)
+      return { error: "輸入錯誤太多次，請 " + Math.ceil((f.until - now) / 6e4) + " 分鐘後再試", status: 429 };
+    const rows = (await DB.prepare("SELECT h FROM idv WHERE name = ? AND full = 3").bind(name).all()).results;
+    if (!rows.length)
+      return { error: "系統還沒有你的身分證後三碼資料，這次請輸入完整身分證字號（之後只要後三碼）", status: 400, needId: true };
+    if (rows.map((r) => r.h).includes(await idHash3(env, name, raw.slice(-3))))
+      return { name, ok: true };
+    const n = (f && f.until <= now && f.until > 0 ? 0 : f ? f.n : 0) + 1;
+    await DB.prepare("INSERT INTO bind_fail (ip, n, until) VALUES (?, ?, ?) ON CONFLICT(ip) DO UPDATE SET n = excluded.n, until = excluded.until").bind(ip, n >= 5 ? 0 : n, n >= 5 ? now + 30 * 6e4 : 0).run();
+    return { error: "姓名與身分證後三碼對不上" + (n >= 5 ? "（已鎖定 30 分鐘）" : "（還可再試 " + (5 - n) + " 次）"), status: 400 };
+  }
+  const r = await checkIdFull(env, name, idRaw, ip);
+  if (r && r.ok && r.name && validId(raw))
+    await DB.prepare("INSERT OR IGNORE INTO idv (name, h, src, full) VALUES (?, ?, 'self', 3)").bind(r.name, await idHash3(env, r.name, raw.slice(-3))).run().catch(() => {});
+  return r;
+}
+__name(checkId, "checkId");
+async function checkIdFull(env, name, idRaw, ip) {
   const DB = env.DB, now = Date.now();
   const f = await DB.prepare("SELECT n, until FROM bind_fail WHERE ip = ?").bind(ip).first();
   if (f && f.until > now)
@@ -7518,7 +7541,7 @@ async function checkId(env, name, idRaw, ip) {
   await DB.prepare("INSERT OR IGNORE INTO idv (name, h, src, full) VALUES (?, ?, 'self', 1)").bind(name, m.hf).run();
   return { name, ok: true, created: true };
 }
-__name(checkId, "checkId");
+__name(checkIdFull, "checkIdFull");
 var SUP_TITLE_RE = /副總|經理|協理|襄理|督導|副理|幹部|主任|主管|處長|總經理|營運長|技術長|管理長/;
 var SUP_DEPT_RE = /幹部|內勤|後勤|總管理處|財務|稽核|行政|人資|董事長/;
 async function deptKpiData(env, url) {
@@ -7699,12 +7722,16 @@ async function apiDeptLogin(req, env) {
   const h4 = await deptPinHash(env, name, d4), pin = await DB.prepare("SELECT h FROM sup_pin WHERE name = ?").bind(name).first();
   if (pin) {
     if (pin.h !== h4) return fail("姓名或身分證後三碼不對");
+  } else if ((await DB.prepare("SELECT 1 FROM idv WHERE name = ? AND full = 3").bind(name).first())) {
+    if (!(await DB.prepare("SELECT 1 FROM idv WHERE name = ? AND full = 3 AND h = ?").bind(name, await idHash3(env, name, d4)).first())) return fail("姓名或身分證後三碼不對");
+    await DB.prepare("INSERT OR REPLACE INTO sup_pin (name, h, set_ms) VALUES (?, ?, ?)").bind(name, h4, now).run();
   } else {
     if (!full) return json({ needFull: true, message: "第一次登入請輸入完整身分證字號核對一次，之後只要後三碼" });
     if (full.slice(-3) !== d4) return fail("完整身分證的後三碼和上面輸入的不一樣");
     const m = await matchId(env, name, full);
     if (m.none) return json({ error: "系統沒有你的身分證資料，請找管理處" }, 403);
     if (!m.match) return fail("身分證核對不符");
+    await DB.prepare("INSERT OR IGNORE INTO idv (name, h, src, full) VALUES (?, ?, 'self', 3)").bind(name, await idHash3(env, name, full.slice(-3))).run().catch(() => {});
     await DB.prepare("INSERT OR REPLACE INTO sup_pin (name, h, set_ms) VALUES (?, ?, ?)").bind(name, h4, now).run();
   }
   const tok = crypto.randomUUID().replace(/-/g, "") + crypto.randomUUID().replace(/-/g, "");
@@ -9178,6 +9205,7 @@ async function adminRoutes(req, env, url, p, M, DB, b) {
         if (n.length < 2)
           continue;
         st.push(DB.prepare("INSERT OR IGNORE INTO idv (name, h, full) VALUES (?, ?, 1)").bind(n, await idHashFull(env, full)));
+        st.push(DB.prepare("INSERT OR IGNORE INTO idv (name, h, full) VALUES (?, ?, 3)").bind(n, await idHash3(env, n, full.slice(-3))));
         continue;
       }
       if (n.length < 2 || !/^\d{5}$/.test(d)) {
