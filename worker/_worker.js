@@ -3751,16 +3751,16 @@ var ADMIN_HTML = `<!DOCTYPE html>
       dkSave(doc.output('blob'), dkFileName(gs, 'pdf')); msg('dkMsg', '已下載 PDF', 'ok');
     }).catch(function (e) { msg('dkMsg', 'PDF 產生失敗：' + (e && e.message || e), 'err'); });
   }
-  /* 「列印 KPI 下載 JPG」：跟列印 KPI 同一頁的一張圖（陳軒朋 12/07） */
+  /* 「列印 KPI 下載 JPG」：照列印 KPI 的格式（A4 直式一頁、白底黑字）存成一張圖（陳軒朋 12/07） */
   $('dkKpiJpg').onclick = function () {
     var src = $('dkKpi'); if (!src || !window._dkData) return msg('dkMsg', '請先載入資料', 'err');
     msg('dkMsg', '產生 JPG 中…');
     dkLib(function () { return window.html2canvas; }, 'https://cdnjs.cloudflare.com/ajax/libs/html2canvas/1.4.1/html2canvas.min.js').then(function () {
       var box = el('div'); box.className = 'dkimg';
-      box.style.cssText = 'position:absolute;left:-20000px;top:0;width:760px;box-sizing:border-box;padding:16px;background:#fff;color:#000;--text:#1c2421;--muted:#5f6b67;--line:#999;--bad:#b91c1c;--warn:#b45309;font-family:"Microsoft JhengHei","PingFang TC","Noto Sans TC",sans-serif';
-      box.innerHTML = '<style>.dkimg .card{background:#fff;border:0;box-shadow:none;padding:0;margin:0}.dkimg th,.dkimg td{border:1px solid #999 !important;padding:6px 8px !important;background:#fff;color:#000;position:static}.dkimg th{background:#eef2f7}.dkimg .scroll{overflow:visible !important}.dkimg table{border-collapse:collapse}</style>';
+      box.style.cssText = 'position:absolute;left:-20000px;top:0;width:794px;min-height:1123px;box-sizing:border-box;padding:48px 52px;background:#fff;color:#000;--text:#1c2421;--muted:#5f6b67;--line:#999;--bad:#b91c1c;--warn:#b45309;font-family:"Microsoft JhengHei","PingFang TC","Noto Sans TC",sans-serif';
+      box.innerHTML = '<style>.dkimg *{color:#000 !important;border-color:#999 !important}.dkimg td b,.dkimg td span{font-weight:700 !important}.dkimg .card{background:#fff;border:0;box-shadow:none;padding:0;margin:0}.dkimg th,.dkimg td{border:1px solid #999 !important;padding:6px 8px !important;background:#fff;color:#000;position:static}.dkimg th{background:#eef2f7}.dkimg .scroll{overflow:visible !important}.dkimg table{border-collapse:collapse}</style>';
       var cl = src.cloneNode(true); cl.removeAttribute('id'); /* 跟「列印 KPI」同一頁（陳軒朋 12/07 截圖）：洪英系統 後台＋KPI 表＋說明＋沒人打卡的案場；各部明細另外下載 */ Array.prototype.forEach.call(cl.querySelectorAll('p'), function (x) { if (/^各部人員明細/.test(x.textContent)) x.remove(); }); var hd = el('div'); hd.innerHTML = '<img src="/icon-180.png" alt="" style="width:34px;height:34px;vertical-align:-9px;margin-right:8px"><b style="font-size:22px">洪英系統 後台</b>'; hd.style.margin = '0 0 14px'; box.appendChild(hd); box.appendChild(cl); document.body.appendChild(box);
-      var mw = 0; Array.prototype.forEach.call(box.querySelectorAll('table'), function (t) { mw = Math.max(mw, t.scrollWidth); }); if (mw + 32 > 760) box.style.width = (mw + 32) + 'px';
+      var mw = 0; Array.prototype.forEach.call(box.querySelectorAll('table'), function (t) { mw = Math.max(mw, t.scrollWidth); }); if (mw + 104 > 794) box.style.width = (mw + 104) + 'px';
       var sc = Math.min(2, Math.sqrt(15e6 / (box.offsetWidth * box.offsetHeight)));
       return window.html2canvas(box, { scale: sc, backgroundColor: '#ffffff', logging: false }).then(function (c) { box.remove(); return c; }, function (e) { box.remove(); throw e; });
     }).then(function (c) { return new Promise(function (res) { c.toBlob(res, 'image/jpeg', 0.92); }); }).then(function (bl) {
