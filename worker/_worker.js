@@ -3676,6 +3676,18 @@ var ADMIN_HTML = `<!DOCTYPE html>
   }
   function dkFileName(gs, ext) { var d = window._dkData; return '打卡KPI_' + (gs.length > 1 ? '三部' : gs[0].replace(/（.*$/, '')) + '_' + d.from + (d.to !== d.from ? '_' + d.to : '') + '.' + ext; }
   function dkSave(blob, name) { var a = el('a'), u = URL.createObjectURL(blob); a.href = u; a.download = name; document.body.appendChild(a); a.click(); a.remove(); setTimeout(function () { URL.revokeObjectURL(u); }, 6e4); }
+  /* JPG 產生後直接顯示在畫面上（手機長按圖片可存，或按「下載 JPG」）；有些手機／App 內不會自動下載（陳軒朋 12/07：沒有 jpg） */
+  function dkShowImg(blob, name) {
+    dkSave(blob, name);
+    var u = URL.createObjectURL(blob), ov = el('div'); ov.style.cssText = 'position:fixed;inset:0;z-index:9999;background:rgba(0,0,0,.78);overflow:auto;padding:12px;box-sizing:border-box';
+    var bar = el('div'); bar.style.cssText = 'display:flex;gap:8px;justify-content:center;margin-bottom:10px;flex-wrap:wrap';
+    var a = el('a', '下載 JPG'); a.href = u; a.download = name; a.style.cssText = 'background:#0f766e;color:#fff;padding:10px 18px;border-radius:8px;text-decoration:none;font-weight:700';
+    var x = el('button', '關閉'); x.onclick = function () { ov.remove(); setTimeout(function () { URL.revokeObjectURL(u); }, 6e4); };
+    var tip = el('div', '手機：長按圖片 →「下載圖片」或分享到 LINE'); tip.style.cssText = 'color:#fff;font-size:13px;width:100%;text-align:center';
+    bar.appendChild(a); bar.appendChild(x); bar.appendChild(tip); ov.appendChild(bar);
+    var im = el('img'); im.src = u; im.alt = name; im.style.cssText = 'display:block;max-width:100%;margin:0 auto;background:#fff'; ov.appendChild(im);
+    document.body.appendChild(ov);
+  }
   function dkLib(test, src) { if (test()) return Promise.resolve(); return new Promise(function (res, rej) { var sc = document.createElement('script'); sc.src = src; sc.onload = res; sc.onerror = function () { rej(new Error('元件載入失敗，請檢查網路，或改用「列印 KPI」')); }; document.head.appendChild(sc); }); }
   function dkWord(gs) {
     if (!window._dkData) return msg('dkMsg', '請先載入資料', 'err');
@@ -3719,7 +3731,7 @@ var ADMIN_HTML = `<!DOCTYPE html>
     if (!window._dkData) return msg('dkMsg', '請先載入資料', 'err');
     msg('dkMsg', '產生 JPG 中…');
     dkCanvas(gs).then(function (r) { return new Promise(function (res) { r.c.toBlob(res, 'image/jpeg', 0.92); }); })
-      .then(function (bl) { if (!bl) throw new Error('圖片太大，請改用 PDF'); dkSave(bl, dkFileName(gs, 'jpg')); msg('dkMsg', '已下載 JPG', 'ok'); })
+      .then(function (bl) { if (!bl) throw new Error('圖片太大，請改用 PDF'); dkShowImg(bl, dkFileName(gs, 'jpg')); msg('dkMsg', '已下載 JPG', 'ok'); })
       .catch(function (e) { msg('dkMsg', 'JPG 產生失敗：' + (e && e.message || e), 'err'); });
   }
   function dkPdf(gs) {
@@ -3753,7 +3765,7 @@ var ADMIN_HTML = `<!DOCTYPE html>
       return window.html2canvas(box, { scale: sc, backgroundColor: '#ffffff', logging: false }).then(function (c) { box.remove(); return c; }, function (e) { box.remove(); throw e; });
     }).then(function (c) { return new Promise(function (res) { c.toBlob(res, 'image/jpeg', 0.92); }); }).then(function (bl) {
       if (!bl) throw new Error('圖片太大');
-      var d = window._dkData; dkSave(bl, '打卡KPI_總表_' + d.from + (d.to !== d.from ? '_' + d.to : '') + '.jpg'); msg('dkMsg', '已下載 JPG', 'ok');
+      var d = window._dkData; dkShowImg(bl, '打卡KPI_總表_' + d.from + (d.to !== d.from ? '_' + d.to : '') + '.jpg'); msg('dkMsg', '已下載 JPG', 'ok');
     }).catch(function (e) { msg('dkMsg', 'JPG 產生失敗：' + (e && e.message || e), 'err'); });
   };
   function dkAllGroups() { var d = window._dkData; return d ? d.groups.filter(function (g) { return (d.siteKpi || {})[g]; }) : []; }
