@@ -1500,7 +1500,7 @@ if (/\\bLine\\//i.test(navigator.userAgent) && location.search.indexOf('openExte
 <div id="news" role="status" aria-live="polite"></div>
 <script>
 (function () {
-  var NEWS = { id: "2026-12-08g", times: 3, lines: ["出勤規則說明（12/8 起）", "保全每班 12 小時：例如早上 9 點上班，晚上 9 點下班；差 20 分鐘內不算早退（8 點 40 分以後下班都可以）", "物業（總幹事、秘書）每班 9 小時：例如早上 9 點上班，下午 6 點下班；差 15 分鐘內不算早退（5 點 45 分以後下班都可以）", "有任何疑問，請按「問題反映」"] };
+  var NEWS = { id: "2026-12-08h", times: 3, lines: ["出勤規則說明（12/8 起）", "薪資是照打卡的出勤天數來算，上班、下班記得都打卡，每天的出勤才會完整記到；萬一忘了，可以用「補卡」補上", "保全每班 12 小時：例如早上 9 點上班，晚上 9 點下班；差 20 分鐘內不算早退（8 點 40 分以後下班都可以）", "物業（總幹事、秘書）每班 9 小時：例如早上 9 點上班，下午 6 點下班；差 15 分鐘內不算早退（5 點 45 分以後下班都可以）", "有任何疑問，請按「問題反映」"] };
   function get(k) { try { return localStorage.getItem(k); } catch (e) { return null; } }
   function set(k, v) { try { localStorage.setItem(k, v); } catch (e) {} }
   var seen = (get('news_seen') || '').split('|'), cnt = seen[0] === NEWS.id ? (+seen[1] || 0) : 0;
@@ -1879,9 +1879,9 @@ var ADMIN_HTML = `<!DOCTYPE html>
 
     <!-- \u7D50\u7B97\u7CFB\u7D71 -->
     <section class="sec" id="s-pay">
-      <div class="card"><div class="row"><b style="font-size:16px">試算到今日</b><button class="primary" id="ptLoad">計算</button><button id="ptXlsx">匯出 Excel</button><input id="ptQ" placeholder="查詢：部、案場或姓名" size="16"><span class="muted" id="ptSum"></span></div>
-        <p class="muted" style="margin:6px 0">依本月 1 日到今天<b>實際出勤天數</b>（打卡系統或人易有上班卡的天數）計算。內勤、幹部＝月薪 ÷ 30 × 出勤天數（不分大小月，跟出勤月結扣薪一致）。保全＝38,200 ÷ 20 × 本月出勤班數（最多 20 班，打卡系統或人易有上班卡的天數）；超過 20 班的部分按約定日額＝（本薪 − 38,200）÷ 4，本薪取人事資料或最近一期薪資草稿，日額可逐人修改。勞健保依級距扣整月自付額（級距取最近一期核算名冊，沒有就用人員資料填的投保薪資）。只是試算，不會寫入薪資。</p>
-        <div id="ptGrp" style="display:none;margin:8px 0"></div><div class="scroll" id="ptBox" style="display:none"><table><thead><tr><th>類別</th><th>部／案場</th><th>姓名</th><th>員編</th><th>月薪（來源）</th><th>出勤天數</th><th>超過 20 班</th><th>日薪／超過的日額</th><th>試算到今日</th><th>勞保級距</th><th>勞保自付</th><th>健保自付</th><th>勞退自提</th><th>扣勞健保後</th><th>算式</th></tr></thead><tbody id="ptRows"></tbody></table></div></div>
+      <div class="card"><div class="row"><b style="font-size:16px">試算到今日</b><button class="primary" id="ptLoad">計算</button><button id="ptXlsx">匯出 Excel</button><select id="ptBu"><option value="">全部部處</option></select><select id="ptRole"><option value="">全部類別</option></select><input id="ptQ" placeholder="查詢：案場或姓名" size="14"><span class="muted" id="ptSum"></span></div>
+        <p class="muted" style="margin:6px 0">依本月 1 日到今天<b>實際出勤天數</b>（打卡系統或人易有上班卡的天數）計算。內勤、幹部＝月薪 ÷ 30 × 出勤天數（不分大小月，跟出勤月結扣薪一致）。保全＝38,200 ÷ 20 × 本月出勤班數（最多 20 班，打卡系統或人易有上班卡的天數）；超過 20 班的部分按約定日額＝（本薪 − 38,200）÷ 4，本薪取人事資料或最近一期薪資草稿，日額可逐人修改。勞健保依級距扣整月自付額（級距取最近一期核算名冊，沒有就用人員資料填的投保薪資）。可選部處、類別（保全／物業／內勤／督導·幹部）只算那一群。沒有打卡的人沒有出勤天數，不列入、沒有薪資。只是試算，不會寫入薪資。</p>
+        <div id="ptGrp" style="display:none;margin:8px 0"></div><div class="scroll" id="ptBox" style="display:none"><table><thead><tr><th>類別（計薪）</th><th>部／案場</th><th>姓名</th><th>員編</th><th>月薪（來源）</th><th>出勤天數</th><th>超過 20 班</th><th>日薪／超過的日額</th><th>試算到今日</th><th>勞保級距</th><th>勞保自付</th><th>健保自付</th><th>勞退自提</th><th>扣勞健保後</th><th>算式</th></tr></thead><tbody id="ptRows"></tbody></table></div></div>
       <div class="row" style="display:none"><button id="pyTabLv">\u85AA\u8CC7\u7D1A\u8DDD</button><button id="pyTabCa">\u6838\u7B97</button></div>
       <div class="card"><div class="row">
         <label>\u6708\u4EFD<select id="pyPeriod"></select></label>
@@ -3327,12 +3327,12 @@ var ADMIN_HTML = `<!DOCTYPE html>
   function ptLabel(r) { return (r.bu ? r.bu + '｜' : '') + (r.dept || ''); }
   function ptShow() {
     var d = PT; if (!d) return; var q = $('ptQ').value.trim(), tb = $('ptRows'); tb.innerHTML = '';
-    var rows = d.rows.filter(function (r) { return !q || (ptLabel(r) + ' ' + r.name + ' ' + r.empNo).indexOf(q) >= 0; });
+    var rows = d.rows.filter(ptPick);
     var tot = rows.reduce(function (t, r) { return t + r.pay; }, 0), ins = rows.reduce(function (t, r) { return t + (r.labor || 0) + (r.health || 0) + (r.pension || 0); }, 0), miss = rows.filter(function (r) { return r.insMiss; }).length;
-    $('ptSum').textContent = d.month + '（1～' + d.day + ' 日）' + (q ? '查詢「' + q + '」' : '') + '共 ' + rows.length + ' 人，合計 ' + tot.toLocaleString() + ' 元；勞健保自付 ' + ins.toLocaleString() + ' 元；扣後 ' + (tot - ins).toLocaleString() + ' 元' + (miss ? '（' + miss + ' 人缺級距沒扣）' : '');
-    ptGroups(d.rows);
+    $('ptSum').textContent = d.month + '（1～' + d.day + ' 日）' + (q ? '查詢「' + q + '」' : '') + (($('ptBu').value || $('ptRole').value) ? '（' + [$('ptBu').value, $('ptRole').value].filter(Boolean).join('・') + '）' : '') + '共 ' + rows.length + ' 人，合計 ' + tot.toLocaleString() + ' 元；勞健保自付 ' + ins.toLocaleString() + ' 元；扣後 ' + (tot - ins).toLocaleString() + ' 元' + (miss ? '（' + miss + ' 人缺級距沒扣）' : '');
+    ptGroups(rows);
     rows.forEach(function (r) {
-        var tr = el('tr'); [r.kind, ptLabel(r), r.name, r.empNo, r.base.toLocaleString() + '（' + r.baseSrc + '）', r.n, r.over || ''].forEach(function (v) { tr.appendChild(el('td', String(v))); });
+        var tr = el('tr'); [(r.role || r.kind) + '（' + (r.kind === '內勤' ? '月薪' : '按班') + '）', ptLabel(r), r.name, r.empNo, r.base.toLocaleString() + '（' + r.baseSrc + '）', r.n, r.over || ''].forEach(function (v) { tr.appendChild(el('td', String(v))); });
         var tdr = el('td');
         if (r.kind === '保全') { var inp = el('input'); inp.type = 'number'; inp.style.width = '80px'; inp.value = r.rate; inp.title = '超過 20 班時每班的約定日額'; inp.onchange = function () { api('/pay-today/rate', { emp_no: r.empNo, rate: inp.value }).then(function () { $('ptLoad').click(); }).catch(function (x) { alert(x.message); }); }; tdr.appendChild(inp); }
         tr.appendChild(tdr); var tp = el('td', r.pay.toLocaleString()); tp.style.textAlign = 'right'; tr.appendChild(tp);
@@ -3345,35 +3345,41 @@ var ADMIN_HTML = `<!DOCTYPE html>
     });
   }
   /* 部門試算、類別試算（保全／內勤）、個人試算（下面明細）：點名稱就只看那一群（陳軒朋 12/08） */
+  function ptPick(r) { var q = $('ptQ').value.trim(), b = $('ptBu').value, k = $('ptRole').value;
+    return (!b || (r.bu || '（未分）') === b) && (!k || (r.role || r.kind) === k) && (!q || (ptLabel(r) + ' ' + r.name + ' ' + r.empNo).indexOf(q) >= 0); }
+  function ptOpts(id, vals, all) { var sel = $(id), cur = sel.value; sel.innerHTML = ''; var o = el('option', all); o.value = ''; sel.appendChild(o);
+    vals.forEach(function (v) { var x = el('option', v); x.value = v; sel.appendChild(x); }); sel.value = vals.indexOf(cur) >= 0 ? cur : ''; }
   function ptGroups(all) {
     var box = $('ptGrp'); box.style.display = ''; box.innerHTML = '';
-    var mk = function (title, keyf) { var G = {}, order = [];
+    var mk = function (title, keyf, pick) { var G = {}, order = [];
       all.forEach(function (r) { var k = keyf(r) || '（未分）'; if (!G[k]) { G[k] = { n: 0, pay: 0, ins: 0, miss: 0 }; order.push(k); } var g = G[k]; g.n++; g.pay += r.pay; g.ins += (r.labor || 0) + (r.health || 0) + (r.pension || 0); if (r.insMiss) g.miss++; });
       order.sort(function (a, b) { return a.localeCompare(b, 'zh-Hant'); });
       var dt = el('details'); dt.open = true; dt.style.marginBottom = '6px'; dt.appendChild(el('summary', title)); var w = el('div', null, 'scroll'), t = el('table'), h = el('tr');
       ['名稱', '人數', '試算合計', '勞健保自付', '扣後合計', '缺級距'].forEach(function (x) { h.appendChild(el('th', x)); }); t.appendChild(h);
-      order.forEach(function (k) { var g = G[k], tr = el('tr'), a = el('a', k); a.href = '#'; a.onclick = function (e) { e.preventDefault(); $('ptQ').value = k === '（未分）' ? '' : k; ptShow(); $('ptBox').scrollIntoView({ behavior: 'smooth' }); };
+      order.forEach(function (k) { var g = G[k], tr = el('tr'), a = el('a', k); a.href = '#'; a.onclick = function (e) { e.preventDefault(); if (pick) pick(k); else $('ptQ').value = k === '（未分）' ? '' : k; ptShow(); $('ptBox').scrollIntoView({ behavior: 'smooth' }); };
         var c0 = el('td'); c0.appendChild(a); tr.appendChild(c0);
         [g.n, g.pay.toLocaleString(), g.ins.toLocaleString(), (g.pay - g.ins).toLocaleString(), g.miss].forEach(function (v, i) { var c = el('td', String(v)); c.style.textAlign = 'right'; if (i === 4 && v) c.style.color = 'var(--bad)'; tr.appendChild(c); });
         t.appendChild(tr); });
       w.appendChild(t); dt.appendChild(w); box.appendChild(dt); };
-    mk('類別試算（保全／內勤）', function (r) { return r.kind; });
-    mk('部門試算（各部）', function (r) { return r.bu; });
+    mk('類別試算（保全／物業／內勤／督導·幹部）', function (r) { return r.role || r.kind; }, function (k) { $('ptRole').value = k; });
+    mk('部處試算（各部）', function (r) { return r.bu; }, function (k) { $('ptBu').value = k; });
     mk('部門／案場試算', function (r) { return r.dept; });
   }
-  $('ptQ').oninput = ptShow;
+  $('ptQ').oninput = ptShow; $('ptBu').onchange = ptShow; $('ptRole').onchange = ptShow;
   $('ptLoad').onclick = function () {
     $('ptSum').textContent = '計算中…'; $('ptLoad').disabled = true;
-    api('/pay-today').then(function (d) { $('ptLoad').disabled = false; PT = d; $('ptBox').style.display = ''; ptShow(); })
+    api('/pay-today').then(function (d) { $('ptLoad').disabled = false; PT = d; $('ptBox').style.display = '';
+      var uq = function (f) { var o = []; d.rows.forEach(function (r) { var v = f(r); if (o.indexOf(v) < 0) o.push(v); }); return o.sort(function (a, b) { return a.localeCompare(b, 'zh-Hant'); }); };
+      ptOpts('ptBu', uq(function (r) { return r.bu || '（未分）'; }), '全部部處'); ptOpts('ptRole', uq(function (r) { return r.role || r.kind; }), '全部類別'); ptShow(); })
       .catch(function (x) { $('ptLoad').disabled = false; $('ptSum').textContent = '計算失敗：' + x.message; });
   };
   $('ptXlsx').onclick = function () {
     if (!PT) { alert('先按「計算」'); return; }
     loadXLSX().then(function () {
-      var rows = [['試算到今日', PT.month + '（1～' + PT.day + ' 日）'], [], ['類別', '部', '案場／部門', '姓名', '員編', '月薪', '月薪來源', '天數／班數', '超過20班', '超過的日額', '試算到今日', '勞保級距', '勞保自付', '健保自付', '勞退自提', '扣勞健保後', '算式']];
-      var q = $('ptQ').value.trim(); PT.rows.filter(function (r) { return !q || (ptLabel(r) + ' ' + r.name + ' ' + r.empNo).indexOf(q) >= 0; }).forEach(function (r) { rows.push([r.kind, r.bu, r.dept, r.name, r.empNo, r.base, r.baseSrc, r.n, r.over, r.rate == null ? '' : r.rate, r.pay, r.grade || '', r.insMiss ? r.insMiss : r.labor, r.insMiss ? '' : r.health, r.pension || '', r.net, r.how]); });
-      var tot = rows.slice(3).reduce(function (t, r) { return t + (r[10] || 0); }, 0), totN = rows.slice(3).reduce(function (t, r) { return t + (r[15] || 0); }, 0); rows.push([], ['', '', '', '合計', '', '', '', '', '', '', tot, '', '', '', '', totN]);
-      var wb = XLSX.utils.book_new(); XLSX.utils.book_append_sheet(wb, XLSX.utils.aoa_to_sheet(rows), '試算到今日'); XLSX.writeFile(wb, '薪資試算到今日_' + PT.today + '.xlsx');
+      var rows = [['試算到今日', PT.month + '（1～' + PT.day + ' 日）', [$('ptBu').value, $('ptRole').value, $('ptQ').value.trim()].filter(Boolean).join('・') || '全部'], [], ['類別', '計薪', '部', '案場／部門', '姓名', '員編', '月薪', '月薪來源', '天數／班數', '超過20班', '超過的日額', '試算到今日', '勞保級距', '勞保自付', '健保自付', '勞退自提', '扣勞健保後', '算式']];
+      PT.rows.filter(ptPick).forEach(function (r) { rows.push([r.role || r.kind, r.kind === '內勤' ? '月薪' : '按班', r.bu, r.dept, r.name, r.empNo, r.base, r.baseSrc, r.n, r.over, r.rate == null ? '' : r.rate, r.pay, r.grade || '', r.insMiss ? r.insMiss : r.labor, r.insMiss ? '' : r.health, r.pension || '', r.net, r.how]); });
+      var tot = rows.slice(3).reduce(function (t, r) { return t + (r[11] || 0); }, 0), totN = rows.slice(3).reduce(function (t, r) { return t + (r[16] || 0); }, 0); rows.push([], ['', '', '', '', '合計', '', '', '', '', '', '', tot, '', '', '', '', totN]);
+      var wb = XLSX.utils.book_new(); XLSX.utils.book_append_sheet(wb, XLSX.utils.aoa_to_sheet(rows), '試算到今日'); XLSX.writeFile(wb, '薪資試算到今日_' + ([$('ptBu').value, $('ptRole').value].filter(Boolean).join('_') || '全部').replace(/[^\\w\\u4e00-\\u9fff_-]/g, '') + '_' + PT.today + '.xlsx');
     });
   };
   function loadXLSX() {
@@ -8691,6 +8697,35 @@ async function handoverAt(DB, sites, empId, outMs) {
 }
 __name(handoverAt, "handoverAt");
 /* 這個人適用哪一種工時規則：回傳 { role, label, hours, tol, starts, weekdays } 或 null */
+/* 試算用：一次算出每人工時類別（保全／物業／內勤／督導·幹部／其他），規則同 dutyOf，但整批查，免得每人查好幾次（陳軒朋 12/08：試算可選部處、內勤） */
+async function dutyRoleMap(DB, emps) {
+  const R = await dutyRules(DB);
+  const st = new Map((await DB.prepare("SELECT uid, title, dept_name FROM staff").all()).results.map((x) => [x.uid, x]));
+  const leads = new Set((await DB.prepare("SELECT leader_uid FROM dept_map WHERE leader_uid IS NOT NULL").all()).results.map((x) => x.leader_uid));
+  const re = (x) => { try { return x ? new RegExp(x) : null; } catch (e) { return null; } };
+  const reP = re(R.prop && R.prop.titles), reG = re(R.guard && R.guard.titles);
+  const lab = (k, d) => R[k] && R[k].label || d;
+  return (e) => {
+    const s = e.nueip_uid ? st.get(e.nueip_uid) : null, t = (s && s.title || "") + " " + (e.title || "");
+    const nm = String(e.name || "").replace(/[(（].*$/, "");
+    if (/督導|董事長|總經理|營運長|副總|技術長|管理長/.test(t)) return "督導·幹部";
+    if (nm.length >= 2 && R.heads.some((h) => h.startsWith(nm))) return "督導·幹部";
+    const sn = e.site_id ? (R.sites.find((x) => x.id === e.site_id) || {}).name || "" : "";
+    if (R.office && R.office.site && sn.includes(R.office.site)) return lab("office", "內勤");
+    if (e.supervisor === 1) return "督導·幹部";
+    if (e.supervisor !== 0) {
+      if (s && SUP_TITLE_RE.test(s.title || "")) return "督導·幹部";
+      if (e.nueip_uid && leads.has(e.nueip_uid)) return "督導·幹部";
+      if (s && SUP_DEPT_RE.test(s.dept_name || "")) return "督導·幹部";
+      if (SUP_TITLE_RE.test(e.title || "") || SUP_DEPT_RE.test(e.pdept || "")) return "督導·幹部";
+      if (e.viewer) return "督導·幹部";
+    }
+    if (reP && reP.test(t)) return lab("prop", "物業");
+    if (reG && reG.test(t)) return lab("guard", "保全");
+    return "其他";
+  };
+}
+__name(dutyRoleMap, "dutyRoleMap");
 async function dutyOf(DB, emp) {
   const R = await dutyRules(DB);
   const st = emp.nueip_uid ? await DB.prepare("SELECT title, dept_name FROM staff WHERE uid = ?").bind(emp.nueip_uid).first() : null;
@@ -9867,7 +9902,8 @@ async function adminRoutes(req, env, url, p, M, DB, b) {
     const today = twDate(Date.now()), month = today.slice(0, 7), day = +today.slice(8, 10);
     const dim = new Date(Date.UTC(+month.slice(0, 4), +month.slice(5, 7), 0)).getUTCDate(), t0 = twMs(month + "-01", "00:00");
     const rates = JSON.parse((await DB.prepare("SELECT v FROM settings WHERE k = 'guard_day_rate'").first() || {}).v || "{}");
-    const emps0 = (await DB.prepare("SELECT e.id, e.name, e.emp_no, e.nueip_dept, p.pay_type, p.pay_amount, p.title FROM employees e LEFT JOIN profiles p ON p.emp_id = e.id WHERE e.active = 1").all()).results;
+    const emps0 = (await DB.prepare("SELECT e.id, e.name, e.emp_no, e.nueip_dept, e.nueip_uid, e.site_id, e.supervisor, e.viewer, p.pay_type, p.pay_amount, p.title, p.dept AS pdept FROM employees e LEFT JOIN profiles p ON p.emp_id = e.id WHERE e.active = 1").all()).results;
+    const roleOf = await dutyRoleMap(DB, emps0);
     /* 部門前面加上所屬部（綜管一／二／三部），案場看打卡地點，沒打卡用人易部門 */
     const dn = new Map((await DB.prepare("SELECT dept_id, dept_name FROM dept_map").all()).results.map((x) => [x.dept_id, x.dept_name]));
     const gOf = new Map();
@@ -9887,14 +9923,14 @@ async function adminRoutes(req, env, url, p, M, DB, b) {
       if (office) {
         if (!set.size) continue;
         const amt = +e.pay_amount || pb.get(no) || 0, n = set.size; /* 內勤：月薪 ÷ 當月天數 × 實際出勤天數（陳軒朋 12/04） */
-        rows.push({ name: e.name, empNo: e.emp_no || "", bu: e.bu, dept: e.dept_name || "", kind: "內勤", base: amt, baseSrc: e.pay_amount ? "人事資料" : amt ? "薪資草稿" : "未填月薪", n, over: 0, rate: amt ? Math.round(amt / 30) : null, pay: Math.round(amt / 30 * n), how: amt ? amt + "÷30×" + n : "沒有月薪資料" });
+        rows.push({ name: e.name, empNo: e.emp_no || "", bu: e.bu, dept: e.dept_name || "", kind: "內勤", role: roleOf(e), base: amt, baseSrc: e.pay_amount ? "人事資料" : amt ? "薪資草稿" : "未填月薪", n, over: 0, rate: amt ? Math.round(amt / 30) : null, pay: Math.round(amt / 30 * n), how: amt ? amt + "÷30×" + n : "沒有月薪資料" });
       } else {
         if (!set.size) continue;
         /* 本薪：人事資料 → 最近一期薪資草稿 → 預設 38,200。20 班內每班 38,200÷20；超過 20 班的約定日額＝(本薪−38,200)÷4（陳軒朋 12/04），可逐人改 */
         const pa = e.pay_type && e.pay_type !== "月薪" ? 0 : +e.pay_amount || 0; /* 時薪、日薪的人不拿來當月薪 */
         const base = pa || pb.get(no) || 38200, src = pa ? "人事資料" : pb.get(no) ? "薪資草稿" : "預設" + (e.pay_type && e.pay_type !== "月薪" ? "（" + e.pay_type + " " + e.pay_amount + "，請另算）" : "");
         const per = Math.min(base, 38200) / 20, n = set.size, over = Math.max(0, n - 20), rate = +(rates[no] || 0) || Math.round(base > 38200 ? (base - 38200) / 4 : per);
-        rows.push({ name: e.name, empNo: e.emp_no || "", bu: e.bu, dept: e.dept_name || "", kind: "保全", base, baseSrc: src, n, over, rate, rateSet: !!rates[no], pay: Math.round(Math.min(n, 20) * per + over * rate), how: Math.min(base, 38200) + "÷20×" + Math.min(n, 20) + (over ? "＋" + over + "×" + rate + (rates[no] ? "（自訂日額）" : base > 38200 ? "（(" + base + "−38200)÷4）" : "") : "") });
+        rows.push({ name: e.name, empNo: e.emp_no || "", bu: e.bu, dept: e.dept_name || "", kind: "保全", role: roleOf(e), base, baseSrc: src, n, over, rate, rateSet: !!rates[no], pay: Math.round(Math.min(n, 20) * per + over * rate), how: Math.min(base, 38200) + "÷20×" + Math.min(n, 20) + (over ? "＋" + over + "×" + rate + (rates[no] ? "（自訂日額）" : base > 38200 ? "（(" + base + "−38200)÷4）" : "") : "") });
       }
     }
     rows.sort((a, b) => a.kind.localeCompare(b.kind) || String(a.bu || "～").localeCompare(String(b.bu || "～")) || String(a.dept).localeCompare(String(b.dept)) || a.name.localeCompare(b.name));
