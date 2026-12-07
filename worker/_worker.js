@@ -1589,7 +1589,7 @@ var ADMIN_HTML = `<!DOCTYPE html>
     <!-- 部門案場 KPI -->
     <section class="sec" id="s-dk">
       <div class="card">
-        <div class="row"><label>從<input type="date" id="dkFrom"></label><label>到<input type="date" id="dkTo"></label><span class="muted">日：</span><button id="dkToday">今天</button><button id="dkYday">昨天</button><span class="muted">週：</span><button id="dkWeek">本週</button><button id="dkLast">上週</button><span class="muted">月：</span><button id="dkMonth">本月</button><button id="dkLastM">上月</button><button class="primary" id="dkLoad">重新整理</button><button id="dkCsv">下載 Excel（CSV）</button><button id="dkPrint">列印 KPI</button><button id="dkKpiJpg">列印 KPI 下載 JPG</button><button id="dkAllPdf">三部一起下載 PDF</button><button id="dkAllDoc">三部一起下載 Word</button><button id="dkAllJpg">三部一起下載 JPG</button><label><input type="checkbox" id="dkOnlyBad"> 明細只看有人沒打卡的案場</label><span class="muted" id="dkMsg"></span></div>
+        <div class="row"><label>從<input type="date" id="dkFrom"></label><label>到<input type="date" id="dkTo"></label><span class="muted">日：</span><button id="dkToday">今天</button><button id="dkYday">昨天</button><span class="muted">週：</span><button id="dkWeek">本週</button><button id="dkLast">上週</button><span class="muted">月：</span><button id="dkMonth">本月</button><button id="dkLastM">上月</button><button class="primary" id="dkLoad">重新整理</button><button id="dkCsv">下載 Excel（CSV）</button><button id="dkPrint">列印 KPI</button><button id="dkKpiJpg">列印 KPI 下載 JPG</button><button id="dkTxt">KPI 文字版（複製）</button><button id="dkAllPdf">三部一起下載 PDF</button><button id="dkAllDoc">三部一起下載 Word</button><button id="dkAllJpg">三部一起下載 JPG</button><label><input type="checkbox" id="dkOnlyBad"> 明細只看有人沒打卡的案場</label><span class="muted" id="dkMsg"></span></div>
         <div class="stats" id="dkStats" style="margin-top:10px"></div>
         <p class="muted" style="margin:8px 0 0">依部門架構分部 → 案場。只算現場人員（幹部、內勤不算），不分有沒有排班，每個人都要打卡；App 或人易打卡都算。</p>
       </div>
@@ -3767,6 +3767,34 @@ var ADMIN_HTML = `<!DOCTYPE html>
       if (!bl) throw new Error('圖片太大');
       var d = window._dkData; dkShowImg(bl, '打卡KPI_總表_' + d.from + (d.to !== d.from ? '_' + d.to : '') + '.jpg'); msg('dkMsg', '已下載 JPG', 'ok');
     }).catch(function (e) { msg('dkMsg', 'JPG 產生失敗：' + (e && e.message || e), 'err'); });
+  };
+  /* KPI 文字版：可直接貼 LINE（陳軒朋 12/07）；內容同列印 KPI：各部有打卡／應打卡＋比例、沒人打卡的案場 */
+  function dkTextOf(d) {
+    var SK = d.siteKpi || {}, ND = d.dates.length, multi = ND > 1, per = d.from + (d.to !== d.from ? '～' + d.to : '');
+    var pct = function (a, b) { return b ? (a / b * 100).toFixed(1) + '%' : '—'; }, nm = function (g) { return g.replace(/（.*$/, ''); };
+    var L = ['【打卡 KPI】' + per + (multi ? '（' + ND + ' 天）' : '')];
+    if (d.to >= today()) L.push('※ 包含今天，今天還沒過完，數字會偏低');
+    L.push(multi ? '部｜有打卡（案場·天）／應打卡｜比例' : '部｜有打卡的案場／案場數｜比例');
+    var TG = 0, TU = 0, gs = d.groups.filter(function (g) { return SK[g]; });
+    gs.forEach(function (g) { var k = SK[g], got = d.dates.reduce(function (a, x) { return a + (k.daily[x] || 0); }, 0), due = k.total * ND; TG += got; TU += due; L.push(nm(g) + '｜' + got + '／' + due + '｜' + pct(got, due)); });
+    L.push('全公司｜' + TG + '／' + TU + '｜' + pct(TG, TU));
+    L.push(''); L.push(multi ? '整段期間都沒有人打卡的案場：' : '當天沒有人打卡的案場：');
+    gs.forEach(function (g) { var k = SK[g]; L.push(nm(g) + '（' + k.missing.length + ' 個）：' + (k.missing.length ? k.missing.join('、') : '無')); });
+    L.push(''); L.push('比例＝有現場同仁打卡的案場 ÷ 案場數' + (multi ? '（每天加總）' : '') + '；幹部、主管、內勤不算。');
+    return L.join(String.fromCharCode(10));
+  }
+  $('dkTxt').onclick = function () {
+    var d = window._dkData; if (!d) return msg('dkMsg', '請先載入資料', 'err');
+    var t = dkTextOf(d), ov = el('div'); ov.style.cssText = 'position:fixed;inset:0;z-index:9999;background:rgba(0,0,0,.6);display:flex;align-items:center;justify-content:center;padding:12px;box-sizing:border-box';
+    var bx = el('div'); bx.style.cssText = 'background:#fff;color:#1c2421;border-radius:12px;padding:14px;width:100%;max-width:560px;box-sizing:border-box';
+    var ta = el('textarea'); ta.value = t; ta.readOnly = true; ta.style.cssText = 'width:100%;height:300px;box-sizing:border-box;font-size:14px;line-height:1.5';
+    var rw = el('div', null, 'row'); rw.style.marginTop = '8px';
+    var cp = el('button', '複製', 'primary'), x = el('button', '關閉'), st = el('span', '', 'muted');
+    cp.onclick = function () { var ok = function () { st.textContent = '已複製，可以貼到 LINE'; }; ta.focus(); ta.select(); try { ta.setSelectionRange(0, t.length); } catch (e) {}
+      if (navigator.clipboard && navigator.clipboard.writeText) navigator.clipboard.writeText(t).then(ok, function () { try { document.execCommand('copy'); ok(); } catch (e) { st.textContent = '請長按文字選取後複製'; } });
+      else { try { document.execCommand('copy'); ok(); } catch (e) { st.textContent = '請長按文字選取後複製'; } } };
+    x.onclick = function () { ov.remove(); };
+    rw.appendChild(cp); rw.appendChild(x); rw.appendChild(st); bx.appendChild(ta); bx.appendChild(rw); ov.appendChild(bx); document.body.appendChild(ov);
   };
   function dkAllGroups() { var d = window._dkData; return d ? d.groups.filter(function (g) { return (d.siteKpi || {})[g]; }) : []; }
   $('dkAllPdf').onclick = function () { if (!window._dkData) return msg('dkMsg', '請先載入資料', 'err'); dkPdf(dkAllGroups()); };
