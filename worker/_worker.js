@@ -1487,7 +1487,7 @@ if (/\\bLine\\//i.test(navigator.userAgent) && location.search.indexOf('openExte
 <div id="news" role="status" aria-live="polite"></div>
 <script>
 (function () {
-  var NEWS = { id: "2026-12-08a", times: 3, lines: ["出勤新規則（12/8 起，奉董事會指示）", "總幹事要做滿 9 小時、保全要做滿 12 小時：幾點上班都可以，從上班卡算起，做不滿就記早退", "打了就不能改：已經打過的上班／下班卡不能重打，也不能用補卡改", "下班不再擋時間，做滿了就打下班卡", "補卡每月最多 3 次（只算補 12/8 以後的日子），按鈕下方看剩幾次"] };
+  var NEWS = { id: "2026-12-08b", times: 3, lines: ["出勤新規則（12/8 起，奉董事會指示）", "物業（總幹事、秘書）要做滿 9 小時（差 15 分內不算）、保全要做滿 12 小時（差 20 分內不算）：幾點上班都可以，從上班卡算起，做不滿就記早退", "打了就不能改：已經打過的上班／下班卡不能重打，也不能用補卡改", "下班不再擋時間，做滿了就打下班卡", "補卡每月最多 3 次（只算補 12/8 以後的日子），按鈕下方看剩幾次"] };
   function get(k) { try { return localStorage.getItem(k); } catch (e) { return null; } }
   function set(k, v) { try { localStorage.setItem(k, v); } catch (e) {} }
   var seen = (get('news_seen') || '').split('|'), cnt = seen[0] === NEWS.id ? (+seen[1] || 0) : 0;
@@ -2804,7 +2804,9 @@ var ADMIN_HTML = `<!DOCTYPE html>
     var it = 0; (p.items || []).forEach(function (x) { var v = (Number(x.amt) || 0) * (x.sign < 0 ? -1 : 1); if (v) { it += v; f += (v < 0 ? ' \u2212 ' : ' \uFF0B ') + (x.name || '\u9805\u76EE') + ' ' + pyMoney(Math.abs(v)); } });
     return { amt: amt + add + it, f: f };
   }
-  function effRow(r) { if (r.days != null || r.att_days == null) return r; var o = {}; for (var k in r) o[k] = r[k]; o.days = r.att_days; o._auto = true; return o; }
+  /* 人員以出勤紀錄天數計薪；督導、幹部另算（不自動帶出勤天數，陳軒朋 12/08） */
+  function isCadre(r) { return /副總|經理|協理|襄理|督導|副理|幹部|主任|主管|處長/.test(String(r.title || '') + ' ' + String(r.dept || '').replace(/[（(].*$/, '')); }
+  function effRow(r) { if (r.days != null || r.att_days == null || isCadre(r)) return r; var o = {}; for (var k in r) o[k] = r[k]; o.days = r.att_days; o._auto = true; return o; }
   /* 勞健保自付（依級距表 INS）：勞保＝勞保級距的自付額；健保＝健保級距（沒填用勞保級距）自付額 ×（本人＋眷屬，眷屬最多 3 口），有固定健保額就用固定額；註記免扣的不扣；勞退自提 ≤6 視為百分比 */
   function insLook(kind, s, col) {
     var T = INS[kind] || []; if (!T.length || s == null || s === '') return null; s = Number(s); var hit = null;
@@ -2858,7 +2860,7 @@ var ADMIN_HTML = `<!DOCTYPE html>
       var add = pyAdd(r);
       [pyMoney(r.base), pyMoney(r.daily), add ? pyMoney(add) : ''].forEach(function (x) { var c = td(tr, x); c.style.textAlign = 'right'; });
       [r.sched_days, r.att_days, r.leave_days].forEach(function (x) { var c = td(tr, x == null ? '' : String(x)); c.style.textAlign = 'right'; });
-      var di = el('input'); di.type = 'number'; di.min = 0; di.max = 31; di.style.width = '64px'; di.value = r.days == null ? '' : r.days; di.placeholder = r.att_days == null ? '\u2014' : String(r.att_days); di.title = '\u7A7A\u767D\uFF1D\u7528\u6253\u5361\u51FA\u52E4'; td(tr, di);
+      var di = el('input'); di.type = 'number'; di.min = 0; di.max = 31; di.style.width = '64px'; di.value = r.days == null ? '' : r.days; di.placeholder = isCadre(r) ? '幹部另算' : r.att_days == null ? '\u2014' : String(r.att_days); di.title = isCadre(r) ? '督導、幹部另算，不自動帶出勤天數（要算請自己填）' : '\u7A7A\u767D\uFF1D\u7528\u6253\u5361\u51FA\u52E4'; td(tr, di);
       var sel = ruleSelect(ASSIGN[akey(r)]); td(tr, sel); var rc = td(tr, ''), ics = [td(tr, ''), td(tr, ''), td(tr, ''), td(tr, ''), td(tr, '')]; insCells(ics, r, resultCell(rc, r));
       var rm = el('button', '\u79FB\u9664', 'sm'); td(tr, rm);
       di.onchange = function () {
@@ -6073,6 +6075,7 @@ async function attMonth(env, month, scope) {
     }
     const G = sib.get(e.id) || { ids: [e.id], names: [baseName(e.name)] }, idsJ = JSON.stringify(G.ids);
     const sup = supR(e);
+    const DUD = !!sup && /督導/.test(sup + " " + ((e.nueip_uid && stM.get(e.nueip_uid) || {}).title || "") + " " + ((pfM.get(e.id) || {}).title || ""));
     const sched = (() => { const seen = /* @__PURE__ */ new Set(), out = []; for (const id of G.ids) for (const x of schM.get(id) || []) if (x.date <= to && !seen.has(x.date)) { seen.add(x.date); out.push({ date: x.date, start: x.start, end: x.end }); } return out.sort((a, b) => a.date < b.date ? -1 : 1); })();
     if (!sup && schedLive && e.active === 1) {
       const any = (schM.get(e.id) || []).length;
@@ -6300,6 +6303,8 @@ async function attMonth(env, month, scope) {
         note += (note ? "\uFF1B" : "") + "\u6709\u6C92\u5B9A\u4F4D\u7684\u5831\u73ED " + twClock(repAny) + "\uFF0C\u4E0D\u63A1\u8A08";
       const base = { emp_id: e.id, name: e.name, emp_no: e.emp_no, date: d.date, T, basis: d.basis, punch: pin ? twClock(pin.ms) + (pin.src !== "\u6253\u5361" ? "\uFF08" + pin.src + "\uFF09" : "") : null, report: rep != null ? twClock(rep) + "\uFF20" + repWhere(rep) : null, nueip: nTxt.get(d.date) || null };
       const push = /* @__PURE__ */ __name((o) => {
+        /* 督導不看上下班時段（陳軒朋 12/08：陳家原等督導排除後台問題），只記錄不列計 */
+        if (DUD && o.kind && o.kind !== "info") o = { ...o, kind: "info", mark: "督導不看上下班時段（只記錄，不列計）", amount: null };
         const rv = o.kind && o.kind !== "info" ? reviews.get(e.id + "|" + d.date + "|" + o.kind) : null;
         if (o.kind === "late") {
           sum.late++;
@@ -6349,6 +6354,8 @@ async function attMonth(env, month, scope) {
           const lr = !canRep ? null : reps.filter((ms) => ms > pin.ms && ms <= e0 + 6 * 36e5).sort((a, b) => b - a)[0];
           if (lr != null && lr >= e0 - P.outRep * 6e4 && repValid(lr))
             push({ verdict: "\u5831\u73ED\u62B5\u65E9\u9000", kind: "info", minutes: null, mark: "\u4E0D\u6263\uFF0C\u8ACB\u770B\u5730\u9EDE\u662F\u5426\u5408\u7406", note: "\u4E0B\u73ED\u5361 " + twClock(lastOut) + "\uFF0C" + twClock(lr) + " \u5831\u73ED @ " + repWhere(lr), amount: null });
+          else if (HRd && Math.round((e0 - lastOut) / 6e4) <= dutyTol(HRd))
+            push({ verdict: "正常（容許 " + dutyTol(HRd) + " 分）", kind: "info", minutes: Math.round((e0 - lastOut) / 6e4), mark: (HRd === 12 ? "保全 12" : "物業 9") + " 小時，差 " + dutyTol(HRd) + " 分內不算早退", note: "下班卡 " + twClock(lastOut) + "，" + eLbl, amount: null });
           else if (HRd && Math.round((e0 - lastOut) / 6e4) <= 30 && (hoName = await handoverAt(DB, sitesA, e.id, lastOut)))
             push({ verdict: "交班提早", kind: "info", minutes: Math.round((e0 - lastOut) / 6e4), mark: "同案場有人接班，提早 30 分內不算早退", note: "下班卡 " + twClock(lastOut) + "，" + eLbl + "；接班：" + hoName, amount: null });
           else {
@@ -8523,9 +8530,11 @@ async function apiPing(req, env) {
   });
 }
 __name(apiPing, "apiPing");
-/* 工時規則（陳軒朋 12/08 起）：不看排班時段，上班卡到下班卡要做滿——總幹事 9 小時、保全（含安管、機動、特勤）12 小時；
+/* 工時規則（陳軒朋 12/08 起）：不看排班時段，上班卡到下班卡要做滿——物業（總幹事、秘書）9 小時、保全（含安管、機動、特勤）12 小時；
+   容許：保全前後 20 分、物業 15 分內不算早退；
    幾點來都可以，做不滿就是早退（差幾分記幾分）；幹部、主管、內勤與其他職稱照舊。只看出勤紀錄（打卡）本身。 */
 var DUTY_FROM = "2026-12-08";
+var dutyTol = /* @__PURE__ */ __name((H) => H === 12 ? 20 : 15, "dutyTol");
 /* 交班：下班前 60 分到下班後 10 分內，同一個案場有別人打上班卡，就算有人接班（陳軒朋 12/08：提早半小時交班可以算） */
 async function handoverAt(DB, sites, empId, outMs) {
   try {
@@ -8546,7 +8555,7 @@ async function dutyHours(DB, emp) {
   const st = emp.nueip_uid ? await DB.prepare("SELECT title FROM staff WHERE uid = ?").bind(emp.nueip_uid).first() : null;
   const pf = await DB.prepare("SELECT title FROM profiles WHERE emp_id = ?").bind(emp.id).first();
   const t = (st && st.title || "") + " " + (pf && pf.title || "");
-  if (/總幹事/.test(t)) return 9;
+  if (/總幹事|秘|祕|物業/.test(t)) return 9;
   if (/保全|安管|機動|特勤|警衛/.test(t)) return 12;
   return 0;
 }
@@ -8559,7 +8568,8 @@ async function dutyShort(DB, emp, now) {
     const pin = await DB.prepare("SELECT ms FROM pings WHERE emp_id = ? AND kind = 'in' AND ms >= ? AND ms < ? ORDER BY ms DESC LIMIT 1").bind(emp.id, now - 20 * 36e5, now).first();
     if (!pin) return null;
     const worked = Math.round((now - pin.ms) / 6e4);
-    return { hours: H, in: twClock(pin.ms), worked, short: Math.max(0, H * 60 - worked) };
+    const sh = Math.max(0, H * 60 - worked);
+    return { hours: H, in: twClock(pin.ms), worked, short: sh <= dutyTol(H) ? 0 : sh };
   } catch (e) {
     return null;
   }
