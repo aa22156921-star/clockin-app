@@ -1848,6 +1848,16 @@ var ADMIN_HTML = `<!DOCTYPE html>
           <div class="row"><label>\u4E0A\u73ED\u5361\u5BEC\u9650\uFF08\u5206\uFF09<input type="number" id="atG" style="width:90px"></label><label>\u5831\u73ED\u671F\u9650\uFF08\u5206\uFF09<input type="number" id="atR" style="width:90px"></label><label>\u5831\u73ED\u5F8C\u6253\u5361\u671F\u9650\uFF08\u5206\uFF09<input type="number" id="atA" style="width:90px"></label><label>\u4E0B\u73ED\u524D\u5831\u73ED\u53EF\u4EE3\u66FF\u4E0B\u73ED\u5361\uFF08\u5206\uFF09<input type="number" id="atO" style="width:90px"></label><label>\u4E0B\u73ED\u904E\u665A\u4E0D\u80FD\u76F4\u63A5\u6253\u5361\uFF08\u5206\uFF09<input type="number" id="atL" style="width:90px"></label><button id="atSaveRule">\u5132\u5B58\u53C3\u6578</button></div>
         </details>
       </div>
+      <details class="card" id="duCard"><summary style="font-weight:700;font-size:16px;cursor:pointer">工時規則（可編輯）</summary>
+        <p class="muted" style="margin:6px 0">從上班卡算起要做滿幾小時；差在容許分鐘內不算，做不滿記早退（差幾分記幾分）。不看排班時段、不算遲到。督導、高層、部門架構裡的主管不適用。改完按儲存，今日異常、出勤月結、員工下班卡提示都照新規則算。</p>
+        <div class="scroll"><table><thead><tr><th>類別</th><th>啟用</th><th>名稱</th><th>每班小時</th><th>容許分鐘</th><th>判斷方式</th><th>其他</th></tr></thead><tbody>
+          <tr><td>保全</td><td><input type="checkbox" id="duGOn"></td><td><input id="duGL" size="5"></td><td><input type="number" id="duGH" style="width:64px"></td><td><input type="number" id="duGT" style="width:64px"></td><td>職稱含<input id="duGTi" size="18"></td><td>上班時段<input id="duGS" size="20" title="例：05:00-09:20,17:00-21:20；超出請本人說明"></td></tr>
+          <tr><td>物業</td><td><input type="checkbox" id="duPOn"></td><td><input id="duPL" size="5"></td><td><input type="number" id="duPH" style="width:64px"></td><td><input type="number" id="duPT" style="width:64px"></td><td>職稱含<input id="duPTi" size="18"></td><td></td></tr>
+          <tr><td>內勤</td><td><input type="checkbox" id="duOOn"></td><td><input id="duOL" size="5"></td><td><input type="number" id="duOH" style="width:64px"></td><td><input type="number" id="duOT" style="width:64px"></td><td>打卡案場含<input id="duOS" size="8">（不含幹部）</td><td><label style="flex-direction:row;gap:4px"><input type="checkbox" id="duOW"> 只算週一到五</label></td></tr>
+        </tbody></table></div>
+        <div class="row" style="margin-top:8px"><label>生效日<input type="date" id="duFrom"></label><label>交班可提早（分）<input type="number" id="duHo" style="width:70px"></label><button class="primary" id="duSave">儲存</button><span class="muted" id="duMsg"></span></div>
+        <p class="muted" style="margin:6px 0 0">職稱用「|」分隔，例：保全|安管|機動。</p>
+      </details>
       <div class="card"><h2>\u6BCF\u4EBA\u5C0F\u8A08</h2><div class="scroll"><table><thead><tr><th>\u59D3\u540D</th><th>\u54E1\u7DE8</th><th>\u5224\u5B9A\u4F9D\u64DA</th><th>\u6708\u85AA\uFF08\u63DB\u7B97\u4F86\u6E90\uFF09</th><th>\u61C9\u4E0A\u73ED</th><th>\u6B63\u5E38</th><th>\u9072\u5230</th><th>\u65E9\u9000</th><th>\u66E0\u8077</th><th>\u7F3A\u4E0B\u73ED\u5361</th><th>\u52A0\u73ED\uFF08\u6838\u51C6\uFF09\uFF0F\u52A0\u73ED\u8CBB</th><th>\u8ACB\u5047\u6263\u85AA</th><th>\u5F85\u78BA\u8A8D</th><th>\u5DF2\u78BA\u8A8D\u6263\u6B3E</th></tr></thead><tbody id="atPeople"></tbody></table></div></div>
       <div class="card" id="atNsCard" style="display:none"><h2>\u9019\u500B\u6708\u6C92\u6709\u6392\u73ED\u7684\u4FDD\u5168\u3001\u7269\u696D <span id="atNsN" class="muted"></span></h2>
         <p class="muted" style="margin-top:0">\u73ED\u8868\u4E0A\u7DDA\u5F8C\uFF0C\u4FDD\u5168\u3001\u7269\u696D\u6574\u500B\u6708\u90FD\u6C92\u6392\u73ED\u5C31\u8996\u70BA\u4E0D\u5728\u8077\u3002\u78BA\u8A8D\u5F8C\u6309\u300C\u505C\u7528\u300D\uFF08\u4E0D\u522A\u8CC7\u6599\uFF0C\u53EA\u662F\u4E0D\u80FD\u518D\u6253\u5361\uFF09\u3002</p>
@@ -1859,7 +1869,7 @@ var ADMIN_HTML = `<!DOCTYPE html>
     <section class="sec" id="s-pay">
       <div class="card"><div class="row"><b style="font-size:16px">試算到今日</b><button class="primary" id="ptLoad">計算</button><button id="ptXlsx">匯出 Excel</button><input id="ptQ" placeholder="查詢：部、案場或姓名" size="16"><span class="muted" id="ptSum"></span></div>
         <p class="muted" style="margin:6px 0">依本月 1 日到今天<b>實際出勤天數</b>（打卡系統或人易有上班卡的天數）計算。內勤、幹部＝月薪 ÷ 30 × 出勤天數（不分大小月，跟出勤月結扣薪一致）。保全＝38,200 ÷ 20 × 本月出勤班數（最多 20 班，打卡系統或人易有上班卡的天數）；超過 20 班的部分按約定日額＝（本薪 − 38,200）÷ 4，本薪取人事資料或最近一期薪資草稿，日額可逐人修改。勞健保依級距扣整月自付額（級距取最近一期核算名冊，沒有就用人員資料填的投保薪資）。只是試算，不會寫入薪資。</p>
-        <div class="scroll" id="ptBox" style="display:none"><table><thead><tr><th>類別</th><th>部／案場</th><th>姓名</th><th>員編</th><th>月薪（來源）</th><th>出勤天數</th><th>超過 20 班</th><th>日薪／超過的日額</th><th>試算到今日</th><th>勞保級距</th><th>勞保自付</th><th>健保自付</th><th>勞退自提</th><th>扣勞健保後</th><th>算式</th></tr></thead><tbody id="ptRows"></tbody></table></div></div>
+        <div id="ptGrp" style="display:none;margin:8px 0"></div><div class="scroll" id="ptBox" style="display:none"><table><thead><tr><th>類別</th><th>部／案場</th><th>姓名</th><th>員編</th><th>月薪（來源）</th><th>出勤天數</th><th>超過 20 班</th><th>日薪／超過的日額</th><th>試算到今日</th><th>勞保級距</th><th>勞保自付</th><th>健保自付</th><th>勞退自提</th><th>扣勞健保後</th><th>算式</th></tr></thead><tbody id="ptRows"></tbody></table></div></div>
       <div class="row" style="display:none"><button id="pyTabLv">\u85AA\u8CC7\u7D1A\u8DDD</button><button id="pyTabCa">\u6838\u7B97</button></div>
       <div class="card"><div class="row">
         <label>\u6708\u4EFD<select id="pyPeriod"></select></label>
@@ -2707,7 +2717,7 @@ var ADMIN_HTML = `<!DOCTYPE html>
       msg('atMsg', d.from ? '\u8A08\u7B97\u5340\u9593 ' + d.from + '\uFF5E' + d.to + '\uFF08\u5230\u6628\u5929\uFF09\uFF1A' + d.people.length + ' \u4EBA\uFF0C\u7570\u5E38 ' + d.rows.length + ' \u7B46\uFF0C\u5F85\u78BA\u8A8D ' + pend + ' \u7B46\u3002' : '\u9019\u500B\u6708\u9084\u6C92\u958B\u59CB', '');
     }).catch(err('atMsg'));
   }
-  loaders.att = atLoad; $('atLoad').onclick = atLoad; $('atOnlyPend').onchange = atDraw;
+  loaders.att = function () { duLoad(); atLoad(); }; $('atLoad').onclick = atLoad; $('atOnlyPend').onchange = atDraw;
   $('atSaveRule').onclick = function () { api('/att-rule', { grace: +$('atG').value, report: +$('atR').value, after: +$('atA').value, outRep: +$('atO').value, lateOut: +$('atL').value }).then(atLoad).catch(err('atMsg')); };
   $('atPay').onclick = function () {
     var b = this; if (b.textContent.indexOf('\u78BA\u5B9A') < 0) { b.textContent = '\u78BA\u5B9A\u5BEB\u5165\uFF1F\uFF08\u53EA\u5BEB\u5DF2\u78BA\u8A8D\u7684\uFF09'; return; }
@@ -3308,6 +3318,7 @@ var ADMIN_HTML = `<!DOCTYPE html>
     var rows = d.rows.filter(function (r) { return !q || (ptLabel(r) + ' ' + r.name + ' ' + r.empNo).indexOf(q) >= 0; });
     var tot = rows.reduce(function (t, r) { return t + r.pay; }, 0), ins = rows.reduce(function (t, r) { return t + (r.labor || 0) + (r.health || 0) + (r.pension || 0); }, 0), miss = rows.filter(function (r) { return r.insMiss; }).length;
     $('ptSum').textContent = d.month + '（1～' + d.day + ' 日）' + (q ? '查詢「' + q + '」' : '') + '共 ' + rows.length + ' 人，合計 ' + tot.toLocaleString() + ' 元；勞健保自付 ' + ins.toLocaleString() + ' 元；扣後 ' + (tot - ins).toLocaleString() + ' 元' + (miss ? '（' + miss + ' 人缺級距沒扣）' : '');
+    ptGroups(d.rows);
     rows.forEach(function (r) {
         var tr = el('tr'); [r.kind, ptLabel(r), r.name, r.empNo, r.base.toLocaleString() + '（' + r.baseSrc + '）', r.n, r.over || ''].forEach(function (v) { tr.appendChild(el('td', String(v))); });
         var tdr = el('td');
@@ -3320,6 +3331,23 @@ var ADMIN_HTML = `<!DOCTYPE html>
         var nc = nf(r.net); nc.style.fontWeight = '700'; tr.appendChild(nc);
         tr.appendChild(el('td', r.how)); tb.appendChild(tr);
     });
+  }
+  /* 部門試算、類別試算（保全／內勤）、個人試算（下面明細）：點名稱就只看那一群（陳軒朋 12/08） */
+  function ptGroups(all) {
+    var box = $('ptGrp'); box.style.display = ''; box.innerHTML = '';
+    var mk = function (title, keyf) { var G = {}, order = [];
+      all.forEach(function (r) { var k = keyf(r) || '（未分）'; if (!G[k]) { G[k] = { n: 0, pay: 0, ins: 0, miss: 0 }; order.push(k); } var g = G[k]; g.n++; g.pay += r.pay; g.ins += (r.labor || 0) + (r.health || 0) + (r.pension || 0); if (r.insMiss) g.miss++; });
+      order.sort(function (a, b) { return a.localeCompare(b, 'zh-Hant'); });
+      var dt = el('details'); dt.open = true; dt.style.marginBottom = '6px'; dt.appendChild(el('summary', title)); var w = el('div', null, 'scroll'), t = el('table'), h = el('tr');
+      ['名稱', '人數', '試算合計', '勞健保自付', '扣後合計', '缺級距'].forEach(function (x) { h.appendChild(el('th', x)); }); t.appendChild(h);
+      order.forEach(function (k) { var g = G[k], tr = el('tr'), a = el('a', k); a.href = '#'; a.onclick = function (e) { e.preventDefault(); $('ptQ').value = k === '（未分）' ? '' : k; ptShow(); $('ptBox').scrollIntoView({ behavior: 'smooth' }); };
+        var c0 = el('td'); c0.appendChild(a); tr.appendChild(c0);
+        [g.n, g.pay.toLocaleString(), g.ins.toLocaleString(), (g.pay - g.ins).toLocaleString(), g.miss].forEach(function (v, i) { var c = el('td', String(v)); c.style.textAlign = 'right'; if (i === 4 && v) c.style.color = 'var(--bad)'; tr.appendChild(c); });
+        t.appendChild(tr); });
+      w.appendChild(t); dt.appendChild(w); box.appendChild(dt); };
+    mk('類別試算（保全／內勤）', function (r) { return r.kind; });
+    mk('部門試算（各部）', function (r) { return r.bu; });
+    mk('部門／案場試算', function (r) { return r.dept; });
   }
   $('ptQ').oninput = ptShow;
   $('ptLoad').onclick = function () {
@@ -3420,6 +3448,20 @@ var ADMIN_HTML = `<!DOCTYPE html>
     }).then(function (d) { if (d) { $('idvMsg').textContent = '\u5DF2\u532F\u5165 ' + d.saved + ' \u7B46' + (d.bad.length ? '\uFF1B\u683C\u5F0F\u4E0D\u5C0D\u7565\u904E\uFF1A' + d.bad.join('\u3001') : ''); } })
       .catch(function (e) { $('idvMsg').textContent = '\u532F\u5165\u5931\u6557\uFF1A' + e.message; });
     this.value = '';
+  };
+  /* 工時規則編輯（陳軒朋 12/08：規則寫在後台，可以修改編輯） */
+  function duLoad() { api('/duty-rules').then(function (d) {
+    var g = d.guard, pr = d.prop, o = d.office;
+    $('duGOn').checked = g.on !== false; $('duGL').value = g.label; $('duGH').value = g.hours; $('duGT').value = g.tol; $('duGTi').value = g.titles || ''; $('duGS').value = g.starts || '';
+    $('duPOn').checked = pr.on !== false; $('duPL').value = pr.label; $('duPH').value = pr.hours; $('duPT').value = pr.tol; $('duPTi').value = pr.titles || '';
+    $('duOOn').checked = o.on !== false; $('duOL').value = o.label; $('duOH').value = o.hours; $('duOT').value = o.tol; $('duOS').value = o.site || ''; $('duOW').checked = !!o.weekdays;
+    $('duFrom').value = d.from; $('duHo').value = d.handover; }).catch(function () {}); }
+  $('duSave').onclick = function () {
+    api('/duty-rules', { from: $('duFrom').value, handover: +$('duHo').value,
+      guard: { on: $('duGOn').checked, label: $('duGL').value, hours: +$('duGH').value, tol: +$('duGT').value, titles: $('duGTi').value, starts: $('duGS').value },
+      prop: { on: $('duPOn').checked, label: $('duPL').value, hours: +$('duPH').value, tol: +$('duPT').value, titles: $('duPTi').value },
+      office: { on: $('duOOn').checked, label: $('duOL').value, hours: +$('duOH').value, tol: +$('duOT').value, site: $('duOS').value, weekdays: $('duOW').checked } })
+      .then(function () { msg('duMsg', '已儲存，重新整理今日異常／月結就會照新規則算', 'ok'); duLoad(); }).catch(err('duMsg'));
   };
   function bcLoad() { api('/bind-cfg').then(function (d) { [].forEach.call(document.querySelectorAll('input[name=bcId]'), function (x) { x.checked = x.value === d.id; }); [].forEach.call(document.querySelectorAll('input[name=bcChk]'), function (x) { x.checked = x.value === d.check; }); $('bcPhone').checked = !!d.phone; }).catch(function () {}); }
   $('bcSave').onclick = function () {
@@ -6204,7 +6246,7 @@ async function attMonth(env, month, scope) {
     }, "repWhere");
     const repValid = /* @__PURE__ */ __name((ms) => repAt.has(ms), "repValid");
     const leaves = (await DB.prepare("SELECT date, date_to, time, time_to, leave_type FROM requests WHERE emp_id IN (SELECT value FROM json_each(?)) AND kind = 'leave' AND status = 'approved' AND date <= ? AND date_to >= ?").bind(idsJ, to, from).all()).results;
-    const HR = await dutyHours(DB, e).catch(() => 0);
+    const DR = await dutyOf(DB, e).catch(() => null), HR = DR ? DR.hours : 0;
     const pay = await monthlyPay(env, e), perHour = pay ? pay.month / 30 / 8 : null, guard = guardOf(e);
     const ots = (await DB.prepare("SELECT date, time, time_to FROM requests WHERE emp_id IN (SELECT value FROM json_each(?)) AND kind = 'ot' AND status = 'approved' AND date BETWEEN ? AND ?").bind(idsJ, from, to).all()).results;
     let otMin = 0, otPay = 0;
@@ -6234,7 +6276,7 @@ async function attMonth(env, month, scope) {
     const perMin = pay ? pay.month / 30 / 8 / 60 : null;
     const sum = { emp_id: e.id, name: e.name, emp_no: e.emp_no, why: sup || "\u6709\u73ED\u8868", pay: pay ? pay.month : null, paySrc: pay ? pay.src : "\u5F85\u8A2D\u5B9A\u6708\u85AA", days: days.length, ok: 0, late: 0, lateMin: 0, absent: 0, noout: 0, early: 0, earlyMin: 0, confEarlyMin: 0, info: 0, otMin, otPay: pay ? otPay : null, leaveDed: pay ? leaveDed : null, leaveNote: leaveNote.join("\u3001"), confLateMin: 0, confAbsent: 0, confAmt: 0, pending: 0 };
     for (const d of days) {
-      const HRd = HR && d.date >= DUTY_FROM ? HR : 0;
+      const HRd = HR && d.date >= DUTY_FROM && !dutyWeekend(DR, d.date) ? HR : 0;
       const lv = leaves.find((l) => l.date <= d.date && (l.date_to || l.date) >= d.date);
       let T = d.T, note = "";
       if (lv && !lv.time) {
@@ -6346,7 +6388,7 @@ async function attMonth(env, month, scope) {
         mark = "\u5F85\u78BA\u8A8D\uFF5C\u6263\u85AA\u7531\u51FA\u7D0D\u7D44\u6C7A\u5B9A";
         note += "\u6C92\u6709\u4E0A\u73ED\u5361\uFF0C\u4EE5\u7B2C\u4E00\u7B46\u5831\u73ED " + twClock(rep) + " \u5224\u5B9A";
       }
-      const oddIn = HRd === 12 && pin && !DUD && !dutyStartOk(twClock(pin.ms)) ? twClock(pin.ms) : null;
+      const oddIn = HRd && DR.starts && pin && !DUD && !dutyStartOkR(DR, twClock(pin.ms)) ? twClock(pin.ms) : null;
       /* 工時制（總幹事 9、保全 12 小時）：不看幾點到，有上班卡就不算遲到，只看有沒有做滿（陳軒朋 12/08） */
       if (HRd && pin && (kind === "late" || /^遲到/.test(verdict || ""))) { verdict = "正常"; kind = null; minutes = null; mark = ""; note += "工時制 " + HRd + " 小時，不看上班時間；"; }
       if (repAny != null && repAny !== rep && canRep)
@@ -6406,10 +6448,10 @@ async function attMonth(env, month, scope) {
           const lr = !canRep ? null : reps.filter((ms) => ms > pin.ms && ms <= e0 + 6 * 36e5).sort((a, b) => b - a)[0];
           if (lr != null && lr >= e0 - P.outRep * 6e4 && repValid(lr))
             push({ verdict: "\u5831\u73ED\u62B5\u65E9\u9000", kind: "info", minutes: null, mark: "\u4E0D\u6263\uFF0C\u8ACB\u770B\u5730\u9EDE\u662F\u5426\u5408\u7406", note: "\u4E0B\u73ED\u5361 " + twClock(lastOut) + "\uFF0C" + twClock(lr) + " \u5831\u73ED @ " + repWhere(lr), amount: null });
-          else if (HRd && Math.round((e0 - lastOut) / 6e4) <= dutyTol(HRd))
-            push({ verdict: "正常（容許 " + dutyTol(HRd) + " 分）", kind: "info", minutes: Math.round((e0 - lastOut) / 6e4), mark: (HRd === 12 ? "保全 12" : HRd === 8 ? "內勤 8" : "物業 9") + " 小時，差 " + dutyTol(HRd) + " 分內不算早退", note: "下班卡 " + twClock(lastOut) + "，" + eLbl, amount: null });
-          else if (HRd && Math.round((e0 - lastOut) / 6e4) <= 30 && (hoName = await handoverAt(DB, sitesA, e.id, lastOut)))
-            push({ verdict: "交班提早", kind: "info", minutes: Math.round((e0 - lastOut) / 6e4), mark: "同案場有人接班，提早 30 分內不算早退", note: "下班卡 " + twClock(lastOut) + "，" + eLbl + "；接班：" + hoName, amount: null });
+          else if (HRd && Math.round((e0 - lastOut) / 6e4) <= DR.tol)
+            push({ verdict: "正常（容許 " + DR.tol + " 分）", kind: "info", minutes: Math.round((e0 - lastOut) / 6e4), mark: DR.label + " " + DR.hours + " 小時，差 " + DR.tol + " 分內不算早退", note: "下班卡 " + twClock(lastOut) + "，" + eLbl, amount: null });
+          else if (HRd && Math.round((e0 - lastOut) / 6e4) <= ((await dutyRules(DB)).handover || 0) && (hoName = await handoverAt(DB, sitesA, e.id, lastOut)))
+            push({ verdict: "交班提早", kind: "info", minutes: Math.round((e0 - lastOut) / 6e4), mark: "同案場有人接班，提早 " + (await dutyRules(DB)).handover + " 分內不算早退", note: "下班卡 " + twClock(lastOut) + "，" + eLbl + "；接班：" + hoName, amount: null });
           else {
             const em2 = Math.round((e0 - lastOut) / 6e4);
             dayOk = false;
@@ -8578,18 +8620,39 @@ async function apiPing(req, env) {
     distance,
     inRange,
     duty: kind === "out" ? await dutyShort(env.DB, emp, now) : null,
-    odd: kind === "in" && twDate(now) >= DUTY_FROM && !dutyStartOk(twClock(now)) && await dutyHours(env.DB, emp).catch(() => 0) === 12 ? twClock(now) : null,
+    odd: kind === "in" ? await (async () => { const D = await dutyOf(env.DB, emp).catch(() => null); return D && D.starts && twDate(now) >= DUTY_FROM && !dutyStartOkR(D, twClock(now)) ? twClock(now) : null; })() : null,
     last: await lastPunch(env, emp, sites, now)
   });
 }
 __name(apiPing, "apiPing");
-/* 工時規則（陳軒朋 12/08 起）：不看排班時段，上班卡到下班卡要做滿——物業（總幹事、秘書）9 小時、保全（含安管、機動、特勤）12 小時；
-   容許：保全前後 20 分、物業 15 分內不算早退；
-   幾點來都可以，做不滿就是早退（差幾分記幾分）；幹部、主管、內勤與其他職稱照舊。只看出勤紀錄（打卡）本身。 */
-var DUTY_FROM = "2026-12-08";
-var dutyTol = /* @__PURE__ */ __name((H) => H === 12 ? 20 : H === 8 ? 10 : 15, "dutyTol");
-/* 保全上班時間合理範圍（陳軒朋 12/08：保全不會 12 點打卡，最晚 9 點；日班 05:00–09:00、夜班 17:00–21:00），超出請本人用「問題反映」說明 */
-var dutyStartOk = /* @__PURE__ */ __name((hm) => hm >= "05:00" && hm <= "09:20" || hm >= "17:00" && hm <= "21:20", "dutyStartOk");
+/* 工時規則（陳軒朋 12/08 起，後台「出勤月結 → 工時規則」可編輯，存 settings.duty_rules）：
+   不看排班時段，從上班卡算起要做滿幾小時，差在容許分鐘內不算，做不滿記早退（差幾分記幾分）。
+   保全 12 小時差 20 分、物業（總幹事、秘書）9 小時差 15 分、內勤（在汐科打卡的人，不含部門架構內幹部）7 小時差 10 分、只算週一到五。
+   督導、高層、部門架構內的主管不適用；其他幹部照舊。只看出勤紀錄（打卡）本身。 */
+var DUTY_DEF = {
+  from: "2026-12-08", handover: 30,
+  guard: { on: true, label: "保全", hours: 12, tol: 20, titles: "保全|安管|機動|特勤|警衛", starts: "05:00-09:20,17:00-21:20" },
+  prop: { on: true, label: "物業", hours: 9, tol: 15, titles: "總幹事|秘|祕|物業" },
+  office: { on: true, label: "內勤", hours: 7, tol: 10, site: "汐科", weekdays: true }
+};
+var DUTY_FROM = DUTY_DEF.from, dutyCache = { ms: 0, v: null };
+async function dutyRules(DB) {
+  if (dutyCache.v && Date.now() - dutyCache.ms < 6e4) return dutyCache.v;
+  let x = {};
+  try { const r = await DB.prepare("SELECT v FROM settings WHERE k = 'duty_rules'").first(); x = r && r.v ? JSON.parse(r.v) : {}; } catch (e) {}
+  const v = { from: /^\d{4}-\d{2}-\d{2}$/.test(x.from || "") ? x.from : DUTY_DEF.from, handover: Number.isFinite(+x.handover) ? +x.handover : DUTY_DEF.handover };
+  for (const k of ["guard", "prop", "office"]) v[k] = { ...DUTY_DEF[k], ...(x[k] || {}) };
+  let heads = [];
+  try { const oc = JSON.parse((await DB.prepare("SELECT v FROM settings WHERE k = 'org_chart'").first() || {}).v || "{}") || {}; for (const k of Object.keys(oc)) for (const h of oc[k] || []) heads.push(String(h).replace(/\s+/g, "")); } catch (e) {}
+  v.heads = heads;
+  v.sites = (await DB.prepare("SELECT id, name FROM sites").all()).results;
+  DUTY_FROM = v.from;
+  dutyCache = { ms: Date.now(), v };
+  return v;
+}
+__name(dutyRules, "dutyRules");
+var dutyStartOkR = /* @__PURE__ */ __name((R, hm) => !R || !R.starts ? true : String(R.starts).split(/[,，\s]+/).filter(Boolean).some((w) => { const [a, b2] = w.split("-"); return hm >= a && hm <= b2; }), "dutyStartOkR");
+var dutyStartOk = /* @__PURE__ */ __name((hm) => dutyStartOkR(DUTY_DEF.guard, hm), "dutyStartOk");
 /* 交班：下班前 60 分到下班後 10 分內，同一個案場有別人打上班卡，就算有人接班（陳軒朋 12/08：提早半小時交班可以算） */
 async function handoverAt(DB, sites, empId, outMs) {
   try {
@@ -8605,28 +8668,38 @@ async function handoverAt(DB, sites, empId, outMs) {
   }
 }
 __name(handoverAt, "handoverAt");
-async function dutyHours(DB, emp) {
+/* 這個人適用哪一種工時規則：回傳 { role, label, hours, tol, starts, weekdays } 或 null */
+async function dutyOf(DB, emp) {
+  const R = await dutyRules(DB);
   const st = emp.nueip_uid ? await DB.prepare("SELECT title, dept_name FROM staff WHERE uid = ?").bind(emp.nueip_uid).first() : null;
   const pf = await DB.prepare("SELECT title, dept FROM profiles WHERE emp_id = ?").bind(emp.id).first();
-  const t = (st && st.title || "") + " " + (pf && pf.title || ""), dp = (st && st.dept_name || "") + " " + (pf && pf.dept || "");
-  /* 內勤不套工時制（陳軒朋 12/08：內勤人少、大多要外出支援，不用算）；督導、幹部也不適用 */
-  if (/督導|董事長|總經理|營運長|副總|技術長|管理長/.test(t) || /內勤|財務|總管理|行政|人資|品保|稽核/.test(dp)) return 0;
-  if (await supReason(DB, emp)) return 0;
-  if (/總幹事|秘|祕|物業/.test(t)) return 9;
-  if (/保全|安管|機動|特勤|警衛/.test(t)) return 12;
-  return 0;
+  const t = (st && st.title || "") + " " + (pf && pf.title || "");
+  const nm = String(emp.name || "").replace(/[(（].*$/, "");
+  if (/督導|董事長|總經理|營運長|副總|技術長|管理長/.test(t)) return null;
+  if (nm.length >= 2 && R.heads.some((h) => h.startsWith(nm))) return null;
+  const pick = (k) => R[k] && R[k].on !== false && +R[k].hours > 0 ? { role: k, label: R[k].label, hours: +R[k].hours, tol: +R[k].tol || 0, starts: R[k].starts || "", weekdays: !!R[k].weekdays } : null;
+  const er = emp.site_id != null ? emp : await DB.prepare("SELECT site_id FROM employees WHERE id = ?").bind(emp.id).first();
+  const sn = er && er.site_id ? (R.sites.find((x) => x.id === er.site_id) || {}).name || "" : "";
+  if (R.office.site && sn && sn.includes(R.office.site)) return pick("office");
+  if (await supReason(DB, emp)) return null;
+  const re = (x) => { try { return new RegExp(x); } catch (e) { return null; } };
+  if (R.prop.titles && re(R.prop.titles) && re(R.prop.titles).test(t)) return pick("prop");
+  if (R.guard.titles && re(R.guard.titles) && re(R.guard.titles).test(t)) return pick("guard");
+  return null;
 }
-__name(dutyHours, "dutyHours");
+__name(dutyOf, "dutyOf");
+var dutyWeekend = /* @__PURE__ */ __name((D, date) => !!(D && D.weekdays && [0, 6].includes((/* @__PURE__ */ new Date(date + "T00:00:00Z")).getUTCDay())), "dutyWeekend");
 async function dutyShort(DB, emp, now) {
   try {
-    if (twDate(now) < DUTY_FROM) return null;
-    const H = await dutyHours(DB, emp);
-    if (!H) return null;
+    const R = await dutyRules(DB);
+    if (twDate(now) < R.from) return null;
+    const D = await dutyOf(DB, emp);
+    if (!D || dutyWeekend(D, twDate(now))) return null;
     const pin = await DB.prepare("SELECT ms FROM pings WHERE emp_id = ? AND kind = 'in' AND ms >= ? AND ms < ? ORDER BY ms DESC LIMIT 1").bind(emp.id, now - 20 * 36e5, now).first();
     if (!pin) return null;
     const worked = Math.round((now - pin.ms) / 6e4);
-    const sh = Math.max(0, H * 60 - worked);
-    return { hours: H, in: twClock(pin.ms), worked, short: sh <= dutyTol(H) ? 0 : sh };
+    const sh = Math.max(0, D.hours * 60 - worked);
+    return { hours: D.hours, label: D.label, in: twClock(pin.ms), worked, short: sh <= D.tol ? 0 : sh };
   } catch (e) {
     return null;
   }
@@ -8942,6 +9015,7 @@ var ADMIN_ACTION = {
   "/al-lookup": "查詢特休",
   "/org": "修改部門架構",
   "/bind-cfg": "修改員工登入方式",
+  "/duty-rules": "修改工時規則",
   "/fix-reset": "重置補卡額度",
   "/requests/manual": "後台手動補卡",
   "/sites/bulk": "\u6279\u6B21\u532F\u5165\u5DE5\u5730",
@@ -9917,6 +9991,22 @@ async function adminRoutes(req, env, url, p, M, DB, b) {
     return json({ ok: true, groups: sg.length });
   }
   /* 部門案場 KPI（陳軒朋 12/06）：部（架構表 sign_groups）→ 案場 → 誰有排班、誰打卡、誰沒打卡 */
+  if (p === "/duty-rules" && M === "GET") {
+    const R = await dutyRules(DB);
+    return json({ from: R.from, handover: R.handover, guard: R.guard, prop: R.prop, office: R.office });
+  }
+  if (p === "/duty-rules" && M === "POST") {
+    const num = (v, lo, hi, dv) => { const n = Number(v); return Number.isFinite(n) && n >= lo && n <= hi ? n : dv; };
+    const one = (k, x) => { const d = DUTY_DEF[k], o = { on: x && x.on !== false, label: String(x && x.label || d.label).slice(0, 10), hours: num(x && x.hours, 1, 24, d.hours), tol: num(x && x.tol, 0, 120, d.tol) };
+      if (k !== "office") o.titles = String(x && x.titles != null ? x.titles : d.titles).slice(0, 200);
+      if (k === "guard") o.starts = String(x && x.starts != null ? x.starts : d.starts).replace(/[^0-9:,\- ]/g, "").slice(0, 100);
+      if (k === "office") { o.site = String(x && x.site != null ? x.site : d.site).slice(0, 20); o.weekdays = !!(x && x.weekdays); }
+      return o; };
+    const v = { from: /^\d{4}-\d{2}-\d{2}$/.test(b.from || "") ? b.from : DUTY_DEF.from, handover: num(b.handover, 0, 120, DUTY_DEF.handover), guard: one("guard", b.guard), prop: one("prop", b.prop), office: one("office", b.office) };
+    await DB.prepare("INSERT OR REPLACE INTO settings (k, v) VALUES ('duty_rules', ?)").bind(JSON.stringify(v)).run();
+    dutyCache = { ms: 0, v: null };
+    return json({ ok: true, rules: v });
+  }
   if (p === "/bind-cfg" && M === "GET")
     return json(await bindCfg(DB));
   if (p === "/bind-cfg" && M === "POST") {
