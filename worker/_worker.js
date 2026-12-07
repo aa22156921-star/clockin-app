@@ -7484,17 +7484,22 @@ var idHash3 = /* @__PURE__ */ __name((env, name, d3) => sha256((env.ID_SALT || e
 async function checkId(env, name, idRaw, ip) {
   const DB = env.DB, raw = normId(idRaw);
   if (/^\d{3,4}$/.test(raw)) {
-    const now = Date.now(), f = await DB.prepare("SELECT n, until FROM bind_fail WHERE ip = ?").bind(ip).first();
-    if (f && f.until > now)
-      return { error: "輸入錯誤太多次，請 " + Math.ceil((f.until - now) / 6e4) + " 分鐘後再試", status: 429 };
-    const rows = (await DB.prepare("SELECT h FROM idv WHERE name = ? AND full = 3").bind(name).all()).results;
-    if (!rows.length)
-      return { error: "系統還沒有你的身分證後三碼資料，這次請輸入完整身分證字號（之後只要後三碼）", status: 400, needId: true };
-    if (rows.map((r) => r.h).includes(await idHash3(env, name, raw.slice(-3))))
-      return { name, ok: true };
-    const n = (f && f.until <= now && f.until > 0 ? 0 : f ? f.n : 0) + 1;
-    await DB.prepare("INSERT INTO bind_fail (ip, n, until) VALUES (?, ?, ?) ON CONFLICT(ip) DO UPDATE SET n = excluded.n, until = excluded.until").bind(ip, n >= 5 ? 0 : n, n >= 5 ? now + 30 * 6e4 : 0).run();
-    return { error: "姓名與身分證後三碼對不上" + (n >= 5 ? "（已鎖定 30 分鐘）" : "（還可再試 " + (5 - n) + " 次）"), status: 400 };
+    /* 陳軒朋 12/07：系統不用查核，有寫後三碼就讓他進去；對不上就通知管理處（陳軒朋）：「沒有」資料或「錯誤 ❎」。第一次寫的三碼記下來當之後比對 */
+    const h = await idHash3(env, name, raw.slice(-3)), rows = (await DB.prepare("SELECT h FROM idv WHERE name = ? AND full = 3").bind(name).all()).results;
+    const inList = await DB.prepare("SELECT 1 FROM employees WHERE name = ? AND active = 1").bind(name).first();
+    let kind = null, why = "";
+    if (!rows.length) {
+      await DB.prepare("INSERT OR IGNORE INTO idv (name, h, src, full) VALUES (?, ?, 'self', 3)").bind(name, h).run().catch(() => {});
+      kind = "沒有"; why = "系統沒有他的身分證後三碼資料，無法核對；這次寫的三碼已記下，之後用來比對。";
+    } else if (!rows.some((r) => r.h === h)) {
+      kind = "錯誤 ❎"; why = "輸入的身分證後三碼跟記錄的不一樣。";
+    }
+    if (!inList) { kind = kind || "沒有"; why = "員工名單沒有「" + name + "」這個名字（可能打錯字或新進人員）。" + why; }
+    if (kind) {
+      await audit(env, name, "綁定：身分證後三碼" + kind + "（照放行）", why + "IP " + ip);
+      await DB.prepare("INSERT INTO admin_notices (ms, title, body, to_emp_nos, source, read_json) VALUES (?, ?, ?, 'Q103', ?, '{}')").bind(Date.now(), "綁定 " + kind + "：" + name, name + " 剛用身分證後三碼綁定手機（系統照規定放行）。" + why + "如果不是本人，請到後台員工頁解除綁定。", "綁定三碼#" + name).run().catch(() => {});
+    }
+    return { name, ok: true };
   }
   const r = await checkIdFull(env, name, idRaw, ip);
   if (r && r.ok && r.name && validId(raw))
