@@ -3983,16 +3983,19 @@ var ADMIN_HTML = `<!DOCTYPE html>
         var sn = String(o.site || o['案場'] || o['工地'] || '').trim(), sx = null;
         if (sn) sx = SITES.filter(function (x) { return x.name === sn; })[0] || SITES.filter(function (x) { return x.name && (sn.indexOf(x.name) >= 0 || x.name.indexOf(sn) >= 0); })[0] || null;
         if (sx) inSite++;
-        out.push({ name: name, emp_no: String(o.no || o.emp_no || o['員編'] || '').trim(), site_id: sx ? sx.id : null });
+        var idn = String(o.idno || o.id_no || o['身分證'] || o['身分證字號'] || '').toUpperCase().replace(/[^A-Z0-9]/g, '');
+        out.push({ name: name, emp_no: String(o.no || o.emp_no || o['員編'] || '').trim(), site_id: sx ? sx.id : null, phone: String(o.phone || o['電話'] || o['手機'] || '').replace(/[^0-9]/g, ''), idno: /^[A-Z][0-9A-D][0-9]{8}$/.test(idn) ? idn : '' });
       });
       var isNew = out.filter(function (x) { return !EMPS.some(function (e) { return e.name === x.name; }); }).length;
       eJsonList = out.length ? out : null; $('eJsonGo').disabled = !eJsonList;
-      msg('eMsg', out.length ? '讀到在職 ' + out.length + ' 位：新增 ' + isNew + '、已存在 ' + (out.length - isNew) + '；略過離職 ' + skip + ' 位；對到工地 ' + inSite + ' 位。按「確認匯入」寫入。' : '沒有讀到在職人員（略過離職 ' + skip + ' 位）', out.length ? 'ok' : 'err');
+      msg('eMsg', out.length ? '讀到在職 ' + out.length + ' 位：新增 ' + isNew + '、已存在 ' + (out.length - isNew) + '；略過離職 ' + skip + ' 位；對到工地 ' + inSite + ' 位；有身分證 ' + out.filter(function (x) { return x.idno; }).length + ' 位（只存加密比對資料，給登入核對後三碼用）。按「確認匯入」寫入。' : '沒有讀到在職人員（略過離職 ' + skip + ' 位）', out.length ? 'ok' : 'err');
     }).catch(function (e) { msg('eMsg', 'JSON 讀不出來：' + e.message, 'err'); });
   };
   $('eJsonGo').onclick = function () {
     if (!eJsonList) return; $('eJsonGo').disabled = true;
-    api('/employees/import', { list: eJsonList }).then(function (d) { msg('eMsg', '匯入完成：新增 ' + d.added + ' 位、已存在 ' + d.existed + ' 位', 'ok'); eJsonList = null; $('eJson').value = ''; loaders.emp(); }).catch(err('eMsg'));
+    var ids = eJsonList.filter(function (x) { return x.idno; }).map(function (x) { return [x.name, x.idno]; }), R = null;
+    api('/employees/import', { list: eJsonList.map(function (x) { return { name: x.name, emp_no: x.emp_no, site_id: x.site_id, phone: x.phone }; }) }).then(function (d) { R = d; return ids.length ? api('/idv', { rows: ids, merge: true }) : null; })
+      .then(function (v) { msg('eMsg', '匯入完成：新增 ' + R.added + ' 位、已存在 ' + R.existed + ' 位' + (v ? '；身分證比對資料 ' + ids.length + ' 位（之後登入打後三碼就對得上）' : ''), 'ok'); eJsonList = null; $('eJson').value = ''; loaders.emp(); }).catch(err('eMsg'));
   };
   /* 員工搜尋：只篩選畫面上的列，不重新抓資料（陳軒朋 12/06） */
   function empFilter() {
@@ -9288,7 +9291,13 @@ async function adminRoutes(req, env, url, p, M, DB, b) {
     }
     if (!st.length)
       return json({ error: "\u6C92\u6709\u53EF\u532F\u5165\u7684\u8CC7\u6599\uFF0C\u8ACB\u78BA\u8A8D\u6709\u300C\u59D3\u540D\u300D\u548C\u300C\u8EAB\u5206\u8B49\u5F8C5\u78BC\u300D\u5169\u6B04" }, 400);
-    await DB.prepare("DELETE FROM idv WHERE src IS NULL OR src <> 'self'").run();
+    /* merge：只更新這份名單裡的人，不清掉其他人的資料（JSON 人員匯入用，陳軒朋 12/07） */
+    if (!b.merge) await DB.prepare("DELETE FROM idv WHERE src IS NULL OR src <> 'self'").run();
+    else {
+      const ns = [...new Set(rows.map((r) => String(r[0] || "").replace(/\s+/g, "").slice(0, 30)).filter((n) => n.length >= 2))];
+      for (let i = 0; i < ns.length; i += 100)
+        await DB.batch(ns.slice(i, i + 100).map((n) => DB.prepare("DELETE FROM idv WHERE name = ? AND (src IS NULL OR src <> 'self')").bind(n)));
+    }
     const off = [...new Set(rows.map((r) => String(r[0] || "").replace(/\s+/g, "").slice(0, 30)).filter((n) => n.length >= 2))];
     for (let i = 0; i < off.length; i += 100)
       await DB.batch(off.slice(i, i + 100).map((n) => DB.prepare("DELETE FROM idv WHERE name = ? AND src = 'self'").bind(n)));
@@ -9730,7 +9739,7 @@ async function adminRoutes(req, env, url, p, M, DB, b) {
     return json({ ok: true });
   }
   if (p === "/employees/import" && M === "POST") {
-    const list = (Array.isArray(b.list) ? b.list : []).map((x) => ({ name: String(x && x.name || "").trim().slice(0, 30), no: String(x && x.emp_no || "").trim().slice(0, 20) || null, site: Number(x && x.site_id) || null })).filter((x) => x.name).slice(0, 3e3);
+    const list = (Array.isArray(b.list) ? b.list : []).map((x) => ({ name: String(x && x.name || "").trim().slice(0, 30), no: String(x && x.emp_no || "").trim().slice(0, 20) || null, site: Number(x && x.site_id) || null, phone: /^09\d{8}$/.test(String(x && x.phone || "").replace(/\D+/g, "")) ? String(x.phone).replace(/\D+/g, "") : null })).filter((x) => x.name).slice(0, 3e3);
     if (!list.length)
       return json({ error: "沒有可匯入的人員" }, 400);
     const before = new Set((await DB.prepare("SELECT name FROM employees").all()).results.map((r) => r.name));
@@ -9741,6 +9750,8 @@ async function adminRoutes(req, env, url, p, M, DB, b) {
         st.push(DB.prepare("UPDATE employees SET emp_no = ? WHERE name = ? AND (emp_no IS NULL OR emp_no = '')").bind(x.no, x.name));
       if (x.site)
         st.push(DB.prepare("UPDATE employees SET site_id = ? WHERE name = ? AND site_id IS NULL").bind(x.site, x.name));
+      if (x.phone)
+        st.push(DB.prepare("INSERT INTO profiles (emp_id, phone, updated_ms) SELECT id, ?, ? FROM employees WHERE name = ? ON CONFLICT(emp_id) DO UPDATE SET phone = COALESCE(NULLIF(profiles.phone, ''), excluded.phone)").bind(x.phone, Date.now(), x.name));
     }
     for (let i = 0; i < st.length; i += 90)
       await DB.batch(st.slice(i, i + 90));
