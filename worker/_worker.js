@@ -1488,7 +1488,7 @@ if (/\\bLine\\//i.test(navigator.userAgent) && location.search.indexOf('openExte
 <div id="news" role="status" aria-live="polite"></div>
 <script>
 (function () {
-  var NEWS = { id: "2026-12-08d", times: 3, lines: ["出勤新規則（12/8 起，奉董事會指示）", "保全做滿 12 小時（差 20 分內不算）、物業（總幹事、秘書）9 小時（差 15 分內不算）：從上班卡算起，做不滿記早退", "保全最晚早上 9 點／晚上 9 點上班；其他時間打卡請按「問題反映」說明", "打了就不能改：已經打過的上班／下班卡不能重打，也不能用補卡改", "下班不再擋時間；補卡每月最多 3 次（只算補 12/8 以後的日子）"] };
+  var NEWS = { id: "2026-12-08e", times: 3, lines: ["出勤原則（12/8 起，奉董事會指示）", "制度大於個人，一體適用，不接受推託", "做滿工時：保全 12 小時、物業 9 小時，從上班卡算起", "打卡打了就不能改；有疑問用「問題反映」說明", "主管對所轄案場同仁出勤負連帶責任"] };
   function get(k) { try { return localStorage.getItem(k); } catch (e) { return null; } }
   function set(k, v) { try { localStorage.setItem(k, v); } catch (e) {} }
   var seen = (get('news_seen') || '').split('|'), cnt = seen[0] === NEWS.id ? (+seen[1] || 0) : 0;
