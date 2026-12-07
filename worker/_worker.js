@@ -281,7 +281,7 @@ var EMPLOYEE_HTML = `<!DOCTYPE html>
         <button class="main" id="btnRetry" style="display:none">\u91CD\u65B0\u6253\u5361</button>
     <details class="card" id="ntcCard" style="display:none;padding:6px 12px;border-left:4px solid var(--warn)"><summary style="cursor:pointer;font-size:14px;font-weight:700">\uD83D\uDD14 \u901A\u77E5 <span id="ntcN" style="color:var(--bad)"></span> <span id="ntcR" class="muted" style="font-weight:normal"></span><span class="muted" style="float:right;font-weight:normal;font-size:13px">\u9EDE\u958B\u770B \u203A</span><div id="ntcPeek" style="display:none"></div></summary><div id="ntcList" style="margin-top:8px"></div></details>
     <div class="card" id="myCard" style="display:none"><h2>\u6211\u7684\u7533\u8ACB</h2><div id="myRecent"></div></div>
-    <div class="row2" id="hbFix"><button id="btnFix">\u88DC\u5361</button><button id="btnLeave">\u8ACB\u5047</button></div>
+    <div class="row2" id="hbFix"><button id="btnFix">\u88DC\u5361<small id="fixTag" style="display:none;font-size:12px;font-weight:normal;opacity:.8;margin-top:2px"></small></button><button id="btnLeave">\u8ACB\u5047</button></div>
     <div class="row2" id="hbCheck"><button id="btnCheck">\u7C3D\u5230<small style="display:block;font-size:12px;font-weight:normal;opacity:.75;margin-top:2px">\uFF08\u5916\u52D9\u53EF\u6253\u5361\u7D00\u9304\uFF09</small></button><button id="btnOt">\u52A0\u73ED<small style="display:block;font-size:12px;font-weight:normal;opacity:.75;margin-top:2px">\uFF08\u5047\u65E5\u652F\u63F4\uFF09</small></button></div>
     <div class="row2" id="hbOut"><button id="btnOut">\u5916\u51FA</button><button id="btnMine">\u6838\u51C6\u67E5\u8A62</button></div>
     <div class="row2" id="hbAtt"><button id="btnAtt">\u6211\u7684\u51FA\u52E4\u7D00\u9304</button><button id="btnBal">\u5047\u671F\u9918\u984D</button></div>
@@ -861,9 +861,15 @@ if (/\\bLine\\//i.test(navigator.userAgent) && location.search.indexOf('openExte
     }
     return d;
   }
+  /* 補卡按鈕下方小字：本月剩幾次（案場同仁，12/8 起；陳軒朋 12/07） */
+  function fixTagShow() {
+    var t = $('fixTag'), fx = my && my.fix; if (!t) return;
+    if (!fx || fx.sup || !fx.active) { t.style.display = 'none'; return; }
+    var left = Math.max(0, fx.limit - fx.used); t.style.display = 'block'; t.textContent = left ? '（本月剩 ' + left + ' 次）' : '（本月已用完）'; t.style.color = left ? '' : 'var(--bad, #b91c1c)';
+  }
   function loadMy() {
     api('/api/my').then(function (d) {
-      if (d.error) return; my = d;
+      if (d.error) return; my = d; fixTagShow();
       var sp = d.sup; $('supCard').style.display = sp && sp.show ? '' : 'none';
       if (sp && sp.show) {
         var sl = $('supList'); sl.innerHTML = ''; $('supN').textContent = '\uFF08\u9072\u5230\uFF0F\u7121\u5361 ' + sp.notices.length + '\u3001\u7533\u8ACB ' + sp.reqs.length + '\uFF09';
@@ -952,7 +958,7 @@ if (/\\bLine\\//i.test(navigator.userAgent) && location.search.indexOf('openExte
     }
     $('fMsg').textContent = ''; $('fNote').value = ''; [].forEach.call($('fWhy').querySelectorAll('button'), function (x) { x.classList.remove('on'); });
     var fl = $('fLeft'), fx = my && my.fix; fl.style.display = 'none'; fl.style.color = '';
-    if (fx && !fx.sup) { fl.style.display = ''; fl.textContent = '本月補卡已用 ' + fx.used + '／' + fx.limit + ' 次' + (fx.used >= fx.limit ? '，已用完，這個月不能再補卡' : '，第 ' + (fx.limit + 1) + ' 次起系統不受理'); if (fx.used >= fx.limit) { fl.style.color = 'var(--bad, #b91c1c)'; fl.style.fontWeight = '700'; } }
+    if (fx && !fx.sup && fx.active) { fl.style.display = ''; fl.textContent = '本月補卡已用 ' + fx.used + '／' + fx.limit + ' 次' + (fx.used >= fx.limit ? '，已用完，這個月不能再補卡' : '，第 ' + (fx.limit + 1) + ' 次起系統不受理'); if (fx.used >= fx.limit) { fl.style.color = 'var(--bad, #b91c1c)'; fl.style.fontWeight = '700'; } }
     fixDefaultTime(); show('vFix'); window.scrollTo(0, 0);
   };
   $('fGo').onclick = function () {
@@ -6421,7 +6427,7 @@ async function apiMy(req, env) {
     sites: (await activeSites(env)).map((x) => x.name),
     leaveTypes: types.length ? types : ["\u7279\u4F11", "\u4E8B\u5047", "\u75C5\u5047", "\u751F\u7406\u5047", "\u5BB6\u5EAD\u7167\u9867\u5047", "\u516C\u5047", "\u5A5A\u5047", "\u55AA\u5047", "\u88DC\u4F11/\u8ABF\u4F11"],
     recent: sched,
-    fix: { used: await fixUsed(DB, emp.id, today), limit: FIX_LIMIT, sup: !!await supReason(DB, emp) },
+    fix: { used: await fixUsed(DB, emp.id, today), limit: FIX_LIMIT, sup: !!await supReason(DB, emp), active: Date.now() >= fixFromMs() },
     today
   });
 }
@@ -6486,11 +6492,11 @@ async function apiRequest(req, env) {
       await decide(env, last.id, false, msg, SCREEN_ACTOR);
       return json({ ok: true, rejected: true, message: msg });
     }
-    /* 每補卡一次，系統發通知告訴本人剩幾次（陳軒朋 12/07）；幹部不限、不發 */
+    /* 每補卡一次回傳剩幾次，顯示在送出畫面和主頁補卡按鈕下方（陳軒朋 12/07）；幹部不限 */
     if (Date.now() >= fixFromMs() && !await supReason(DB, emp)) {
-      const used = await fixUsed(DB, emp.id, b.date), left = Math.max(0, FIX_LIMIT - used), mo = +b.date.slice(5, 7);
+      const used = await fixUsed(DB, emp.id, b.date), left = Math.max(0, FIX_LIMIT - used);
       fixInfo = { used, left, limit: FIX_LIMIT };
-      await DB.prepare("INSERT INTO admin_notices (ms, title, body, to_emp_nos, source, read_json) VALUES (?, ?, ?, ?, ?, '{}')").bind(Date.now(), "補卡已送出：" + mo + " 月剩 " + left + " 次", b.date.slice(5) + " " + (b.io === "in" ? "上班" : "下班") + " " + b.time + " 補卡已送出，等主管核准。\n" + mo + " 月補卡已用 " + used + "／" + FIX_LIMIT + " 次，剩 " + left + " 次" + (left ? "" : "，這個月不能再補卡") + "。每月 1 號重新計算；被退回的不算。", msgKey(emp), "補卡次數#" + emp.id).run().catch(() => {});
+      /* 陳軒朋 12/07：剩幾次顯示在主頁面板（補卡按鈕下方）就好，不另外發通知 */
     }
   } else if (b.kind === "leave") {
     const to = b.date_to || b.date;
