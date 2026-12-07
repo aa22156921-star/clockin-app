@@ -958,7 +958,7 @@ if (/\\bLine\\//i.test(navigator.userAgent) && location.search.indexOf('openExte
     }
     $('fMsg').textContent = ''; $('fNote').value = ''; [].forEach.call($('fWhy').querySelectorAll('button'), function (x) { x.classList.remove('on'); });
     var fl = $('fLeft'), fx = my && my.fix; fl.style.display = 'none'; fl.style.color = '';
-    if (fx && !fx.sup && fx.active) { fl.style.display = ''; fl.textContent = '本月補卡已用 ' + fx.used + '／' + fx.limit + ' 次' + (fx.used >= fx.limit ? '，已用完，這個月不能再補卡' : '，第 ' + (fx.limit + 1) + ' 次起系統不受理'); if (fx.used >= fx.limit) { fl.style.color = 'var(--bad, #b91c1c)'; fl.style.fontWeight = '700'; } }
+    if (fx && !fx.sup && fx.active) { fl.style.display = ''; fl.textContent = '本月補卡已用 ' + fx.used + '／' + fx.limit + ' 次' + (fx.used >= fx.limit ? '，已用完（補 12/8 以後的日子會被擋；12/7 以前的照常可以補）' : '（只算補 12/8 以後的日子）'); if (fx.used >= fx.limit) { fl.style.color = 'var(--bad, #b91c1c)'; fl.style.fontWeight = '700'; } }
     fixDefaultTime(); show('vFix'); window.scrollTo(0, 0);
   };
   $('fGo').onclick = function () {
@@ -1725,7 +1725,7 @@ var ADMIN_HTML = `<!DOCTYPE html>
     <section class="sec" id="s-req">
       <details class="card" id="fxCard" open><summary style="font-weight:700;font-size:16px;cursor:pointer">補卡紀錄（案場同仁每人每月 3 次，第 4 次起系統不受理） <span class="muted" id="fxSum"></span></summary>
         <div class="row" style="margin-top:8px"><input type="month" id="fxMonth"><button id="fxLoad">查詢</button><button id="fxCsv">下載 Excel（CSV）</button><label><input type="checkbox" id="fxSup"> 也顯示幹部（不限次數）</label><span class="muted" id="fxMsg"></span></div>
-        <p class="muted" style="margin:6px 0">12 月從 12/8 開始算（12/7 以前、含 12/7 送出的補卡都不算）。待核准、已核准都算一次；被退回的不算。幹部、主管、內勤不限次數。</p>
+        <p class="muted" style="margin:6px 0">只算補 12/8 以後日期的補卡；補 12/7 以前（含 12/7）的日子不算、不限次數。待核准、已核准都算一次；被退回的不算。幹部、主管、內勤不限次數。</p>
         <div class="scroll"><table><thead><tr><th>姓名</th><th>案場</th><th>本月已用</th><th>剩餘</th><th>明細</th></tr></thead><tbody id="fxRows"></tbody></table></div>
       </details>
       <div class="card">
@@ -2567,7 +2567,7 @@ var ADMIN_HTML = `<!DOCTYPE html>
         td(tr, x.site || '—');
         var uc = td(tr, x.sup ? '幹部不限' : x.used + ' / ' + d.limit); if (!x.sup && x.used >= d.limit) { uc.style.color = 'var(--bad)'; uc.style.fontWeight = '700'; }
         td(tr, x.sup ? '—' : String(Math.max(0, d.limit - x.used)));
-        var dt = el('details'), sm = el('summary', x.list.length + ' 筆' + (x.rejected ? '（退回 ' + x.rejected + '）' : '') + (x.before ? '（12/8 前 ' + x.before + '，不算）' : '')); sm.style.cursor = 'pointer'; dt.appendChild(sm);
+        var dt = el('details'), sm = el('summary', x.list.length + ' 筆' + (x.rejected ? '（退回 ' + x.rejected + '）' : '') + (x.before ? '（補 12/7 以前 ' + x.before + ' 筆，不算）' : '')); sm.style.cursor = 'pointer'; dt.appendChild(sm);
         x.list.forEach(function (r) {
           var st = r.status === 'approved' ? '已核准' : r.status === 'pending' ? '待核准' : r.status === 'rejected' ? '退回' : r.status;
           var ln = el('div', r.date.slice(5) + ' ' + (r.io === 'in' ? '上班' : '下班') + ' ' + (r.time || '') + '｜' + st + (r.counts ? '' : '（不算）') + '｜' + r.reason + '｜送出 ' + r.created);
@@ -5943,12 +5943,12 @@ async function apiLeaveHint(req, env, url) {
 __name(apiLeaveHint, "apiLeaveHint");
 /* 案場遲到／早退新規則與補卡阻攔的生效日（適應期結束，陳軒朋 12/05） */
 var RULE_FROM = "2026-12-07";
-/* 補卡每月 3 次（只限案場同仁，幹部不限）：12/8 起「送出」的補卡才算（陳軒朋 12/07：12/7 以前含今天的補卡都不算） */
+/* 補卡每月 3 次（只限案場同仁，幹部不限）：只算「補 12/8 以後日期」的補卡；補 12/7 以前（含 12/7）的日子不算、不限次數（陳軒朋 12/07：有人回補之前的，先開放） */
 var FIX_LIMIT = 3, FIX_FROM = "2026-12-08";
 var fixFromMs = /* @__PURE__ */ __name(() => twMs(FIX_FROM, "00:00"), "fixFromMs");
 async function fixUsed(DB, empId, date) {
   const m0 = date.slice(0, 8) + "01", m1 = date.slice(0, 8) + "31";
-  const r = await DB.prepare("SELECT COUNT(*) AS n FROM requests WHERE emp_id = ? AND kind = 'punch' AND status IN ('pending','approved') AND date BETWEEN ? AND ? AND created_ms >= ?").bind(empId, m0, m1, fixFromMs()).first();
+  const r = await DB.prepare("SELECT COUNT(*) AS n FROM requests WHERE emp_id = ? AND kind = 'punch' AND status IN ('pending','approved') AND date BETWEEN ? AND ? AND date >= ?").bind(empId, m0, m1, FIX_FROM).first();
   return r ? r.n : 0;
 }
 __name(fixUsed, "fixUsed");
@@ -6427,7 +6427,7 @@ async function apiMy(req, env) {
     sites: (await activeSites(env)).map((x) => x.name),
     leaveTypes: types.length ? types : ["\u7279\u4F11", "\u4E8B\u5047", "\u75C5\u5047", "\u751F\u7406\u5047", "\u5BB6\u5EAD\u7167\u9867\u5047", "\u516C\u5047", "\u5A5A\u5047", "\u55AA\u5047", "\u88DC\u4F11/\u8ABF\u4F11"],
     recent: sched,
-    fix: { used: await fixUsed(DB, emp.id, today), limit: FIX_LIMIT, sup: !!await supReason(DB, emp), active: Date.now() >= fixFromMs() },
+    fix: { used: await fixUsed(DB, emp.id, today), limit: FIX_LIMIT, sup: !!await supReason(DB, emp), active: today >= FIX_FROM },
     today
   });
 }
@@ -6475,7 +6475,7 @@ async function apiRequest(req, env) {
       }
     }
     /* 補卡每人每月最多 3 次（遲到、早退、忘記打卡、定位失敗合併計算），第 4 次起自動阻攔；12/7 起生效；幹部不限（陳軒朋 12/05） */
-    if (Date.now() >= fixFromMs() && !await supReason(DB, emp)) {
+    if (b.date >= FIX_FROM && !await supReason(DB, emp)) {
       const used = await fixUsed(DB, emp.id, b.date);
       if (used >= FIX_LIMIT)
         return json({ error: "\u88DC\u5361\u6BCF\u4EBA\u6BCF\u6708\u6700\u591A 3 \u6B21\uFF0C\u4F60\u9019\u500B\u6708\u5DF2\u7D93\u7528\u5B8C\uFF0C\u7CFB\u7D71\u4E0D\u53D7\u7406\u3002\u6253\u5361\u6709\u554F\u984C\u8ACB\u6383\u6848\u5834\u7684\u7D19\u672C QR\uFF0C\u6216\u5230\u300C\u6709\u554F\u984C\u53CD\u6620\u300D\u8AAA\u660E\u3002" }, 409);
@@ -6493,7 +6493,7 @@ async function apiRequest(req, env) {
       return json({ ok: true, rejected: true, message: msg });
     }
     /* 每補卡一次回傳剩幾次，顯示在送出畫面和主頁補卡按鈕下方（陳軒朋 12/07）；幹部不限 */
-    if (Date.now() >= fixFromMs() && !await supReason(DB, emp)) {
+    if (b.date >= FIX_FROM && !await supReason(DB, emp)) {
       const used = await fixUsed(DB, emp.id, b.date), left = Math.max(0, FIX_LIMIT - used);
       fixInfo = { used, left, limit: FIX_LIMIT };
       /* 陳軒朋 12/07：剩幾次顯示在主頁面板（補卡按鈕下方）就好，不另外發通知 */
@@ -7809,7 +7809,7 @@ async function apiDept(req, env, url) {
   const fr = (await DB.prepare("SELECT r.emp_id, e.name, e.emp_no, e.supervisor, e.nueip_uid, e.viewer, s.name AS site, r.date, r.status, r.created_ms FROM requests r JOIN employees e ON e.id = r.emp_id LEFT JOIN sites s ON s.id = e.site_id WHERE r.kind = 'punch' AND r.date BETWEEN ? AND ? AND e.active = 1 AND e.site_id IN (SELECT value FROM json_each(?))").bind(mo + "-01", mo + "-31", sites).all()).results;
   const by = new Map(), from = fixFromMs();
   for (const r of fr) {
-    if (!(r.status === "pending" || r.status === "approved") || !(r.created_ms >= from)) continue;
+    if (!(r.status === "pending" || r.status === "approved") || !(r.date >= FIX_FROM)) continue;
     let x = by.get(r.emp_id);
     if (!x) { if (await supReason(DB, { id: r.emp_id, supervisor: r.supervisor, nueip_uid: r.nueip_uid, viewer: r.viewer })) continue; x = { name: r.name, site: r.site || "", used: 0 }; by.set(r.emp_id, x); }
     x.used++;
@@ -9089,7 +9089,7 @@ async function adminRoutes(req, env, url, p, M, DB, b) {
     for (const r of rs) {
       let x = by.get(r.emp_id);
       if (!x) { x = { id: r.emp_id, name: r.name, emp_no: r.emp_no, site: r.site || "", active: r.active, sup: await supReason(DB, { id: r.emp_id, supervisor: r.supervisor, nueip_uid: r.nueip_uid, viewer: r.viewer }), used: 0, rejected: 0, before: 0, list: [] }; by.set(r.emp_id, x); }
-      const counts = r.created_ms >= from;
+      const counts = r.date >= FIX_FROM;
       const live = r.status === "pending" || r.status === "approved";
       if (live && counts) x.used++; else if (live) x.before++; else x.rejected++;
       x.list.push({ date: r.date, io: r.io, time: r.time, reason: r.reason || "", status: r.status, counts: live && counts, created: twDate(r.created_ms) + " " + twClock(r.created_ms) });
