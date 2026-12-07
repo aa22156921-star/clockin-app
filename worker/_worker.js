@@ -1719,7 +1719,7 @@ var ADMIN_HTML = `<!DOCTYPE html>
     <section class="sec" id="s-req">
       <details class="card" id="fxCard" open><summary style="font-weight:700;font-size:16px;cursor:pointer">補卡紀錄（案場同仁每人每月 3 次，第 4 次起系統不受理） <span class="muted" id="fxSum"></span></summary>
         <div class="row" style="margin-top:8px"><input type="month" id="fxMonth"><button id="fxLoad">查詢</button><button id="fxCsv">下載 Excel（CSV）</button><label><input type="checkbox" id="fxSup"> 也顯示幹部（不限次數）</label><span class="muted" id="fxMsg"></span></div>
-        <p class="muted" style="margin:6px 0">12 月從 12/7 開始算（12/7 以前送出的不算）。待核准、已核准都算一次；被退回的不算。幹部、主管、內勤不限次數。</p>
+        <p class="muted" style="margin:6px 0">12 月從 12/8 開始算（12/7 以前、含 12/7 送出的補卡都不算）。待核准、已核准都算一次；被退回的不算。幹部、主管、內勤不限次數。</p>
         <div class="scroll"><table><thead><tr><th>姓名</th><th>案場</th><th>本月已用</th><th>剩餘</th><th>明細</th></tr></thead><tbody id="fxRows"></tbody></table></div>
       </details>
       <div class="card">
@@ -2561,7 +2561,7 @@ var ADMIN_HTML = `<!DOCTYPE html>
         td(tr, x.site || '—');
         var uc = td(tr, x.sup ? '幹部不限' : x.used + ' / ' + d.limit); if (!x.sup && x.used >= d.limit) { uc.style.color = 'var(--bad)'; uc.style.fontWeight = '700'; }
         td(tr, x.sup ? '—' : String(Math.max(0, d.limit - x.used)));
-        var dt = el('details'), sm = el('summary', x.list.length + ' 筆' + (x.rejected ? '（退回 ' + x.rejected + '）' : '') + (x.before ? '（12/7 前 ' + x.before + '）' : '')); sm.style.cursor = 'pointer'; dt.appendChild(sm);
+        var dt = el('details'), sm = el('summary', x.list.length + ' 筆' + (x.rejected ? '（退回 ' + x.rejected + '）' : '') + (x.before ? '（12/8 前 ' + x.before + '，不算）' : '')); sm.style.cursor = 'pointer'; dt.appendChild(sm);
         x.list.forEach(function (r) {
           var st = r.status === 'approved' ? '已核准' : r.status === 'pending' ? '待核准' : r.status === 'rejected' ? '退回' : r.status;
           var ln = el('div', r.date.slice(5) + ' ' + (r.io === 'in' ? '上班' : '下班') + ' ' + (r.time || '') + '｜' + st + (r.counts ? '' : '（不算）') + '｜' + r.reason + '｜送出 ' + r.created);
@@ -5937,12 +5937,12 @@ async function apiLeaveHint(req, env, url) {
 __name(apiLeaveHint, "apiLeaveHint");
 /* 案場遲到／早退新規則與補卡阻攔的生效日（適應期結束，陳軒朋 12/05） */
 var RULE_FROM = "2026-12-07";
-/* 補卡每月 3 次（只限案場同仁，幹部不限）：12/7 起送出的補卡才算（陳軒朋 12/07：12 月從現在開始算） */
-var FIX_LIMIT = 3;
-var fixFromMs = /* @__PURE__ */ __name(() => twMs(RULE_FROM, "00:00"), "fixFromMs");
+/* 補卡每月 3 次（只限案場同仁，幹部不限）：12/8 起「送出」的補卡才算（陳軒朋 12/07：12/7 以前含今天的補卡都不算） */
+var FIX_LIMIT = 3, FIX_FROM = "2026-12-08";
+var fixFromMs = /* @__PURE__ */ __name(() => twMs(FIX_FROM, "00:00"), "fixFromMs");
 async function fixUsed(DB, empId, date) {
   const m0 = date.slice(0, 8) + "01", m1 = date.slice(0, 8) + "31";
-  const r = await DB.prepare("SELECT COUNT(*) AS n FROM requests WHERE emp_id = ? AND kind = 'punch' AND status IN ('pending','approved') AND date BETWEEN ? AND ? AND (date >= ? OR created_ms >= ?)").bind(empId, m0, m1, RULE_FROM, fixFromMs()).first();
+  const r = await DB.prepare("SELECT COUNT(*) AS n FROM requests WHERE emp_id = ? AND kind = 'punch' AND status IN ('pending','approved') AND date BETWEEN ? AND ? AND created_ms >= ?").bind(empId, m0, m1, fixFromMs()).first();
   return r ? r.n : 0;
 }
 __name(fixUsed, "fixUsed");
@@ -7803,7 +7803,7 @@ async function apiDept(req, env, url) {
   const fr = (await DB.prepare("SELECT r.emp_id, e.name, e.emp_no, e.supervisor, e.nueip_uid, e.viewer, s.name AS site, r.date, r.status, r.created_ms FROM requests r JOIN employees e ON e.id = r.emp_id LEFT JOIN sites s ON s.id = e.site_id WHERE r.kind = 'punch' AND r.date BETWEEN ? AND ? AND e.active = 1 AND e.site_id IN (SELECT value FROM json_each(?))").bind(mo + "-01", mo + "-31", sites).all()).results;
   const by = new Map(), from = fixFromMs();
   for (const r of fr) {
-    if (!(r.status === "pending" || r.status === "approved") || !(r.date >= RULE_FROM || r.created_ms >= from)) continue;
+    if (!(r.status === "pending" || r.status === "approved") || !(r.created_ms >= from)) continue;
     let x = by.get(r.emp_id);
     if (!x) { if (await supReason(DB, { id: r.emp_id, supervisor: r.supervisor, nueip_uid: r.nueip_uid, viewer: r.viewer })) continue; x = { name: r.name, site: r.site || "", used: 0 }; by.set(r.emp_id, x); }
     x.used++;
@@ -9083,13 +9083,13 @@ async function adminRoutes(req, env, url, p, M, DB, b) {
     for (const r of rs) {
       let x = by.get(r.emp_id);
       if (!x) { x = { id: r.emp_id, name: r.name, emp_no: r.emp_no, site: r.site || "", active: r.active, sup: await supReason(DB, { id: r.emp_id, supervisor: r.supervisor, nueip_uid: r.nueip_uid, viewer: r.viewer }), used: 0, rejected: 0, before: 0, list: [] }; by.set(r.emp_id, x); }
-      const counts = r.date >= RULE_FROM || r.created_ms >= from;
+      const counts = r.created_ms >= from;
       const live = r.status === "pending" || r.status === "approved";
       if (live && counts) x.used++; else if (live) x.before++; else x.rejected++;
       x.list.push({ date: r.date, io: r.io, time: r.time, reason: r.reason || "", status: r.status, counts: live && counts, created: twDate(r.created_ms) + " " + twClock(r.created_ms) });
     }
     const people = [...by.values()].sort((a, b) => (!!a.sup - !!b.sup) || (b.used - a.used) || String(a.name).localeCompare(String(b.name), "zh-Hant"));
-    return json({ month: mo, limit: FIX_LIMIT, from: RULE_FROM, people });
+    return json({ month: mo, limit: FIX_LIMIT, from: FIX_FROM, people });
   }
   if (p === "/requests" && M === "GET") {
     const st = url.searchParams.get("status") || "pending";
