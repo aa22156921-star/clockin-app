@@ -1853,7 +1853,7 @@ var ADMIN_HTML = `<!DOCTYPE html>
         <div class="scroll"><table><thead><tr><th>類別</th><th>啟用</th><th>名稱</th><th>每班小時</th><th>容許分鐘</th><th>判斷方式</th><th>其他</th></tr></thead><tbody>
           <tr><td>保全</td><td><input type="checkbox" id="duGOn"></td><td><input id="duGL" size="5"></td><td><input type="number" id="duGH" style="width:64px"></td><td><input type="number" id="duGT" style="width:64px"></td><td>職稱含<input id="duGTi" size="18"></td><td>上班時段<input id="duGS" size="20" title="例：05:00-09:20,17:00-21:20；超出請本人說明"></td></tr>
           <tr><td>物業</td><td><input type="checkbox" id="duPOn"></td><td><input id="duPL" size="5"></td><td><input type="number" id="duPH" style="width:64px"></td><td><input type="number" id="duPT" style="width:64px"></td><td>職稱含<input id="duPTi" size="18"></td><td></td></tr>
-          <tr><td>內勤</td><td><input type="checkbox" id="duOOn"></td><td><input id="duOL" size="5"></td><td><input type="number" id="duOH" style="width:64px"></td><td><input type="number" id="duOT" style="width:64px"></td><td>打卡案場含<input id="duOS" size="8">（不含幹部）</td><td><label style="flex-direction:row;gap:4px"><input type="checkbox" id="duOW"> 只算週一到五</label></td></tr>
+          <tr><td>內勤</td><td><input type="checkbox" id="duOOn"></td><td><input id="duOL" size="5"></td><td><input type="number" id="duOH" style="width:64px"></td><td><input type="number" id="duOT" style="width:64px"></td><td>打卡案場含<input id="duOS" size="8">（不含幹部）</td><td><label style="flex-direction:row;gap:4px"><input type="checkbox" id="duOW"> 只算週一到五</label><label style="flex-direction:row;gap:4px">超過<input type="number" id="duOA" style="width:56px">小時才算加班（8、9 小時不算加班）</label></td></tr>
         </tbody></table></div>
         <div class="row" style="margin-top:8px"><label>生效日<input type="date" id="duFrom"></label><label>交班可提早（分）<input type="number" id="duHo" style="width:70px"></label><button class="primary" id="duSave">儲存</button><span class="muted" id="duMsg"></span></div>
         <p class="muted" style="margin:6px 0 0">職稱用「|」分隔，例：保全|安管|機動。</p>
@@ -3454,13 +3454,13 @@ var ADMIN_HTML = `<!DOCTYPE html>
     var g = d.guard, pr = d.prop, o = d.office;
     $('duGOn').checked = g.on !== false; $('duGL').value = g.label; $('duGH').value = g.hours; $('duGT').value = g.tol; $('duGTi').value = g.titles || ''; $('duGS').value = g.starts || '';
     $('duPOn').checked = pr.on !== false; $('duPL').value = pr.label; $('duPH').value = pr.hours; $('duPT').value = pr.tol; $('duPTi').value = pr.titles || '';
-    $('duOOn').checked = o.on !== false; $('duOL').value = o.label; $('duOH').value = o.hours; $('duOT').value = o.tol; $('duOS').value = o.site || ''; $('duOW').checked = !!o.weekdays;
+    $('duOOn').checked = o.on !== false; $('duOL').value = o.label; $('duOH').value = o.hours; $('duOT').value = o.tol; $('duOS').value = o.site || ''; $('duOW').checked = !!o.weekdays; $('duOA').value = o.otAfter || 9;
     $('duFrom').value = d.from; $('duHo').value = d.handover; }).catch(function () {}); }
   $('duSave').onclick = function () {
     api('/duty-rules', { from: $('duFrom').value, handover: +$('duHo').value,
       guard: { on: $('duGOn').checked, label: $('duGL').value, hours: +$('duGH').value, tol: +$('duGT').value, titles: $('duGTi').value, starts: $('duGS').value },
       prop: { on: $('duPOn').checked, label: $('duPL').value, hours: +$('duPH').value, tol: +$('duPT').value, titles: $('duPTi').value },
-      office: { on: $('duOOn').checked, label: $('duOL').value, hours: +$('duOH').value, tol: +$('duOT').value, site: $('duOS').value, weekdays: $('duOW').checked } })
+      office: { on: $('duOOn').checked, label: $('duOL').value, hours: +$('duOH').value, tol: +$('duOT').value, site: $('duOS').value, weekdays: $('duOW').checked, otAfter: +$('duOA').value } })
       .then(function () { msg('duMsg', '已儲存，重新整理今日異常／月結就會照新規則算', 'ok'); duLoad(); }).catch(err('duMsg'));
   };
   function bcLoad() { api('/bind-cfg').then(function (d) { [].forEach.call(document.querySelectorAll('input[name=bcId]'), function (x) { x.checked = x.value === d.id; }); [].forEach.call(document.querySelectorAll('input[name=bcChk]'), function (x) { x.checked = x.value === d.check; }); $('bcPhone').checked = !!d.phone; }).catch(function () {}); }
@@ -8633,7 +8633,7 @@ var DUTY_DEF = {
   from: "2026-12-08", handover: 30,
   guard: { on: true, label: "保全", hours: 12, tol: 20, titles: "保全|安管|機動|特勤|警衛", starts: "05:00-09:20,17:00-21:20" },
   prop: { on: true, label: "物業", hours: 9, tol: 15, titles: "總幹事|秘|祕|物業" },
-  office: { on: true, label: "內勤", hours: 7, tol: 10, site: "汐科", weekdays: true }
+  office: { on: true, label: "內勤", hours: 7, tol: 10, site: "汐科", weekdays: true, otAfter: 9 }
 };
 var DUTY_FROM = DUTY_DEF.from, dutyCache = { ms: 0, v: null };
 async function dutyRules(DB) {
@@ -10000,7 +10000,7 @@ async function adminRoutes(req, env, url, p, M, DB, b) {
     const one = (k, x) => { const d = DUTY_DEF[k], o = { on: x && x.on !== false, label: String(x && x.label || d.label).slice(0, 10), hours: num(x && x.hours, 1, 24, d.hours), tol: num(x && x.tol, 0, 120, d.tol) };
       if (k !== "office") o.titles = String(x && x.titles != null ? x.titles : d.titles).slice(0, 200);
       if (k === "guard") o.starts = String(x && x.starts != null ? x.starts : d.starts).replace(/[^0-9:,\- ]/g, "").slice(0, 100);
-      if (k === "office") { o.site = String(x && x.site != null ? x.site : d.site).slice(0, 20); o.weekdays = !!(x && x.weekdays); }
+      if (k === "office") { o.site = String(x && x.site != null ? x.site : d.site).slice(0, 20); o.weekdays = !!(x && x.weekdays); o.otAfter = num(x && x.otAfter, 1, 24, d.otAfter); }
       return o; };
     const v = { from: /^\d{4}-\d{2}-\d{2}$/.test(b.from || "") ? b.from : DUTY_DEF.from, handover: num(b.handover, 0, 120, DUTY_DEF.handover), guard: one("guard", b.guard), prop: one("prop", b.prop), office: one("office", b.office) };
     await DB.prepare("INSERT OR REPLACE INTO settings (k, v) VALUES ('duty_rules', ?)").bind(JSON.stringify(v)).run();
