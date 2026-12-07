@@ -245,9 +245,10 @@ var EMPLOYEE_HTML = `<!DOCTYPE html>
   <!-- 1. \u8F38\u5165\u59D3\u540D\uFF0B\u540C\u610F\uFF08\u4E00\u500B\u756B\u9762\u5B8C\u6210\uFF09-->
   <section class="view" id="vStart">
     <div style="text-align:center"><img src="/icon-180.png" alt="\u6D2A\u82F1" style="width:76px;height:76px;border-radius:18px;box-shadow:0 1px 4px rgba(0,0,0,.2)"></div>
-    <h1 class="big">\u8F38\u5165\u59D3\u540D\u8207\u8EAB\u5206\u8B49\u5B57\u865F</h1>
+    <h1 class="big" id="bTitle">\u8F38\u5165\u59D3\u540D\u8207\u8EAB\u5206\u8B49\u5B57\u865F</h1>
     <input class="name huge" id="code" autocomplete="name" maxlength="30" placeholder="\u4F8B\uFF1A\u738B\u5C0F\u660E">
-    <input class="name huge" id="id5" maxlength="10" autocomplete="off" autocapitalize="characters" spellcheck="false" placeholder="身分證後三碼（或完整字號）" style="text-transform:uppercase">
+    <input class="name huge" id="id5" maxlength="10" autocomplete="off" autocapitalize="characters" spellcheck="false" placeholder="身分證後三碼" style="text-transform:uppercase">
+    <input class="name huge" id="bPhone" type="tel" inputmode="numeric" maxlength="10" autocomplete="tel" placeholder="手機號碼" style="display:none">
     <p class="muted" style="text-align:center;margin:-6px 0 12px;font-size:13px">\u53EA\u7528\u4F86\u78BA\u8A8D\u662F\u4F60\u672C\u4EBA\uFF0C\u7CFB\u7D71\u4E0D\u6703\u5132\u5B58\u8EAB\u5206\u8B49\u865F\u78BC</p>
     <button class="main huge" id="btnStart">\u958B\u59CB</button>
     <div class="msg big" id="rMsg"></div>
@@ -545,7 +546,7 @@ if (/\\bLine\\//i.test(navigator.userAgent) && location.search.indexOf('openExte
       if (d.bound && d.needProfile) return showProfile(d);
       if (d.bound) { me = d; enterMain(); if (/[?&]view=att\\b/.test(location.search)) openAtt(); return; }
       if (isIOS && !standalone && ls('ck_skip_home') !== '1') return show('vHome');
-      show('vStart'); if (/ClockinApp/.test(navigator.userAgent)) $('allowTip').style.display = 'none';
+      BCFG = d.bind || BCFG; bindApply(); show('vStart'); if (/ClockinApp/.test(navigator.userAgent)) $('allowTip').style.display = 'none';
     }).catch(function () { show('vMain'); setStatus('err', '\u7DB2\u8DEF\u932F\u8AA4', ''); });
   }
 
@@ -558,6 +559,15 @@ if (/\\bLine\\//i.test(navigator.userAgent) && location.search.indexOf('openExte
   $('btnSkipHome').onclick = function () { ls('ck_skip_home', '1'); show('vStart'); };
 
   // ---------- \u8F38\u5165\u59D3\u540D \u2192 \u5141\u8A31\u5B9A\u4F4D \u2192 \u7D81\u5B9A\uFF08\u4E00\u6B21\u5B8C\u6210\uFF09----------
+  /* 綁定要填什麼由後台設定（陳軒朋 12/07）：身分證後三碼／後四碼／完整／不用；可加手機號碼 */
+  var BCFG = { id: 'short3', phone: false };
+  function bindApply() {
+    var m = BCFG.id, ip = $('id5');
+    ip.style.display = m === 'none' ? 'none' : ''; ip.maxLength = m === 'full' ? 10 : m === 'short4' ? 10 : 10;
+    ip.placeholder = m === 'full' ? '完整身分證字號' : m === 'short4' ? '身分證後四碼' : '身分證後三碼';
+    $('bPhone').style.display = BCFG.phone ? '' : 'none';
+    $('bTitle').textContent = '輸入姓名' + (m === 'none' ? '' : '與身分證' + (m === 'full' ? '字號' : m === 'short4' ? '後四碼' : '後三碼')) + (BCFG.phone ? '、手機' : '');
+  }
   function rErr(t) { $('rMsg').className = 'msg big err'; $('rMsg').innerHTML = t; }
   $('code').oninput = function () {
     var n = $('code').value.replace(/\\s+/g, ''); $('rMsg').textContent = '';
@@ -566,14 +576,18 @@ if (/\\bLine\\//i.test(navigator.userAgent) && location.search.indexOf('openExte
   $('btnStart').onclick = function () {
     var name = $('code').value.replace(/\\s+/g, ''), id5 = $('id5').value.toUpperCase().replace(/[\\s-]+/g, '');
     if (name.length < 2) return rErr('\u8ACB\u8F38\u5165\u4F60\u7684\u59D3\u540D');
-    if (!/^[A-Z][0-9A-D]\\d{8}$/.test(id5) && !/^\\d{3,4}$/.test(id5)) return rErr('請輸入身分證後三碼（或完整身分證字號）');
+    var fullOk = /^[A-Z][0-9A-D]\\d{8}$/.test(id5), ph = $('bPhone').value.replace(/[^0-9]/g, '');
+    if (BCFG.id === 'full' && !fullOk) return rErr('請輸入完整身分證字號（例：A123456789）');
+    if (BCFG.id === 'short4' && !fullOk && !/^\\d{4}$/.test(id5)) return rErr('請輸入身分證後四碼');
+    if (BCFG.id === 'short3' && !fullOk && !/^\\d{3,4}$/.test(id5)) return rErr('請輸入身分證後三碼');
+    if (BCFG.phone && !/^09\\d{8}$/.test(ph)) return rErr('請輸入手機號碼（例：0912345678）');
     $('btnStart').disabled = true; $('rMsg').className = 'msg big'; $('rMsg').textContent = '\u5B9A\u4F4D\u4E2D\u2026';
     getPos().then(function (p) {
       if (p.err === 'denied') {
         $('btnStart').disabled = false;
         return rErr('\u5B9A\u4F4D\u88AB\u62D2\u7D55\u4E86<br>' + (isIOS ? 'iPhone\uFF1A\u8A2D\u5B9A \u2192 \u96B1\u79C1\u6B0A \u2192 \u5B9A\u4F4D\u670D\u52D9 \u2192 \u6253\u958B<br>\u518D\u5230 Safari \u7DB2\u7AD9 \u2192 \u9078\u300C\u4F7F\u7528 App \u671F\u9593\u300D' : '\u6309\u7DB2\u5740\u5217\u5DE6\u908A\u7684\u5716\u793A \u2192 \u6B0A\u9650 \u2192 \u4F4D\u7F6E \u2192 \u5141\u8A31') + '<br>\u6539\u597D\u5F8C\u518D\u6309\u4E00\u6B21');
       }
-      return api('/api/register', { method: 'POST', body: JSON.stringify({ name: name, idNo: id5, consent: true }) }).then(function (d) {
+      return api('/api/register', { method: 'POST', body: JSON.stringify({ name: name, idNo: id5, phone: $('bPhone').value, consent: true }) }).then(function (d) {
         $('btnStart').disabled = false;
         if (!d.ok) return rErr(d.error || '\u7D81\u5B9A\u5931\u6557');
         ls('ck_dev', d.token); ls('ck_consent', '1'); $('rMsg').textContent = ''; boot();
@@ -1940,6 +1954,21 @@ var ADMIN_HTML = `<!DOCTYPE html>
 
     <!-- \u54E1\u5DE5 -->
     <section class="sec" id="s-emp">
+      <div class="card" id="bcCard">
+        <h2>員工登入（綁定手機）方式</h2>
+        <p class="muted" style="margin-top:0">員工第一次打開洪英夥伴（或換手機）要填的東西。改完按儲存，下一個綁定的人就照新方式。已經綁定的人不受影響。</p>
+        <div class="row"><b style="min-width:80px">身分證</b>
+          <label style="flex-direction:row;align-items:center;gap:4px"><input type="radio" name="bcId" value="short3"> 後三碼</label>
+          <label style="flex-direction:row;align-items:center;gap:4px"><input type="radio" name="bcId" value="short4"> 後四碼</label>
+          <label style="flex-direction:row;align-items:center;gap:4px"><input type="radio" name="bcId" value="full"> 完整身分證</label>
+          <label style="flex-direction:row;align-items:center;gap:4px"><input type="radio" name="bcId" value="none"> 不用填</label></div>
+        <div class="row" style="margin-top:6px"><b style="min-width:80px">對不上時</b>
+          <label style="flex-direction:row;align-items:center;gap:4px"><input type="radio" name="bcChk" value="notify"> 照放行，通知我（沒有／錯誤 ❎）</label>
+          <label style="flex-direction:row;align-items:center;gap:4px"><input type="radio" name="bcChk" value="strict"> 擋下來</label></div>
+        <div class="row" style="margin-top:6px"><b style="min-width:80px">手機號碼</b>
+          <label style="flex-direction:row;align-items:center;gap:4px"><input type="checkbox" id="bcPhone"> 要填手機號碼（會存到人員資料）</label></div>
+        <div class="row" style="margin-top:10px"><button class="primary" id="bcSave">儲存</button><span class="muted" id="bcMsg"></span></div>
+      </div>
       <div class="card">
         <h2>\u8EAB\u5206\u8B49\u540D\u55AE</h2>
         <p class="muted" style="margin-top:0">\u4E0A\u50B3 Excel\uFF08\u5169\u6B04\uFF1A\u59D3\u540D\u3001\u8EAB\u5206\u8B49\u5B57\u865F\uFF1B\u5B8C\u6574\u5B57\u865F\u6216\u5F8C 5 \u78BC\u90FD\u53EF\u4EE5\uFF09\u3002\u6574\u4EFD\u53D6\u4EE3\u820A\u540D\u55AE\uFF1B\u7CFB\u7D71\u53EA\u5B58\u52A0\u5BC6\u5F8C\u7684\u7D50\u679C\uFF0C\u4E0D\u5B58\u865F\u78BC\u3002\u54E1\u5DE5\u7D81\u5B9A\u6642\u4E00\u5F8B\u8F38\u5165\u5B8C\u6574\u8EAB\u5206\u8B49\u5B57\u865F\u9A57\u8B49\u672C\u4EBA\uFF1B\u540D\u55AE\u4E0A\u6C92\u6709\u7684\u4EBA\u7B2C\u4E00\u6B21\u8F38\u5165\u5C31\u81EA\u52D5\u8A18\u9304\uFF0C\u4E4B\u5F8C\u6253\u5361\u4E0D\u7528\u518D\u8F38\u5165\u3002</p>
@@ -3303,7 +3332,13 @@ var ADMIN_HTML = `<!DOCTYPE html>
       .catch(function (e) { $('idvMsg').textContent = '\u532F\u5165\u5931\u6557\uFF1A' + e.message; });
     this.value = '';
   };
+  function bcLoad() { api('/bind-cfg').then(function (d) { [].forEach.call(document.querySelectorAll('input[name=bcId]'), function (x) { x.checked = x.value === d.id; }); [].forEach.call(document.querySelectorAll('input[name=bcChk]'), function (x) { x.checked = x.value === d.check; }); $('bcPhone').checked = !!d.phone; }).catch(function () {}); }
+  $('bcSave').onclick = function () {
+    var pick = function (n) { var x = document.querySelector('input[name=' + n + ']:checked'); return x ? x.value : ''; };
+    api('/bind-cfg', { id: pick('bcId'), check: pick('bcChk'), phone: $('bcPhone').checked }).then(function (d) { msg('bcMsg', '已儲存：' + ({ short3: '身分證後三碼', short4: '身分證後四碼', full: '完整身分證', none: '不用身分證' })[d.cfg.id] + '，' + (d.cfg.check === 'strict' ? '對不上擋下' : '對不上照放行並通知') + (d.cfg.phone ? '，要填手機' : ''), 'ok'); }).catch(err('bcMsg'));
+  };
   loaders.emp = function () {
+    bcLoad();
     idvCount();
     apkStatus();
     refreshBase().then(function () {
@@ -7227,7 +7262,7 @@ async function apiMe(req, env) {
   const now = Date.now();
   const emp = await currentEmployee(req, env);
   if (!emp)
-    return json({ bound: false, now });
+    return json({ bound: false, now, bind: await bindCfg(env.DB) });
   if (!emp.active)
     return json({ bound: false, disabled: true, now });
   if (await profileMissing(env, emp))
@@ -7481,7 +7516,7 @@ async function processLineQueue(env) {
 __name(processLineQueue, "processLineQueue");
 /* 身分證後三碼（陳軒朋 12/07：登入只要 3 碼或 4 碼）：idv full=3 存「姓名＋後三碼」雜湊；匯入身分證名單或用完整身分證核對成功時自動建立 */
 var idHash3 = /* @__PURE__ */ __name((env, name, d3) => sha256((env.ID_SALT || env.ADMIN_KEY || "clockin") + "|id3|" + name + "|" + d3), "idHash3");
-async function checkId(env, name, idRaw, ip) {
+async function checkId(env, name, idRaw, ip, cfg) {
   const DB = env.DB, raw = normId(idRaw);
   if (/^\d{3,4}$/.test(raw)) {
     /* 陳軒朋 12/07：系統不用查核，有寫後三碼就讓他進去；對不上就通知管理處（陳軒朋）：「沒有」資料或「錯誤 ❎」。第一次寫的三碼記下來當之後比對 */
@@ -7495,6 +7530,10 @@ async function checkId(env, name, idRaw, ip) {
       kind = "錯誤 ❎"; why = "輸入的身分證後三碼跟記錄的不一樣。";
     }
     if (!inList) { kind = kind || "沒有"; why = "員工名單沒有「" + name + "」這個名字（可能打錯字或新進人員）。" + why; }
+    if (kind && cfg && cfg.check === "strict") {
+      if (!rows.length) await DB.prepare("DELETE FROM idv WHERE name = ? AND full = 3 AND src = 'self' AND h = ?").bind(name, h).run().catch(() => {});
+      return kind === "錯誤 ❎" ? { error: "姓名與身分證後三碼對不上", status: 400 } : { error: "系統沒有你的資料可以核對，請輸入完整身分證字號或聯絡管理處", status: 400, needId: true };
+    }
     if (kind) {
       await audit(env, name, "綁定：身分證後三碼" + kind + "（照放行）", why + "IP " + ip);
       await DB.prepare("INSERT INTO admin_notices (ms, title, body, to_emp_nos, source, read_json) VALUES (?, ?, ?, 'Q103', ?, '{}')").bind(Date.now(), "綁定 " + kind + "：" + name, name + " 剛用身分證後三碼綁定手機（系統照規定放行）。" + why + "如果不是本人，請到後台員工頁解除綁定。", "綁定三碼#" + name).run().catch(() => {});
@@ -8135,6 +8174,21 @@ async function apiLogout(req, env) {
   return json({ ok: true }, 200, { "Set-Cookie": COOKIE + "=; Path=/; Max-Age=0; HttpOnly; Secure; SameSite=Lax" });
 }
 __name(apiLogout, "apiLogout");
+/* 員工登入（綁定）方式，後台可改（陳軒朋 12/07）：settings.bind_cfg
+   id：short3＝身分證後三碼（四碼、完整也可）｜short4＝後四碼（完整也可）｜full＝完整身分證｜none＝不用身分證
+   check：notify＝不查核、對不上照放行但通知管理處｜strict＝對不上就擋
+   phone：true＝要填手機號碼 */
+var BIND_DEF = { id: "short3", check: "notify", phone: false };
+async function bindCfg(DB) {
+  try {
+    const r = await DB.prepare("SELECT v FROM settings WHERE k = 'bind_cfg'").first();
+    const x = r && r.v ? JSON.parse(r.v) : {};
+    return { id: ["short3", "short4", "full", "none"].includes(x.id) ? x.id : BIND_DEF.id, check: x.check === "strict" ? "strict" : "notify", phone: !!x.phone };
+  } catch (e) {
+    return { ...BIND_DEF };
+  }
+}
+__name(bindCfg, "bindCfg");
 async function apiRegister(req, env) {
   const b = await body(req);
   if (!b)
@@ -8148,7 +8202,16 @@ async function apiRegister(req, env) {
   const no = String(b.empNo || "").replace(/\s+/g, "").slice(0, 20);
   if (name.length < 2)
     return json({ error: "\u8ACB\u8F38\u5165\u4F60\u7684\u5B8C\u6574\u59D3\u540D" }, 400);
-  const chk = await checkId(env, name, b.idNo || b.id5 || "", req.headers.get("CF-Connecting-IP") || "");
+  const cfg = await bindCfg(env.DB), idIn = normId(b.idNo || b.id5 || ""), phone = String(b.phone || "").replace(/\D+/g, "");
+  if (cfg.phone && !/^09\d{8}$/.test(phone))
+    return json({ error: "請輸入手機號碼（例：0912345678）" }, 400);
+  if (cfg.id === "full" && !validId(idIn))
+    return json({ error: "請輸入完整身分證字號（例：A123456789）", needId: true }, 400);
+  if (cfg.id === "short4" && !validId(idIn) && !/^\d{4}$/.test(idIn))
+    return json({ error: "請輸入身分證後四碼", needId: true }, 400);
+  if ((cfg.id === "short3") && !validId(idIn) && !/^\d{3,4}$/.test(idIn))
+    return json({ error: "請輸入身分證後三碼", needId: true }, 400);
+  const chk = cfg.id === "none" ? { name, ok: true } : await checkId(env, name, idIn, req.headers.get("CF-Connecting-IP") || "", cfg);
   if (chk.error)
     return json({ error: chk.error, needId: !!chk.needId }, chk.status || 400);
   if (chk.fixed)
@@ -8202,6 +8265,8 @@ async function apiRegister(req, env) {
     await audit(env, emp.name, "\u81EA\u884C\u767B\u9304\u7D81\u5B9A", "\u540D\u55AE\u4E0A\u6C92\u6709\uFF0C\u5DF2\u8A18\u9304\u8EAB\u5206\u8B49\u5B57\u865F\uFF08\u96DC\u6E4A\uFF09");
   } else if (chk.ok)
     await audit(env, emp.name, "\u8EAB\u5206\u8B49\u9A57\u8B49\u7D81\u5B9A", chk.alias ? "\u4EE5\u300C" + chk.alias + "\u300D\u767B\u5165\uFF0C\u8EAB\u5206\u8B49\u76F8\u540C\uFF0C\u8996\u70BA\u540C\u4E00\u4EBA" : chk.fixed ? "\u59D3\u540D\u81EA\u52D5\u66F4\u6B63\u70BA " + chk.name : "");
+  if (phone)
+    await DB.prepare("INSERT INTO profiles (emp_id, phone, updated_ms) VALUES (?, ?, ?) ON CONFLICT(emp_id) DO UPDATE SET phone = excluded.phone").bind(emp.id, phone, Date.now()).run().catch(() => {});
   return json({ ok: true, name: emp.name, token }, 200, { "Set-Cookie": cookieHeader(token) });
 }
 __name(apiRegister, "apiRegister");
@@ -8718,6 +8783,7 @@ var ADMIN_ACTION = {
   "/employees/import": "匯入人員",
   "/al-lookup": "查詢特休",
   "/org": "修改部門架構",
+  "/bind-cfg": "修改員工登入方式",
   "/sites/bulk": "\u6279\u6B21\u532F\u5165\u5DE5\u5730",
   "/sites/delete": "\u522A\u9664\u5DE5\u5730",
   "/employees": "\u65B0\u589E\u54E1\u5DE5",
@@ -9627,6 +9693,13 @@ async function adminRoutes(req, env, url, p, M, DB, b) {
     return json({ ok: true, groups: sg.length });
   }
   /* 部門案場 KPI（陳軒朋 12/06）：部（架構表 sign_groups）→ 案場 → 誰有排班、誰打卡、誰沒打卡 */
+  if (p === "/bind-cfg" && M === "GET")
+    return json(await bindCfg(DB));
+  if (p === "/bind-cfg" && M === "POST") {
+    const v = { id: ["short3", "short4", "full", "none"].includes(b.id) ? b.id : "short3", check: b.check === "strict" ? "strict" : "notify", phone: !!b.phone };
+    await DB.prepare("INSERT OR REPLACE INTO settings (k, v) VALUES ('bind_cfg', ?)").bind(JSON.stringify(v)).run();
+    return json({ ok: true, cfg: v });
+  }
   if (p === "/dept-kpi" && M === "GET")
     return json(await deptKpiData(env, url));
   if (p === "/employees" && M === "GET") {
