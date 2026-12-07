@@ -10745,6 +10745,8 @@ var __hysOrigFetch = worker_default.fetch;
 worker_default.fetch = async function (req, env, ctx) {
   try {
     const u = new URL(req.url), p = u.pathname, M = req.method;
+    /* Android App Links：讓手機相機掃案場 QR（/q/編號）直接用「洪英夥伴」App 打開（陳軒朋 12/07） */
+    if (p === "/.well-known/assetlinks.json" && (M === "GET" || M === "HEAD")) return new Response(JSON.stringify([{ relation: ["delegate_permission/common.handle_all_urls"], target: { namespace: "android_app", package_name: "tw.clockin.app", sha256_cert_fingerprints: ["E4:E0:E0:9A:8C:8A:04:DA:18:66:19:A9:44:A0:B2:A6:59:D2:96:4A:97:16:4D:F2:03:9B:1B:C5:23:8B:7A:CE"] } }]), { headers: { "Content-Type": "application/json", "Cache-Control": "public, max-age=3600" } });
     if (p === "/clock.webmanifest" && M === "GET") return new Response(CLOCK_MANIFEST, { headers: { "Content-Type": "application/manifest+json; charset=utf-8", "Cache-Control": "public, max-age=3600" } });
     if (CLOCK_ICONS[p] && M === "GET") return new Response(Uint8Array.from(atob(CLOCK_ICONS[p]), (c) => c.charCodeAt(0)), { headers: { "Content-Type": "image/png", "Cache-Control": "public, max-age=86400" } });
     if (p === "/" && (M === "GET" || M === "HEAD") && !u.searchParams.has("view")) return html(EMPLOYEE_HTML);

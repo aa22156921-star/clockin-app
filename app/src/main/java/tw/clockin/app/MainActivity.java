@@ -14,6 +14,7 @@ import android.os.PowerManager;
 import android.provider.Settings;
 import android.webkit.CookieManager;
 import android.webkit.GeolocationPermissions;
+import android.webkit.PermissionRequest;
 import android.webkit.WebChromeClient;
 import android.webkit.WebResourceError;
 import android.webkit.WebResourceRequest;
@@ -31,7 +32,8 @@ import java.util.Set;
  * 另外引導員工開啟「一律允許定位」等權限，讓 App 在上下班時間自動打卡。
  */
 public class MainActivity extends Activity {
-    private static final int REQ_BASIC = 1, REQ_BG = 2;
+    private static final int REQ_BASIC = 1, REQ_BG = 2, REQ_CAM = 3;
+    private PermissionRequest pendingCam;
     private WebView web;
     private GeolocationPermissions.Callback pendingGeo;
     private String pendingOrigin;
@@ -58,6 +60,17 @@ public class MainActivity extends Activity {
             public void onGeolocationPermissionsShowPrompt(String origin, GeolocationPermissions.Callback callback) {
                 if (hasFine()) callback.invoke(origin, true, false);
                 else { pendingGeo = callback; pendingOrigin = origin; requestBasic(); }
+            }
+            @Override
+            public void onPermissionRequest(final PermissionRequest r) {
+                // 打卡頁「掃碼」要用相機：先拿到系統相機權限再允許網頁使用
+                boolean cam = false;
+                for (String x : r.getResources()) if (PermissionRequest.RESOURCE_VIDEO_CAPTURE.equals(x)) cam = true;
+                if (!cam) { r.deny(); return; }
+                runOnUiThread(() -> {
+                    if (checkSelfPermission(Manifest.permission.CAMERA) == PackageManager.PERMISSION_GRANTED) r.grant(new String[]{PermissionRequest.RESOURCE_VIDEO_CAPTURE});
+                    else { pendingCam = r; requestPermissions(new String[]{Manifest.permission.CAMERA}, REQ_CAM); }
+                });
             }
         });
         web.setWebViewClient(new WebViewClient() {
@@ -86,7 +99,24 @@ public class MainActivity extends Activity {
         });
 
         if (savedInstanceState != null) web.restoreState(savedInstanceState);
-        else web.loadUrl(Api.BASE + "/");
+        else web.loadUrl(startUrl(getIntent()));
+    }
+
+    /** 從案場 QR（https://…/q/編號）打開時，直接帶案場編號進打卡頁 */
+    private String startUrl(Intent i) {
+        Uri d = i == null ? null : i.getData();
+        if (d != null && d.getPath() != null) {
+            java.util.regex.Matcher m = java.util.regex.Pattern.compile("^/q/(\\d{1,5})").matcher(d.getPath());
+            if (m.find()) return Api.BASE + "/?q=" + m.group(1);
+        }
+        return Api.BASE + "/";
+    }
+
+    @Override
+    protected void onNewIntent(Intent i) {
+        super.onNewIntent(i);
+        setIntent(i);
+        if (i != null && i.getData() != null && web != null) web.loadUrl(startUrl(i)); // App 開著時再掃另一張 QR
     }
 
     @Override
@@ -175,6 +205,14 @@ public class MainActivity extends Activity {
     @Override
     public void onRequestPermissionsResult(int code, String[] perms, int[] results) {
         super.onRequestPermissionsResult(code, perms, results);
+        if (code == REQ_CAM) {
+            if (pendingCam != null) {
+                if (checkSelfPermission(Manifest.permission.CAMERA) == PackageManager.PERMISSION_GRANTED) pendingCam.grant(new String[]{PermissionRequest.RESOURCE_VIDEO_CAPTURE});
+                else pendingCam.deny();
+                pendingCam = null;
+            }
+            return;
+        }
         if (pendingGeo != null) { pendingGeo.invoke(pendingOrigin, hasFine(), false); pendingGeo = null; }
         if (code == REQ_BASIC && hasFine()) web.reload(); // 取得定位後重新整理，讓網頁立刻打卡
         Scheduler.refreshAsync(this);
