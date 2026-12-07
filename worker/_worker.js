@@ -1488,7 +1488,7 @@ if (/\\bLine\\//i.test(navigator.userAgent) && location.search.indexOf('openExte
 <div id="news" role="status" aria-live="polite"></div>
 <script>
 (function () {
-  var NEWS = { id: "2026-12-08e", times: 3, lines: ["出勤原則（12/8 起，奉董事會指示）", "制度大於個人，一體適用，不接受推託", "做滿工時：保全 12 小時、物業 9 小時，從上班卡算起", "打卡打了就不能改；有疑問用「問題反映」說明", "主管對所轄案場同仁出勤負連帶責任"] };
+  var NEWS = { id: "", times: 0, lines: [] };
   function get(k) { try { return localStorage.getItem(k); } catch (e) { return null; } }
   function set(k, v) { try { localStorage.setItem(k, v); } catch (e) {} }
   var seen = (get('news_seen') || '').split('|'), cnt = seen[0] === NEWS.id ? (+seen[1] || 0) : 0;
