@@ -1858,8 +1858,8 @@ var ADMIN_HTML = `<!DOCTYPE html>
     <!-- \u7D50\u7B97\u7CFB\u7D71 -->
     <section class="sec" id="s-pay">
       <div class="card"><div class="row"><b style="font-size:16px">試算到今日</b><button class="primary" id="ptLoad">計算</button><button id="ptXlsx">匯出 Excel</button><input id="ptQ" placeholder="查詢：部、案場或姓名" size="16"><span class="muted" id="ptSum"></span></div>
-        <p class="muted" style="margin:6px 0">依本月 1 日到今天<b>實際出勤天數</b>（打卡系統或人易有上班卡的天數）計算。內勤、幹部＝月薪 ÷ 30 × 出勤天數（不分大小月，跟出勤月結扣薪一致）。保全＝38,200 ÷ 20 × 本月出勤班數（最多 20 班，打卡系統或人易有上班卡的天數）；超過 20 班的部分按約定日額＝（本薪 − 38,200）÷ 4，本薪取人事資料或最近一期薪資草稿，日額可逐人修改。只是試算，不會寫入薪資。</p>
-        <div class="scroll" id="ptBox" style="display:none"><table><thead><tr><th>類別</th><th>部／案場</th><th>姓名</th><th>員編</th><th>月薪（來源）</th><th>出勤天數</th><th>超過 20 班</th><th>日薪／超過的日額</th><th>試算到今日</th><th>算式</th></tr></thead><tbody id="ptRows"></tbody></table></div></div>
+        <p class="muted" style="margin:6px 0">依本月 1 日到今天<b>實際出勤天數</b>（打卡系統或人易有上班卡的天數）計算。內勤、幹部＝月薪 ÷ 30 × 出勤天數（不分大小月，跟出勤月結扣薪一致）。保全＝38,200 ÷ 20 × 本月出勤班數（最多 20 班，打卡系統或人易有上班卡的天數）；超過 20 班的部分按約定日額＝（本薪 − 38,200）÷ 4，本薪取人事資料或最近一期薪資草稿，日額可逐人修改。勞健保依級距扣整月自付額（級距取最近一期核算名冊，沒有就用人員資料填的投保薪資）。只是試算，不會寫入薪資。</p>
+        <div class="scroll" id="ptBox" style="display:none"><table><thead><tr><th>類別</th><th>部／案場</th><th>姓名</th><th>員編</th><th>月薪（來源）</th><th>出勤天數</th><th>超過 20 班</th><th>日薪／超過的日額</th><th>試算到今日</th><th>勞保級距</th><th>勞保自付</th><th>健保自付</th><th>勞退自提</th><th>扣勞健保後</th><th>算式</th></tr></thead><tbody id="ptRows"></tbody></table></div></div>
       <div class="row" style="display:none"><button id="pyTabLv">\u85AA\u8CC7\u7D1A\u8DDD</button><button id="pyTabCa">\u6838\u7B97</button></div>
       <div class="card"><div class="row">
         <label>\u6708\u4EFD<select id="pyPeriod"></select></label>
@@ -3284,13 +3284,19 @@ var ADMIN_HTML = `<!DOCTYPE html>
   function ptShow() {
     var d = PT; if (!d) return; var q = $('ptQ').value.trim(), tb = $('ptRows'); tb.innerHTML = '';
     var rows = d.rows.filter(function (r) { return !q || (ptLabel(r) + ' ' + r.name + ' ' + r.empNo).indexOf(q) >= 0; });
-    var tot = rows.reduce(function (t, r) { return t + r.pay; }, 0);
-    $('ptSum').textContent = d.month + '（1～' + d.day + ' 日）' + (q ? '查詢「' + q + '」' : '') + '共 ' + rows.length + ' 人，合計 ' + tot.toLocaleString() + ' 元';
+    var tot = rows.reduce(function (t, r) { return t + r.pay; }, 0), ins = rows.reduce(function (t, r) { return t + (r.labor || 0) + (r.health || 0) + (r.pension || 0); }, 0), miss = rows.filter(function (r) { return r.insMiss; }).length;
+    $('ptSum').textContent = d.month + '（1～' + d.day + ' 日）' + (q ? '查詢「' + q + '」' : '') + '共 ' + rows.length + ' 人，合計 ' + tot.toLocaleString() + ' 元；勞健保自付 ' + ins.toLocaleString() + ' 元；扣後 ' + (tot - ins).toLocaleString() + ' 元' + (miss ? '（' + miss + ' 人缺級距沒扣）' : '');
     rows.forEach(function (r) {
         var tr = el('tr'); [r.kind, ptLabel(r), r.name, r.empNo, r.base.toLocaleString() + '（' + r.baseSrc + '）', r.n, r.over || ''].forEach(function (v) { tr.appendChild(el('td', String(v))); });
         var tdr = el('td');
         if (r.kind === '保全') { var inp = el('input'); inp.type = 'number'; inp.style.width = '80px'; inp.value = r.rate; inp.title = '超過 20 班時每班的約定日額'; inp.onchange = function () { api('/pay-today/rate', { emp_no: r.empNo, rate: inp.value }).then(function () { $('ptLoad').click(); }).catch(function (x) { alert(x.message); }); }; tdr.appendChild(inp); }
-        tr.appendChild(tdr); var tp = el('td', r.pay.toLocaleString()); tp.style.textAlign = 'right'; tr.appendChild(tp); tr.appendChild(el('td', r.how)); tb.appendChild(tr);
+        tr.appendChild(tdr); var tp = el('td', r.pay.toLocaleString()); tp.style.textAlign = 'right'; tr.appendChild(tp);
+        var nf = function (v) { var c = el('td', v == null || v === '' ? '' : Number(v).toLocaleString()); c.style.textAlign = 'right'; return c; };
+        tr.appendChild(nf(r.grade));
+        if (r.insMiss) { var mc = el('td'); mc.appendChild(el('span', r.insMiss, 'tag t-missing')); tr.appendChild(mc); tr.appendChild(el('td', '')); tr.appendChild(el('td', '')); }
+        else { var lc = nf(r.labor), hc = nf(r.health); lc.title = hc.title = '級距來源：' + r.insSrc; tr.appendChild(lc); tr.appendChild(hc); tr.appendChild(nf(r.pension || '')); }
+        var nc = nf(r.net); nc.style.fontWeight = '700'; tr.appendChild(nc);
+        tr.appendChild(el('td', r.how)); tb.appendChild(tr);
     });
   }
   $('ptQ').oninput = ptShow;
@@ -3302,9 +3308,9 @@ var ADMIN_HTML = `<!DOCTYPE html>
   $('ptXlsx').onclick = function () {
     if (!PT) { alert('先按「計算」'); return; }
     loadXLSX().then(function () {
-      var rows = [['試算到今日', PT.month + '（1～' + PT.day + ' 日）'], [], ['類別', '部', '案場／部門', '姓名', '員編', '月薪', '月薪來源', '天數／班數', '超過20班', '超過的日額', '試算到今日', '算式']];
-      var q = $('ptQ').value.trim(); PT.rows.filter(function (r) { return !q || (ptLabel(r) + ' ' + r.name + ' ' + r.empNo).indexOf(q) >= 0; }).forEach(function (r) { rows.push([r.kind, r.bu, r.dept, r.name, r.empNo, r.base, r.baseSrc, r.n, r.over, r.rate == null ? '' : r.rate, r.pay, r.how]); });
-      var tot = rows.slice(3).reduce(function (t, r) { return t + (r[10] || 0); }, 0); rows.push([], ['', '', '', '合計', '', '', '', '', '', '', tot]);
+      var rows = [['試算到今日', PT.month + '（1～' + PT.day + ' 日）'], [], ['類別', '部', '案場／部門', '姓名', '員編', '月薪', '月薪來源', '天數／班數', '超過20班', '超過的日額', '試算到今日', '勞保級距', '勞保自付', '健保自付', '勞退自提', '扣勞健保後', '算式']];
+      var q = $('ptQ').value.trim(); PT.rows.filter(function (r) { return !q || (ptLabel(r) + ' ' + r.name + ' ' + r.empNo).indexOf(q) >= 0; }).forEach(function (r) { rows.push([r.kind, r.bu, r.dept, r.name, r.empNo, r.base, r.baseSrc, r.n, r.over, r.rate == null ? '' : r.rate, r.pay, r.grade || '', r.insMiss ? r.insMiss : r.labor, r.insMiss ? '' : r.health, r.pension || '', r.net, r.how]); });
+      var tot = rows.slice(3).reduce(function (t, r) { return t + (r[10] || 0); }, 0), totN = rows.slice(3).reduce(function (t, r) { return t + (r[15] || 0); }, 0); rows.push([], ['', '', '', '合計', '', '', '', '', '', '', tot, '', '', '', '', totN]);
       var wb = XLSX.utils.book_new(); XLSX.utils.book_append_sheet(wb, XLSX.utils.aoa_to_sheet(rows), '試算到今日'); XLSX.writeFile(wb, '薪資試算到今日_' + PT.today + '.xlsx');
     });
   };
@@ -9747,6 +9753,23 @@ async function adminRoutes(req, env, url, p, M, DB, b) {
       }
     }
     rows.sort((a, b) => a.kind.localeCompare(b.kind) || String(a.bu || "～").localeCompare(String(b.bu || "～")) || String(a.dept).localeCompare(String(b.dept)) || a.name.localeCompare(b.name));
+    /* 試算也扣勞健保（陳軒朋 12/08）：級距取核算名冊（pay_calc_member）裡這個人最近一期有填的，沒有就用人員資料填的勞保／健保投保薪資；自付額查 ins_grade（月額，整月扣） */
+    const IG = {};
+    try { for (const x of (await DB.prepare("SELECT kind, salary, emp_amt, er_amt FROM ins_grade WHERE year = (SELECT MAX(year) FROM ins_grade WHERE year <= ?) ORDER BY kind, salary").bind(+month.slice(0, 4)).all()).results) (IG[x.kind] = IG[x.kind] || []).push(x); } catch (e) {}
+    const look = (k, s0, col) => { const T = IG[k] || []; if (!T.length || !s0) return null; const h = T.find((x) => x.salary > 0 && x.salary >= s0) || T[T.length - 1]; return { salary: h.salary, amt: h[col || "emp_amt"] }; };
+    const gm = new Map();
+    try { for (const x of (await DB.prepare("SELECT name, grade, health_grade, dependents, labor_x, health_x, health_fix, pension_self FROM pay_calc_member WHERE grade IS NOT NULL ORDER BY period DESC").all()).results) if (!gm.has(x.name)) gm.set(x.name, x); } catch (e) {}
+    const pins = new Map((await DB.prepare("SELECT e.name, p.labor_ins, p.health_ins FROM employees e JOIN profiles p ON p.emp_id = e.id WHERE e.active = 1").all()).results.map((x) => [x.name, x]));
+    for (const r of rows) {
+      const g = gm.get(r.name), pi = pins.get(r.name);
+      const grade = g && g.grade || pi && +pi.labor_ins || null, hgrade = g && g.health_grade || pi && +pi.health_ins || grade;
+      if (!grade) { r.labor = r.health = r.pension = 0; r.insMiss = "缺勞保級距"; r.net = r.pay; continue; }
+      const L = g && g.labor_x ? { amt: 0 } : look("勞保", grade), dep = Math.min(3, Math.max(0, +(g && g.dependents) || 0));
+      const H = g && g.health_x ? { amt: 0 } : g && g.health_fix != null ? { amt: +g.health_fix } : look("健保", hgrade);
+      r.grade = grade; r.labor = L && L.amt || 0; r.health = H ? (g && (g.health_x || g.health_fix != null) ? H.amt : (H.amt || 0) * (1 + dep)) : 0;
+      const ps = +(g && g.pension_self) || 0; r.pension = ps > 0 ? (ps <= 6 ? Math.round(((look("勞退", grade, "er_amt") || {}).salary || grade) * ps / 100) : ps) : 0;
+      r.insSrc = g && g.grade ? "核算名冊" : "人員資料"; r.net = r.pay - r.labor - r.health - r.pension;
+    }
     return json({ month, today, day, dim, rows, total: rows.reduce((t, r) => t + r.pay, 0) });
   }
   if (p === "/pay-today/rate" && M === "POST") {
