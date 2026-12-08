@@ -2038,6 +2038,22 @@ var ADMIN_HTML = `<!DOCTYPE html>
           <label>註記<input id="clNote" size="16" placeholder="例：11 月加班換補休"></label>
           <button class="primary" id="clAdd">加入</button><span class="muted" id="clMsg"></span></div>
         <div class="scroll" style="margin-top:8px"><table><thead><tr><th>姓名</th><th>員編</th><th>規則</th><th>補休餘額（天）</th><th>筆數</th><th>最後異動</th><th></th></tr></thead><tbody id="clBody"></tbody></table></div>
+        <h3 style="margin:14px 0 4px">用補休抵缺勤</h3>
+        <p class="muted" style="margin:0 0 6px">有補休額度的人，哪天缺卡、早退或沒來，可以在這裡用補休抵（半天 0.5、一天 1），會從額度扣掉。抵一天：那天不算缺曠；抵半天：遲到、早退、缺下班卡不列計，整天沒來仍請主管確認。抵錯了在「明細」刪掉那筆就還原。</p>
+        <div class="row"><label>姓名或員編<input id="cuName" list="clNames" size="10"></label>
+          <label>日期<input type="date" id="cuDate"></label>
+          <label>抵<select id="cuDays"><option value="1">一天</option><option value="0.5">半天</option></select></label>
+          <label>註記<input id="cuNote" size="14" placeholder="可不填"></label>
+          <button class="primary" id="cuGo">抵用</button><span class="muted" id="cuMsg"></span></div>
+        <h3 style="margin:14px 0 4px">免打卡註記（不扣補休）</h3>
+        <p class="muted" style="margin:0 0 6px">例：前一天夜勤到半夜，隔天上午不用打。上午／下午各算半天；跟補休半天合起來滿一天，那天就不算缺曠。</p>
+        <div class="row"><label>姓名或員編<input id="exName" list="clNames" size="10"></label>
+          <label>日期<input type="date" id="exDate"></label>
+          <label><select id="exPart"><option value="am">上午免打</option><option value="pm">下午免打</option><option value="all">整天免打</option></select></label>
+          <label>原因<input id="exReason" size="16" placeholder="例：前一天夜勤 24:00 下班"></label>
+          <button class="primary" id="exGo">註記</button><span class="muted" id="exMsg"></span></div>
+        <div class="row" style="margin-top:6px"><b>幹部規則</b><label style="flex-direction:row;align-items:center;gap:4px"><input type="checkbox" id="srNight"> 前一天下班卡在半夜（00:00 到 <input id="srTo" size="5" style="width:56px">），當天上午自動免打卡</label><span class="muted" id="srMsg"></span></div>
+        <div class="scroll" style="margin-top:6px"><table><thead><tr><th>日期</th><th>姓名</th><th>免打</th><th>原因</th><th></th></tr></thead><tbody id="exBody"></tbody></table></div>
         <h3 style="margin:14px 0 4px">人員規則</h3>
         <p class="muted" style="margin:0 0 6px">現場保全＝保全；非保全（含幹部、內勤）＝物業。沒指定就依職稱自動判斷，這裡可逐人改。指定後工時規則（做滿幾小時、早退）和補休換算都照這個；督導、高層、部門主管仍不算早退。</p>
         <div class="row"><label>姓名或員編<input id="erName" list="clNames" size="10"></label>
@@ -3544,6 +3560,16 @@ var ADMIN_HTML = `<!DOCTYPE html>
       d.rows.forEach(function (r) { var tr = el('tr'); [r.name, r.emp_no || '', r.cat === 'guard' ? '保全' : '物業', r.ms ? new Date(r.ms + 8 * 36e5).toISOString().slice(0, 16).replace('T', ' ') : ''].forEach(function (x) { tr.appendChild(el('td', x)); }); tb.appendChild(tr); });
     }).catch(err('erMsg')); }
   $('erSave').onclick = function () { api('/emp-rule', { name: $('erName').value, cat: $('erCat').value }).then(function (d) { msg('erMsg', d.name + '：' + (d.cat === 'guard' ? '保全' : '物業') + (d.auto ? '（自動）' : ''), 'ok'); erLoad(); clLoad(); }).catch(err('erMsg')); };
+  function exLoad() { api('/att-exempt').then(function (d) { $('srNight').checked = !!d.rule.nightAm; $('srTo').value = d.rule.nightTo; var tb = $('exBody'); tb.innerHTML = '';
+      if (!d.rows.length) { var tr0 = el('tr'); var c0 = el('td', '還沒有註記', 'muted'); c0.colSpan = 5; tr0.appendChild(c0); tb.appendChild(tr0); }
+      d.rows.forEach(function (r) { var tr = el('tr'); [r.date, r.name, ({ am: '上午', pm: '下午', all: '整天' })[r.part], r.reason || ''].forEach(function (x) { tr.appendChild(el('td', x)); });
+        var del = el('button', '刪除', 'sm'), tdd = el('td'); del.onclick = function () { if (!confirm('刪除這筆免打卡註記？')) return; api('/att-exempt/delete', { id: r.id }).then(exLoad).catch(err('exMsg')); }; tdd.appendChild(del); tr.appendChild(tdd); tb.appendChild(tr); });
+    }).catch(err('exMsg')); }
+  $('exGo').onclick = function () { api('/att-exempt', { name: $('exName').value, date: $('exDate').value, part: $('exPart').value, reason: $('exReason').value }).then(function (d) { msg('exMsg', d.name + '：' + d.date + ' 已註記', 'ok'); $('exReason').value = ''; exLoad(); }).catch(err('exMsg')); };
+  function srSave() { api('/sup-rule', { nightAm: $('srNight').checked, nightTo: $('srTo').value }).then(function (d) { msg('srMsg', d.rule.nightAm ? '已開啟（到 ' + d.rule.nightTo + '）' : '已關閉', 'ok'); }).catch(err('srMsg')); }
+  $('srNight').onchange = srSave; $('srTo').onchange = srSave;
+  $('cuGo').onclick = function () { api('/comp-leave/use', { name: $('cuName').value, date: $('cuDate').value, days: +$('cuDays').value, note: $('cuNote').value })
+    .then(function (d) { msg('cuMsg', d.name + '：' + d.date + ' 抵 ' + (d.days === 1 ? '一天' : '半天') + '，補休剩 ' + d.balance + ' 天', 'ok'); $('cuNote').value = ''; clLoad(); }).catch(err('cuMsg')); };
   $('clAdd').onclick = function () { api('/comp-leave', { name: $('clName').value, days: $('clDays').value === '' ? 0 : +$('clDays').value, hours: $('clHrs').value === '' ? 0 : +$('clHrs').value, cat: $('clCat').value, note: $('clNote').value })
     .then(function (d) { msg('clMsg', d.name + '：' + (d.days > 0 ? '+' : '') + d.days + ' 天，餘額 ' + d.balance + ' 天', 'ok'); $('clDays').value = ''; $('clHrs').value = ''; $('clNote').value = ''; clLoad(); }).catch(err('clMsg')); };
   $('pfcSave').onclick = function () { var x = document.querySelector('input[name=pfMode]:checked'); api('/profile-cfg', { mode: x ? x.value : 'pass', fields: $('pfFields').value.split('\\n') }).then(function (d) { $('pfFields').value = d.cfg.fields.join('\\n'); msg('pfcMsg', '已儲存：' + (d.cfg.mode === 'block' ? '阻擋' : '放行') + (d.cfg.fields.length ? '，自訂欄位 ' + d.cfg.fields.length + ' 個' : ''), 'ok'); }).catch(err('pfcMsg')); };
@@ -3551,7 +3577,7 @@ var ADMIN_HTML = `<!DOCTYPE html>
   loaders.emp = function () {
     bcLoad();
     api('/punch-confirm').then(function (d) { $('pcOn').checked = !!d.on; }).catch(function () {});
-    clLoad(); erLoad();
+    clLoad(); erLoad(); exLoad();
     api('/profile-cfg').then(function (d) { [].forEach.call(document.querySelectorAll('input[name=pfMode]'), function (x) { x.checked = x.value === d.mode; }); $('pfFields').value = (d.fields || []).join('\\n'); }).catch(function () {});
     idvCount();
     apkStatus();
@@ -6358,10 +6384,21 @@ async function attMonth(env, month, scope) {
     leaveDed = Math.round(leaveDed);
     const perMin = pay ? pay.month / 30 / 8 / 60 : null;
     const sum = { emp_id: e.id, name: e.name, emp_no: e.emp_no, why: sup || "\u6709\u73ED\u8868", pay: pay ? pay.month : null, paySrc: pay ? pay.src : "\u5F85\u8A2D\u5B9A\u6708\u85AA", days: days.length, ok: 0, late: 0, lateMin: 0, absent: 0, noout: 0, early: 0, earlyMin: 0, confEarlyMin: 0, info: 0, otMin, otPay: pay ? otPay : null, leaveDed: pay ? leaveDed : null, leaveNote: leaveNote.join("\u3001"), confLateMin: 0, confAbsent: 0, confAmt: 0, pending: 0 };
+    const coMap = await compUseMap(DB, e.id, from, to), SR = await supRule(DB);
     for (const d of days) {
       const HRd = HR && d.date >= DUTY_FROM && !dutyWeekend(DR, d.date) ? HR : 0;
       const lv = leaves.find((l) => l.date <= d.date && (l.date_to || l.date) >= d.date);
-      let T = d.T, note = "";
+      let co = coMap.get(d.date) || 0, note0 = "";
+      if (sup && SR.nightAm && co < 1) {
+        const z0 = twMs(d.date, "00:00"), z1 = twMs(d.date, SR.nightTo);
+        if (outs.concat(nOuts).some((ms) => ms >= z0 && ms <= z1)) { co = Math.min(1, co + 0.5); note0 = "前一天夜勤下班 " + twClock(outs.concat(nOuts).filter((ms) => ms >= z0 && ms <= z1).sort((a, b) => b - a)[0]) + "，上午免打卡；"; }
+      }
+      if (co >= 1) {
+        sum.ok++;
+        rows.push({ emp_id: e.id, name: e.name, emp_no: e.emp_no, date: d.date, T: d.T, basis: d.basis, punch: null, report: null, nueip: nTxt.get(d.date) || null, verdict: "補休／免打卡抵一天", kind: null, minutes: null, mark: "補休或免打卡註記合計一天，不算缺曠", note: note0, amount: null, status: null });
+        continue;
+      }
+      let T = d.T, note = note0;
       if (lv && !lv.time) {
         sum.ok++;
         continue;
@@ -6480,6 +6517,8 @@ async function attMonth(env, month, scope) {
       const push = /* @__PURE__ */ __name((o) => {
         /* 督導不看上下班時段（陳軒朋 12/08：陳家原等督導排除後台問題），只記錄不列計 */
         if (DUD && o.kind && o.kind !== "info") o = { ...o, kind: "info", mark: "督導不看上下班時段（只記錄，不列計）", amount: null };
+        if (co && o.kind && ["late", "early", "noout"].includes(o.kind)) o = { ...o, kind: "info", mark: "已用補休／免打卡半天抵，不列計", amount: null };
+        else if (co && o.kind === "absent") o = { ...o, note: (o.note || "") + "；已用補休／免打卡抵半天（不夠抵整天曠職，請主管確認）" };
         const rv = o.kind && o.kind !== "info" ? reviews.get(e.id + "|" + d.date + "|" + o.kind) : null;
         if (o.kind === "late") {
           sum.late++;
@@ -8812,6 +8851,27 @@ async function dutyRoleMap(DB, emps) {
 __name(dutyRoleMap, "dutyRoleMap");
 /* 人員規則（陳軒朋 12/08）：現場保全＝保全；非保全（含幹部、內勤）＝物業。後台可逐人指定（emp_rule.cat：guard／prop），沒指定就依職稱自動判斷 */
 var EMP_RULE_SQL = "CREATE TABLE IF NOT EXISTS emp_rule (emp_id INTEGER PRIMARY KEY, cat TEXT NOT NULL, ms INTEGER)";
+/* 補休表（comp_leave）：date 有值＝那天用補休抵缺勤（days 為負，0.5 半天／1 一天；陳軒朋 12/08） */
+async function compTable(DB) {
+  await DB.prepare("CREATE TABLE IF NOT EXISTS comp_leave (id INTEGER PRIMARY KEY AUTOINCREMENT, emp_id INTEGER NOT NULL, ms INTEGER NOT NULL, days REAL NOT NULL, hours REAL, cat TEXT, note TEXT, by_name TEXT)").run();
+  try { await DB.prepare("ALTER TABLE comp_leave ADD COLUMN date TEXT").run(); } catch (e) {}
+}
+__name(compTable, "compTable");
+async function compUseMap(DB, empId, from, to) {
+  const m = new Map();
+  try { for (const r of (await DB.prepare("SELECT date, SUM(-days) AS d FROM comp_leave WHERE emp_id = ? AND date BETWEEN ? AND ? GROUP BY date").bind(empId, from, to).all()).results) if (r.d > 0) m.set(r.date, r.d); } catch (e) {}
+  /* 免打卡註記（不扣補休）：上午／下午各算半天、整天算一天 */
+  try { for (const r of (await DB.prepare("SELECT date, part FROM att_exempt WHERE emp_id = ? AND date BETWEEN ? AND ?").bind(empId, from, to).all()).results) m.set(r.date, Math.min(1, (m.get(r.date) || 0) + (r.part === "all" ? 1 : 0.5))); } catch (e) {}
+  return m;
+}
+__name(compUseMap, "compUseMap");
+/* 免打卡註記（陳軒朋 12/08）：例如前一天夜勤到半夜，隔天上午不用打；不扣補休，只註記原因 */
+var ATT_EXEMPT_SQL = "CREATE TABLE IF NOT EXISTS att_exempt (id INTEGER PRIMARY KEY AUTOINCREMENT, emp_id INTEGER NOT NULL, date TEXT NOT NULL, part TEXT NOT NULL, reason TEXT, ms INTEGER)";
+/* 幹部規則（陳軒朋 12/08，後台可改 settings.sup_rule）：前一天下班卡在半夜（隔天 00:00 到 nightTo 之間），當天上午免打卡 */
+async function supRule(DB) {
+  try { const r = await DB.prepare("SELECT v FROM settings WHERE k = 'sup_rule'").first(); const x = r && r.v ? JSON.parse(r.v) : {}; return { nightAm: x.nightAm !== false, nightTo: /^\d{2}:\d{2}$/.test(x.nightTo || "") ? x.nightTo : "06:00" }; } catch (e) { return { nightAm: true, nightTo: "06:00" }; }
+}
+__name(supRule, "supRule");
 async function empRuleSet(DB, empId) {
   try { const r = await DB.prepare("SELECT cat FROM emp_rule WHERE emp_id = ?").bind(empId).first(); return r && (r.cat === "guard" || r.cat === "prop") ? r.cat : ""; } catch (e) { return ""; }
 }
@@ -9207,6 +9267,10 @@ var ADMIN_ACTION = {
   "/comp-leave": "補休編輯",
   "/emp-rule": "修改人員規則",
   "/comp-leave/delete": "補休刪除",
+  "/comp-leave/use": "補休抵缺勤",
+  "/att-exempt": "免打卡註記",
+  "/att-exempt/delete": "刪除免打卡註記",
+  "/sup-rule": "修改幹部規則",
   "/duty-rules": "修改工時規則",
   "/fix-reset": "重置補卡額度",
   "/requests/manual": "後台手動補卡",
@@ -9247,8 +9311,12 @@ async function exceptionsData(env, date) {
   const DB = env.DB;
   const { report } = await buildReport(env, addDays(date, -1), date, { nueip: true });
   const items = [];
+  let coUse = new Map();
+  try { for (const r of (await DB.prepare("SELECT e.name, c.date, SUM(-c.days) AS d FROM comp_leave c JOIN employees e ON e.id = c.emp_id WHERE c.date BETWEEN ? AND ? GROUP BY c.emp_id, c.date").bind(addDays(date, -1), date).all()).results) coUse.set(r.name + "|" + r.date, r.d); } catch (e) {}
+  try { for (const r of (await DB.prepare("SELECT e.name, x.date, x.part FROM att_exempt x JOIN employees e ON e.id = x.emp_id WHERE x.date BETWEEN ? AND ?").bind(addDays(date, -1), date).all()).results) coUse.set(r.name + "|" + r.date, Math.min(1, (coUse.get(r.name + "|" + r.date) || 0) + (r.part === "all" ? 1 : 0.5))); } catch (e) {}
   for (const r of report) {
-    const add = /* @__PURE__ */ __name((level, what) => items.push({ level, what, date: r.date, name: r.name, empNo: r.empNo, shift: r.shift, start: r.start, end: r.end, site: r.site, leave: r.leave }), "add");
+    const cu = coUse.get(r.name + "|" + r.date);
+    const add = /* @__PURE__ */ __name((level, what) => items.push({ level: cu ? "amber" : level, what: cu ? what + "（已用補休／免打卡抵 " + cu + " 天）" : what, date: r.date, name: r.name, empNo: r.empNo, shift: r.shift, start: r.start, end: r.end, site: r.site, leave: r.leave }), "add");
     if (r.inStatus === "missing" && r.outStatus === "missing")
       add("red", "\u672A\u5230\u73ED");
     else {
@@ -10207,8 +10275,53 @@ async function adminRoutes(req, env, url, p, M, DB, b) {
     await audit(env, "管理員", "人員規則", es[0].name + "：" + (b.cat === "guard" ? "保全" : b.cat === "prop" ? "物業" : "自動（依職稱）→ " + (c.cat === "guard" ? "保全" : "物業")));
     return json({ ok: true, name: es[0].name, cat: c.cat, auto: c.auto });
   }
+  if (p === "/att-exempt" && M === "GET") {
+    await DB.prepare(ATT_EXEMPT_SQL).run();
+    return json({ rows: (await DB.prepare("SELECT x.id, x.date, x.part, x.reason, e.name, e.emp_no FROM att_exempt x JOIN employees e ON e.id = x.emp_id ORDER BY x.date DESC, x.id DESC LIMIT 60").all()).results, rule: await supRule(DB) });
+  }
+  if (p === "/att-exempt" && M === "POST") {
+    await DB.prepare(ATT_EXEMPT_SQL).run();
+    const nm = String(b.name || "").replace(/\s+/g, "");
+    const es = (await DB.prepare("SELECT id, name FROM employees WHERE active = 1 AND (name = ? OR UPPER(emp_no) = UPPER(?))").bind(nm, nm).all()).results;
+    if (!es.length) return json({ error: "找不到「" + nm + "」（請填姓名或員編）" }, 400);
+    if (es.length > 1) return json({ error: "「" + nm + "」有 " + es.length + " 位，請改填員編" }, 400);
+    const date = String(b.date || ""), part = ["am", "pm", "all"].includes(b.part) ? b.part : "am";
+    if (!DATE_RE.test(date)) return json({ error: "請選日期" }, 400);
+    const reason = String(b.reason || "").trim().slice(0, 150);
+    await DB.prepare("INSERT INTO att_exempt (emp_id, date, part, reason, ms) VALUES (?, ?, ?, ?, ?)").bind(es[0].id, date, part, reason, Date.now()).run();
+    await audit(env, "管理員", "免打卡註記", es[0].name + "：" + date + " " + ({ am: "上午", pm: "下午", all: "整天" })[part] + (reason ? "｜" + reason : ""));
+    return json({ ok: true, name: es[0].name, date, part });
+  }
+  if (p === "/att-exempt/delete" && M === "POST") {
+    await DB.prepare(ATT_EXEMPT_SQL).run();
+    await DB.prepare("DELETE FROM att_exempt WHERE id = ?").bind(Number(b.id) || 0).run();
+    await audit(env, "管理員", "刪除免打卡註記", "#" + b.id);
+    return json({ ok: true });
+  }
+  if (p === "/sup-rule" && M === "POST") {
+    const v = { nightAm: !!b.nightAm, nightTo: /^\d{2}:\d{2}$/.test(b.nightTo || "") ? b.nightTo : "06:00" };
+    await DB.prepare("INSERT OR REPLACE INTO settings (k, v) VALUES ('sup_rule', ?)").bind(JSON.stringify(v)).run();
+    return json({ ok: true, rule: v });
+  }
   if (p.startsWith("/comp-leave")) {
-    await DB.prepare("CREATE TABLE IF NOT EXISTS comp_leave (id INTEGER PRIMARY KEY AUTOINCREMENT, emp_id INTEGER NOT NULL, ms INTEGER NOT NULL, days REAL NOT NULL, hours REAL, cat TEXT, note TEXT, by_name TEXT)").run();
+    await compTable(DB);
+    /* 用補休抵缺勤（陳軒朋 12/08）：有額度才能抵，半天 0.5／一天 1；抵了那天出勤月結、今日異常不算缺曠（刪掉這筆就還原額度） */
+    if (p === "/comp-leave/use" && M === "POST") {
+      const nm = String(b.name || "").replace(/\s+/g, "");
+      const es = (await DB.prepare("SELECT id, name, emp_no FROM employees WHERE active = 1 AND (name = ? OR UPPER(emp_no) = UPPER(?))").bind(nm, nm).all()).results;
+      if (!es.length) return json({ error: "找不到「" + nm + "」（請填姓名或員編）" }, 400);
+      if (es.length > 1) return json({ error: "「" + nm + "」有 " + es.length + " 位，請改填員編" }, 400);
+      const date = String(b.date || ""), d = Number(b.days) === 0.5 ? 0.5 : 1;
+      if (!DATE_RE.test(date)) return json({ error: "請選要抵的日期" }, 400);
+      const bal = (await DB.prepare("SELECT SUM(days) AS d FROM comp_leave WHERE emp_id = ?").bind(es[0].id).first() || {}).d || 0;
+      if (bal < d) return json({ error: es[0].name + " 補休只剩 " + (Math.round(bal * 100) / 100) + " 天，不夠抵 " + d + " 天" }, 400);
+      const used = (await DB.prepare("SELECT SUM(-days) AS d FROM comp_leave WHERE emp_id = ? AND date = ?").bind(es[0].id, date).first() || {}).d || 0;
+      if (used + d > 1) return json({ error: date + " 已經抵了 " + used + " 天，一天最多抵 1 天" }, 400);
+      const note = "抵 " + date + " " + (d === 1 ? "一天" : "半天") + "缺勤" + (b.note ? "｜" + String(b.note).trim().slice(0, 150) : "");
+      await DB.prepare("INSERT INTO comp_leave (emp_id, ms, days, hours, cat, note, by_name, date) VALUES (?, ?, ?, NULL, NULL, ?, ?, ?)").bind(es[0].id, Date.now(), -d, note, "管理員", date).run();
+      await audit(env, "管理員", "補休抵缺勤", es[0].name + "：" + note);
+      return json({ ok: true, name: es[0].name, days: d, date, balance: Math.round((bal - d) * 100) / 100 });
+    }
     if (p === "/comp-leave" && M === "GET") {
       const id = Number(url.searchParams.get("id")) || 0;
       if (id) return json({ rows: (await DB.prepare("SELECT id, ms, days, hours, cat, note, by_name FROM comp_leave WHERE emp_id = ? ORDER BY ms DESC").bind(id).all()).results.map((r) => ({ ...r, at: twDate(r.ms) + " " + twClock(r.ms) })) });
