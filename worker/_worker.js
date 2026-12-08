@@ -465,6 +465,7 @@ var EMPLOYEE_HTML = `<!DOCTYPE html>
       <label class="pfR" style="display:none"><span>\u90E8\u9580</span><input id="pfDept" maxlength="40" list="pfDepts" placeholder="\u4F8B\uFF1A\u4E00\u8655\u4EBA\u54E1"></label>
       <label class="pfR"><span>職位<i>*</i></span><input id="pfTitle" maxlength="30" placeholder="例：日班保全、夜班保全、總幹事、秘書"></label>
       <label class="pfR"><span>案場或部處<i>*</i></span><input id="pfSite" maxlength="40" list="pfSites" placeholder="例：碧波白、一處(幹部)"></label>
+      <div id="pfExtra"></div>
       <label class="pfR" style="display:none"><span>\u5165\u8077\u65E5</span><input id="pfHire" type="date"></label>
       <label class="pfR" style="display:none"><span>\u4ECA\u5E74\u5DF2\u4F11\u7279\u4F11</span><input id="pfAl" inputmode="decimal" maxlength="4" placeholder="\u5929\uFF08\u6C92\u4F11\u904E\u586B 0\uFF09"></label>
       <div class="pfH" style="display:none">\u85AA\u8CC7\u30FB\u52DE\u5065\u4FDD <small>\uFF08\u4E0D\u77E5\u9053\u53EF\u4E0D\u586B\uFF09</small></div>
@@ -621,7 +622,7 @@ if (/\\bLine\\//i.test(navigator.userAgent) && location.search.indexOf('openExte
 
   // ---------- \u540D\u55AE\u4E0A\u6C92\u6709\u7684\u4EBA\uFF1A\u586B\u57FA\u672C\u8CC7\u6599\u5F8C\u624D\u9032\u6253\u5361\u9801 ----------
   function fillList(id, arr) { var dl = $(id); dl.innerHTML = ''; (arr || []).forEach(function (n) { var o = document.createElement('option'); o.value = n; dl.appendChild(o); }); }
-  var pfNeedId = false, pfDeptList = [];
+  var pfNeedId = false, pfDeptList = [], PFPASS = true;
   function showProfile(d) {
     var f = d.form || {};
     $('pfName').textContent = d.name; $('pfWho').style.textAlign = d.note ? 'left' : 'center'; $('pfWho').textContent = d.note || '\u7B2C\u4E00\u6B21\u4F7F\u7528\u8ACB\u586B\u4E00\u6B21\uFF0C\u4E4B\u5F8C\u6253\u5361\u4E0D\u7528\u518D\u586B';
@@ -629,6 +630,7 @@ if (/\\bLine\\//i.test(navigator.userAgent) && location.search.indexOf('openExte
     $('pfDept').value = f.dept || ''; $('pfTitle').value = f.title || ''; $('pfSite').value = f.site || ''; $('pfPhone').value = f.phone || ''; $('pfEmail').value = f.email || ''; $('pfAddr').value = f.address || ''; $('pfHire').value = f.hireDate || ''; $('pfAl').value = f.alUsed === '' || f.alUsed == null ? '' : f.alUsed; $('pfTrue').checked = false;
     $('pfPay').value = f.payAmount || ''; $('pfLabor').value = f.laborIns || ''; $('pfHealth').value = f.healthIns || '';
     $('pfPayType').value = f.payType || '';
+    PFPASS = !!f.pass; var px = $('pfExtra'); px.innerHTML = ''; (f.extra || []).forEach(function (x) { var lb = document.createElement('label'); lb.className = 'pfR'; var sp = document.createElement('span'); sp.textContent = x.label; var ip = document.createElement('input'); ip.maxLength = 200; ip.value = x.value || ''; ip.setAttribute('data-label', x.label); lb.appendChild(sp); lb.appendChild(ip); px.appendChild(lb); });
     pfDeptList = f.depts || []; fillList('pfDepts', f.depts); fillList('pfSites', (f.sites || []).concat(pfDeptList)); if (!$('pfSite').value) $('pfSite').value = f.dept || ''; $('pfMsg').textContent = '';
     show('vProfile');
   }
@@ -640,6 +642,8 @@ if (/\\bLine\\//i.test(navigator.userAgent) && location.search.indexOf('openExte
     v.idNo = $('pfId5').value.toUpperCase().replace(/[\\s-]+/g, ''); if (pfNeedId && !/^[A-Z][0-9A-D]\\d{8}$/.test(v.idNo)) miss.unshift('\u5B8C\u6574\u8EAB\u5206\u8B49\u5B57\u865F');
     var m = $('pfMsg');
     if (!miss.length && !v.truthful) { m.className = 'msg big err'; m.textContent = '\u8ACB\u52FE\u9078\u300C\u6211\u78BA\u8A8D\u4EE5\u4E0A\u8CC7\u6599\u7686\u771F\u5BE6\u586B\u5BEB\u300D'; return; }
+    v.extra = {}; [].forEach.call($('pfExtra').querySelectorAll('input[data-label]'), function (ip) { v.extra[ip.getAttribute('data-label')] = ip.value.trim(); });
+    if (PFPASS) miss = []; /* 放行模式：不擋，後台會收到通知 */
     if (miss.length) { m.className = 'msg big err'; m.textContent = '\u8ACB\u586B\u5BEB\uFF1A' + miss.join('\u3001'); return; }
     $('pfGo').disabled = true; m.className = 'msg big'; m.textContent = '\u9001\u51FA\u4E2D\u2026';
     api('/api/profile', { method: 'POST', body: JSON.stringify(v) }).then(function (d) {
@@ -2012,6 +2016,17 @@ var ADMIN_HTML = `<!DOCTYPE html>
         <h2>打卡前確認</h2>
         <p class="muted" style="margin-top:0">開啟後，同仁按「上班」或「下班」會先跳出「確定要打卡嗎？現在幾點幾分」，按確定才打卡，避免按錯。同仁重新打開 App 後生效。</p>
         <div class="row"><label style="flex-direction:row;align-items:center;gap:4px"><input type="checkbox" id="pcOn"> 上班、下班打卡前要確認</label><span class="muted" id="pcMsg"></span></div>
+      </div>
+      <div class="card">
+        <h2>人員資料表（第一次使用要填）</h2>
+        <p class="muted" style="margin-top:0">不用填身分證。選「放行」時，漏填或格式不對都照收、不擋人，會通知你；跟之前填的不一樣時，舊、新兩份都留著並註明。</p>
+        <div class="row"><b style="min-width:80px">填錯時</b>
+          <label style="flex-direction:row;align-items:center;gap:4px"><input type="radio" name="pfMode" value="pass"> 放行（照收，通知我）</label>
+          <label style="flex-direction:row;align-items:center;gap:4px"><input type="radio" name="pfMode" value="block"> 阻擋（要填對才能送出）</label></div>
+        <div class="row" style="margin-top:6px;align-items:flex-start"><b style="min-width:80px">自訂欄位</b>
+          <textarea id="pfFields" rows="3" style="flex:1;min-width:200px" placeholder="一行一個欄位名稱，例：&#10;緊急聯絡人&#10;緊急聯絡電話"></textarea></div>
+        <p class="muted" style="margin:4px 0 0">自訂欄位都不是必填，同仁怎麼填都照收。</p>
+        <div class="row" style="margin-top:10px"><button class="primary" id="pfcSave">儲存</button><span class="muted" id="pfcMsg"></span></div>
       </div>
       <div class="card">
         <h2>\u8EAB\u5206\u8B49\u540D\u55AE</h2>
@@ -3494,10 +3509,12 @@ var ADMIN_HTML = `<!DOCTYPE html>
     var pick = function (n) { var x = document.querySelector('input[name=' + n + ']:checked'); return x ? x.value : ''; };
     api('/bind-cfg', { id: pick('bcId'), check: pick('bcChk'), phone: $('bcPhone').checked }).then(function (d) { msg('bcMsg', '已儲存：' + ({ short3: '身分證後三碼', short4: '身分證後四碼', full: '完整身分證', none: '不用身分證' })[d.cfg.id] + '，' + (d.cfg.check === 'strict' ? '對不上擋下' : '對不上照放行並通知') + (d.cfg.phone ? '，要填手機' : ''), 'ok'); }).catch(err('bcMsg'));
   };
+  $('pfcSave').onclick = function () { var x = document.querySelector('input[name=pfMode]:checked'); api('/profile-cfg', { mode: x ? x.value : 'pass', fields: $('pfFields').value.split('\\n') }).then(function (d) { $('pfFields').value = d.cfg.fields.join('\\n'); msg('pfcMsg', '已儲存：' + (d.cfg.mode === 'block' ? '阻擋' : '放行') + (d.cfg.fields.length ? '，自訂欄位 ' + d.cfg.fields.length + ' 個' : ''), 'ok'); }).catch(err('pfcMsg')); };
   $('pcOn').onchange = function () { var on = $('pcOn').checked; api('/punch-confirm', { on: on }).then(function () { msg('pcMsg', on ? '已開啟：打卡前要確認' : '已關閉：一按就打卡', 'ok'); }).catch(err('pcMsg')); };
   loaders.emp = function () {
     bcLoad();
     api('/punch-confirm').then(function (d) { $('pcOn').checked = !!d.on; }).catch(function () {});
+    api('/profile-cfg').then(function (d) { [].forEach.call(document.querySelectorAll('input[name=pfMode]'), function (x) { x.checked = x.value === d.mode; }); $('pfFields').value = (d.fields || []).join('\\n'); }).catch(function () {});
     idvCount();
     apkStatus();
     refreshBase().then(function () {
@@ -8142,10 +8159,15 @@ async function profileMissing(env, emp) {
       return false;
   } catch (e) {
   }
-  if (emp.need_profile || !await env.DB.prepare("SELECT 1 FROM profiles WHERE emp_id = ?").bind(emp.id).first())
-    return true;
-  return !await env.DB.prepare("SELECT 1 FROM idv WHERE name = ? AND full = 1").bind(baseName(emp.name)).first();
+  /* 陳軒朋 12/08：填寫資料不再要身分證，有填過資料就不再擋 */
+  return !!(emp.need_profile || !await env.DB.prepare("SELECT 1 FROM profiles WHERE emp_id = ?").bind(emp.id).first());
 }
+/* 人員資料填寫：後台可選「放行／阻擋」（陳軒朋 12/08，預設放行）：settings.profile_cfg = { mode: "pass" | "block" }
+   pass＝漏填、格式不對都照收不擋，通知管理處；block＝照舊檢查必填與格式 */
+async function profileCfg(DB) {
+  try { const r = await DB.prepare("SELECT v FROM settings WHERE k = 'profile_cfg'").first(); const x = r && r.v ? JSON.parse(r.v) : {}; return { mode: x.mode === "block" ? "block" : "pass", fields: Array.isArray(x.fields) ? x.fields.map((f) => String(f).trim().slice(0, 20)).filter(Boolean).slice(0, 20) : [] }; } catch (e) { return { mode: "pass", fields: [] }; }
+}
+__name(profileCfg, "profileCfg");
 __name(profileMissing, "profileMissing");
 var NEED_PF = /* @__PURE__ */ __name(() => json({ error: "\u8ACB\u5148\u586B\u5B8C\u4EBA\u54E1\u8CC7\u6599\u624D\u80FD\u6253\u5361", needProfile: true }, 428), "NEED_PF");
 var baseName = /* @__PURE__ */ __name((n) => String(n || "").replace(/\(.*\)$/, ""), "baseName");
@@ -8157,9 +8179,13 @@ async function profileForm(env, emp) {
   const hs = emp.site_id ? await DB.prepare("SELECT name FROM sites WHERE id = ?").bind(emp.site_id).first() : null;
   const sites = (await DB.prepare("SELECT name FROM sites WHERE active = 1 ORDER BY name").all()).results.map((r) => r.name);
   const depts = (await DB.prepare("SELECT DISTINCT dept_name AS n FROM staff WHERE active = 1 AND dept_name IS NOT NULL AND dept_name <> '' ORDER BY dept_name").all()).results.map((r) => r.n);
-  const needId = !await DB.prepare("SELECT 1 FROM idv WHERE name = ? AND full = 1").bind(baseName(emp.name)).first();
+  const pcfg = await profileCfg(DB), pass = pcfg.mode === "pass";
+  /* 後台自己加的填寫欄位（陳軒朋 12/08）：存在 profile_extra，不擋人 */
+  let ex = [];
+  if (pcfg.fields.length) { await DB.prepare("CREATE TABLE IF NOT EXISTS profile_extra (emp_id INTEGER NOT NULL, label TEXT NOT NULL, v TEXT, updated_ms INTEGER, PRIMARY KEY (emp_id, label))").run(); ex = (await DB.prepare("SELECT label, v FROM profile_extra WHERE emp_id = ?").bind(emp.id).all()).results; }
+  const exBy = new Map(ex.map((r) => [r.label, r.v || ""]));
   return {
-    needId,
+    needId: false, pass, extra: pcfg.fields.map((l) => ({ label: l, value: exBy.get(l) || "" })),
     dept: p.dept || st.dept_name || "",
     title: p.title || st.title || "",
     phone: p.phone || "",
@@ -8315,55 +8341,50 @@ async function apiProfile(req, env) {
   for (const [k, n] of Object.entries(PROFILE_FIELDS))
     v[k] = String(b[k] == null ? "" : b[k]).trim().replace(/\s+/g, " ").slice(0, n);
   v.phone = v.phone.replace(/[^\d+#-]/g, "");
-  const miss = [];
-  if (!v.title)
-    miss.push("\u8077\u4F4D");
-  if (!v.site && !v.dept)
-    miss.push("\u6848\u5834\u6216\u90E8\u8655");
-  if (miss.length)
-    return json({ error: "\u8ACB\u586B\u5BEB\uFF1A" + miss.join("\u3001") }, 400);
-  const hire = String(b.hireDate || ""), al = b.alUsed === "" || b.alUsed == null ? NaN : Number(b.alUsed);
-  if (hire && (!DATE_RE.test(hire) || hire < "1960-01-01" || hire > twDate(Date.now() + 31 * 864e5)))
-    return json({ error: "\u8ACB\u586B\u6B63\u78BA\u7684\u5165\u8077\u65E5" }, 400);
-  if (b.alUsed !== "" && b.alUsed != null && (!Number.isFinite(al) || al < 0 || al > 60 || Math.round(al * 2) !== al * 2))
-    return json({ error: "\u8ACB\u586B\u672C\u5E74\u5EA6\u5DF2\u4F11\u7279\u4F11\u5929\u6578\uFF08\u6C92\u4F11\u904E\u586B 0\uFF0C\u53EF\u586B\u534A\u5929\u5982 1.5\uFF09" }, 400);
-  if (false)
-    return json({ error: "\u8ACB\u52FE\u9078\u300C\u4EE5\u4E0A\u8CC7\u6599\u7686\u771F\u5BE6\u586B\u5BEB\u300D" }, 400);
-  if (v.address && v.address.length < 6)
-    return json({ error: "\u901A\u8A0A\u5730\u5740\u8ACB\u586B\u5B8C\u6574\uFF08\u7E23\u5E02\u3001\u8DEF\u540D\u3001\u9580\u724C\uFF09" }, 400);
-  if (v.phone && !/^(09\d{8}|\+?\d[\d#-]{6,18})$/.test(v.phone))
-    return json({ error: "\u624B\u6A5F\u865F\u78BC\u683C\u5F0F\u4E0D\u5C0D\uFF08\u4F8B\uFF1A0912345678\uFF09" }, 400);
-  if (v.email && !/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(v.email))
-    return json({ error: "Email \u683C\u5F0F\u4E0D\u5C0D" }, 400);
-  const payType = ["\u6708\u85AA", "\u65E5\u85AA", "\u6642\u85AA"].includes(b.payType) ? b.payType : null;
-  const money = /* @__PURE__ */ __name((x, max) => {
-    if (x == null || x === "")
-      return null;
-    const n = Math.round(Number(String(x).replace(/[,，\s元]/g, "")));
-    return Number.isFinite(n) && n > 0 && n <= max ? n : NaN;
-  }, "money");
-  const pay = money(b.payAmount, 1e6), lab = money(b.laborIns, 2e5), hea = money(b.healthIns, 5e5);
-  if ([pay, lab, hea].some((n) => Number.isNaN(n)))
-    return json({ error: "\u91D1\u984D\u8ACB\u586B\u6578\u5B57\uFF08\u4E0D\u77E5\u9053\u53EF\u4EE5\u7A7A\u767D\uFF09" }, 400);
-  const DB = env.DB, now = Date.now();
-  const nm = baseName(emp.name), idNo = normId(b.idNo);
-  const hasFull = await DB.prepare("SELECT 1 FROM idv WHERE name = ? AND full = 1").bind(nm).first();
-  const listed = hasFull ? [1] : [];
-  if (!hasFull) {
-    if (!validId(idNo))
-      return json({ error: "\u8ACB\u586B\u6B63\u78BA\u7684\u5B8C\u6574\u8EAB\u5206\u8B49\u5B57\u865F\uFF08\u4F8B\uFF1AA123456789\uFF09" }, 400);
-    const m = await matchId(env, nm, idNo);
-    if (m.match === false)
-      return json({ error: "\u8EAB\u5206\u8B49\u5B57\u865F\u8DDF\u4E4B\u524D\u767B\u8A18\u7684\u5C0D\u4E0D\u4E0A\uFF0C\u8ACB\u78BA\u8A8D\u6216\u806F\u7D61\u7BA1\u7406\u54E1" }, 400);
-    if (m.none)
-      await DB.prepare("INSERT OR IGNORE INTO idv (name, h, src, full) VALUES (?, ?, 'self', 1)").bind(nm, m.hf).run();
-  }
-  await DB.prepare("INSERT INTO profile_log (emp_id, ms, data) VALUES (?, ?, ?)").bind(emp.id, now, JSON.stringify({ ...v, hire, al, truthful: true, payType, pay, lab, hea, idSaved: !listed.length })).run();
+  const DB = env.DB, now = Date.now(), pass = (await profileCfg(DB)).mode === "pass", note = [];
+  /* 放行模式：不擋人，有問題的欄位記下來通知管理處；格式不對的值原樣留在填寫紀錄（profile_log） */
+  const bad = (msg, why) => { if (!pass) return json({ error: msg }, 400); note.push(why); return null; };
+  let r0;
+  if (!v.title && (r0 = bad("請填寫：職位", "沒填職位"))) return r0;
+  if (!v.site && !v.dept && (r0 = bad("請填寫：案場或部處", "沒填案場或部處"))) return r0;
+  let hire = String(b.hireDate || ""), al = b.alUsed === "" || b.alUsed == null ? NaN : Number(b.alUsed);
+  if (hire && (!DATE_RE.test(hire) || hire < "1960-01-01" || hire > twDate(Date.now() + 31 * 864e5))) { if ((r0 = bad("請填正確的入職日", "入職日格式不對：" + hire))) return r0; hire = ""; }
+  if (b.alUsed !== "" && b.alUsed != null && (!Number.isFinite(al) || al < 0 || al > 60 || Math.round(al * 2) !== al * 2)) { if ((r0 = bad("請填本年度已休特休天數（沒休過填 0，可填半天如 1.5）", "特休天數不對：" + b.alUsed))) return r0; al = NaN; }
+  if (v.address && v.address.length < 6 && (r0 = bad("通訊地址請填完整（縣市、路名、門牌）", "地址不完整：" + v.address))) return r0;
+  if (v.phone && !/^(09\d{8}|\+?\d[\d#-]{6,18})$/.test(v.phone) && (r0 = bad("手機號碼格式不對（例：0912345678）", "手機格式不對：" + v.phone))) return r0;
+  if (v.email && !/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(v.email) && (r0 = bad("Email 格式不對", "Email 格式不對：" + v.email))) return r0;
+  const payType = ["月薪", "日薪", "時薪"].includes(b.payType) ? b.payType : null;
+  const money = (x, max) => { if (x == null || x === "") return null; const n = Math.round(Number(String(x).replace(/[,，\s元]/g, ""))); return Number.isFinite(n) && n > 0 && n <= max ? n : NaN; };
+  let pay = money(b.payAmount, 1e6), lab = money(b.laborIns, 2e5), hea = money(b.healthIns, 5e5);
+  if ([pay, lab, hea].some((n) => Number.isNaN(n))) { if ((r0 = bad("金額請填數字（不知道可以空白）", "金額格式不對：" + [b.payAmount, b.laborIns, b.healthIns].filter(Boolean).join("／")))) return r0; [pay, lab, hea] = [pay, lab, hea].map((n) => Number.isNaN(n) ? null : n); }
+  /* 不一樣的資料留兩份（陳軒朋 12/08）：舊資料整份存進填寫紀錄，新資料寫入；兩份都看得到 */
+  const prev = await DB.prepare("SELECT dept, title, phone, email, site, address, hire_date, al_used, pay_type, pay_amount, labor_ins, health_ins FROM profiles WHERE emp_id = ?").bind(emp.id).first();
+  const nowV = { dept: v.dept, title: v.title, phone: v.phone, email: v.email || null, site: v.site, address: v.address, hire_date: hire || null, al_used: Number.isFinite(al) ? al : null, pay_type: payType, pay_amount: pay, labor_ins: lab, health_ins: hea };
+  const diff = prev ? Object.keys(nowV).filter((k) => prev[k] != null && prev[k] !== "" && String(prev[k]) !== String(nowV[k] == null ? "" : nowV[k])).map((k) => k + "：" + prev[k] + " → " + (nowV[k] == null ? "（空白）" : nowV[k])) : [];
+  if (prev && diff.length) await DB.prepare("INSERT INTO profile_log (emp_id, ms, data) VALUES (?, ?, ?)").bind(emp.id, now - 1, JSON.stringify({ prev: true, ...prev })).run();
+  const logMain = { ...v, hire, al, truthful: true, payType, pay, lab, hea, raw: note.length ? { hireDate: b.hireDate, alUsed: b.alUsed, payAmount: b.payAmount, laborIns: b.laborIns, healthIns: b.healthIns } : void 0, notes: note.length ? note : void 0 };
+  const logId = (await DB.prepare("INSERT INTO profile_log (emp_id, ms, data) VALUES (?, ?, ?) RETURNING id").bind(emp.id, now, JSON.stringify(logMain)).first() || {}).id;
+  if (note.length || diff.length)
+    await DB.prepare("INSERT INTO admin_notices (ms, title, body, to_emp_nos, source, read_json) VALUES (?, ?, ?, 'Q103', ?, '{}')").bind(now, "人員資料" + (note.length ? "有缺／格式不對（照放行）" : "有變更") + "：" + emp.name, (note.length ? "照放行，原本填的內容留在填寫紀錄：\n" + note.join("\n") + "\n" : "") + (diff.length ? "跟之前填的不一樣（舊、新兩份都留著）：\n" + diff.join("\n") : ""), "人員資料#" + emp.id + "#" + now).run().catch(() => {});
   await DB.prepare(`INSERT INTO profiles (emp_id, dept, title, phone, email, site, address, hire_date, al_used, truthful_ms, pay_type, pay_amount, labor_ins, health_ins, updated_ms) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
     ON CONFLICT(emp_id) DO UPDATE SET dept = excluded.dept, title = excluded.title, phone = excluded.phone, email = excluded.email, site = excluded.site, address = excluded.address, hire_date = excluded.hire_date, al_used = excluded.al_used, truthful_ms = excluded.truthful_ms,
       pay_type = excluded.pay_type, pay_amount = excluded.pay_amount, labor_ins = excluded.labor_ins, health_ins = excluded.health_ins, updated_ms = excluded.updated_ms`).bind(emp.id, v.dept, v.title, v.phone, v.email || null, v.site, v.address, hire || null, Number.isFinite(al) ? al : null, now, payType, pay, lab, hea, now).run();
   const s = await DB.prepare("SELECT id FROM sites WHERE name = ? AND active = 1").bind(v.site).first();
   await DB.prepare("UPDATE employees SET need_profile = 0, site_id = COALESCE(site_id, ?) WHERE id = ?").bind(s ? s.id : null, emp.id).run();
+  /* 後台自訂欄位：照收不擋；跟之前填的不一樣就兩份都留（舊的在填寫紀錄），只註明 */
+  const pcfg2 = await profileCfg(DB), exIn = b.extra && typeof b.extra === "object" ? b.extra : {}, exDiff = [], exVals = {};
+  if (pcfg2.fields.length) {
+    await DB.prepare("CREATE TABLE IF NOT EXISTS profile_extra (emp_id INTEGER NOT NULL, label TEXT NOT NULL, v TEXT, updated_ms INTEGER, PRIMARY KEY (emp_id, label))").run();
+    for (const l of pcfg2.fields) {
+      const nv = String(exIn[l] == null ? "" : exIn[l]).trim().slice(0, 200); exVals[l] = nv;
+      const old = await DB.prepare("SELECT v FROM profile_extra WHERE emp_id = ? AND label = ?").bind(emp.id, l).first();
+      if (old && old.v && old.v !== nv) exDiff.push(l + "：" + old.v + " → " + (nv || "（空白）"));
+      await DB.prepare("INSERT INTO profile_extra (emp_id, label, v, updated_ms) VALUES (?, ?, ?, ?) ON CONFLICT(emp_id, label) DO UPDATE SET v = excluded.v, updated_ms = excluded.updated_ms").bind(emp.id, l, nv, now).run();
+    }
+    if (logId) await DB.prepare("UPDATE profile_log SET data = ? WHERE id = ?").bind(JSON.stringify({ ...logMain, extra: exVals, extraPrev: exDiff.length ? exDiff : void 0 }), logId).run();
+    if (exDiff.length)
+      await DB.prepare("INSERT INTO admin_notices (ms, title, body, to_emp_nos, source, read_json) VALUES (?, ?, ?, 'Q103', ?, '{}')").bind(now, "人員資料有變更：" + emp.name, "自訂欄位跟之前填的不一樣（照放行，舊、新兩份都留著）：\n" + exDiff.join("\n"), "人員資料自訂#" + emp.id + "#" + now).run().catch(() => {});
+  }
   await audit(env, emp.name, "\u586B\u5BEB\u57FA\u672C\u8CC7\u6599", v.dept + "\uFF0F" + v.title + "\uFF0F" + v.site);
   const hrNo = String(emp.emp_no || "").trim() ? "" : await empNoFromHr(env, emp);
   if (hrNo)
@@ -9125,6 +9146,7 @@ var ADMIN_ACTION = {
   "/org": "修改部門架構",
   "/bind-cfg": "修改員工登入方式",
   "/punch-confirm": "修改打卡前確認",
+  "/profile-cfg": "修改人員資料填寫",
   "/duty-rules": "修改工時規則",
   "/fix-reset": "重置補卡額度",
   "/requests/manual": "後台手動補卡",
@@ -10120,6 +10142,13 @@ async function adminRoutes(req, env, url, p, M, DB, b) {
   }
   if (p === "/bind-cfg" && M === "GET")
     return json(await bindCfg(DB));
+  if (p === "/profile-cfg" && M === "GET")
+    return json(await profileCfg(DB));
+  if (p === "/profile-cfg" && M === "POST") {
+    const v = { mode: b.mode === "block" ? "block" : "pass", fields: (Array.isArray(b.fields) ? b.fields : String(b.fields || "").split(/[\n,，、]/)).map((f) => String(f).trim().slice(0, 20)).filter(Boolean).filter((f, i, a) => a.indexOf(f) === i).slice(0, 20) };
+    await DB.prepare("INSERT OR REPLACE INTO settings (k, v) VALUES ('profile_cfg', ?)").bind(JSON.stringify(v)).run();
+    return json({ ok: true, cfg: v });
+  }
   if (p === "/punch-confirm" && M === "GET")
     return json({ on: await punchConfirmOn(DB) });
   if (p === "/punch-confirm" && M === "POST") {
