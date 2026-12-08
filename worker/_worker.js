@@ -1942,7 +1942,7 @@ var ADMIN_HTML = `<!DOCTYPE html>
         <p class="muted" style="margin:6px 0">原本寫死在程式裡的規則都在這裡改；改完按儲存，下一次計算就照新規則。工時、補休、夜間加班、報班、加退保、登入、人員資料的規則在各自頁面。</p>
         <div class="row"><label>遲到／早退：幾分鐘內只提醒<input type="number" id="rgWm" style="width:64px"></label><label>每月前幾次只提醒<input type="number" id="rgWt" style="width:64px"></label><label>從哪天開始算<input type="date" id="rgRf"></label></div>
         <div class="row"><label>補卡每月幾次<input type="number" id="rgFl" style="width:64px"></label><label>補卡次數從哪天的卡開始算<input type="date" id="rgFf"></label></div>
-        <div class="row"><label>打卡後幾秒內不能改成另一種卡<input type="number" id="rgPl" style="width:70px"></label></div>
+        <div class="row"><label>打卡後幾秒內不能改成另一種卡<input type="number" id="rgPl" style="width:70px"></label><label>請假（非整天）最小單位<input type="number" step="0.5" id="rgLu" style="width:60px"> 小時（1＝只能請整數小時，0＝不限）</label></div>
         <div class="row"><label style="flex:1">幹部判定：職稱含<input id="rgSt" style="width:100%"></label></div>
         <div class="row"><label style="flex:1">幹部判定：部門含<input id="rgSd" style="width:100%"></label></div>
         <div class="row" style="align-items:flex-start"><label style="flex:1">員編規則（一行一條：字首=職稱關鍵字，由上往下比對）<textarea id="rgNr" rows="6" style="width:100%"></textarea></label></div>
@@ -2673,7 +2673,8 @@ var ADMIN_HTML = `<!DOCTYPE html>
     $('pcWkL').style.display = $('pcRestL').style.display = t === 'm' && (c.monthMode || 'week') === 'week' ? '' : 'none';
     if ($('pcEt').value === 'ft') ln.push('正班（非 PT、非 §84-1 人員）：照月薪制算，沒有日薪問題；一般工時每日正常 8 小時、每週 40 小時（§30），月薪已含例假、休息日工資。');
     if ($('pcNoK').checked && !ftM) ln.push('沒有書面契約：依後台規則視為' + ({ m: '月薪', d: '日薪', h: '時薪' })[t] + '制計算；應補訂書面勞動契約（施行細則 §7 工資的議定、計算、給付方式要約定）。');
-    var PR = (c.prop || { dayWork: 8, halfOn: false, halfFrom: 4, halfTo: 4.5 }), absH = +$('pcAbsH').value || 0, hDay = 0, hNote = '';
+    var PR = (c.prop || { dayWork: 8, halfOn: false, halfFrom: 4, halfTo: 4.5 }), absH = +$('pcAbsH').value || 0, hDay = 0, hNote = '', LU = c.leaveUnitH == null ? 1 : +c.leaveUnitH;
+    if (LU > 0 && absH > 0 && Math.abs(absH / LU - Math.round(absH / LU)) > 1e-9) { var ah0 = absH; absH = Math.ceil(absH / LU) * LU; ln.push('⚠️ 請假以 ' + LU + ' 小時為單位，' + ah0 + ' 小時不能請，這裡先以 ' + absH + ' 小時試算'); }
     if (absH > 0) { var dw0 = +PR.dayWork || 8, full = Math.floor(absH / dw0), rem = Math.round((absH - full * dw0) * 100) / 100; if (rem === 0) { hDay = full; hNote = absH + ' 小時＝' + full + ' 天'; } else if (PR.halfOn && rem >= +PR.halfFrom && rem <= +PR.halfTo) { hDay = full + 0.5; hNote = absH + ' 小時＝' + (full ? full + ' 天＋' : '') + '半天（' + PR.halfFrom + '～' + PR.halfTo + ' 小時算半天）'; } else { hDay = full + rem / dw0; hNote = absH + ' 小時＝' + (full ? full + ' 天＋' : '') + rem + ' 小時按小時扣'; } }
     if (t === 'm') { var abs = (+$('pcAbs').value || 0) + hDay, calD = Math.max(0, days - abs), pd = calD, wf = +c.weekFull || 5, wr = c.weekRest == null ? 2 : +c.weekRest;
       var rt = $('pcRest').value, ro = rt === 'roster', byHire = ro && (c.rosterStart || 'hire') === 'hire', wk = [], d0 = new Date(f + 'T00:00:00Z'), d1 = new Date(to + 'T00:00:00Z'), n0 = 0; for (var x = new Date(d0); x <= d1; x = new Date(+x + 864e5), n0++) { var dw = (x.getUTCDay() + 6) % 7, nw = byHire ? n0 % 7 === 0 : (!wk.length || dw === 0); if (nw) wk.push({ s: x.toISOString().slice(5, 10), e: '', cal: 0, wd: 0 }); var cw = wk[wk.length - 1]; cw.e = x.toISOString().slice(5, 10); cw.cal++; if (!ro && dw < 5) cw.wd++; }
@@ -3754,7 +3755,7 @@ var ADMIN_HTML = `<!DOCTYPE html>
     this.value = '';
   };
   /* 工時規則編輯（陳軒朋 12/08：規則寫在後台，可以修改編輯） */
-  var RGF = [['rgWm', 'warnMin', 1], ['rgWt', 'warnTimes', 1], ['rgRf', 'ruleFrom'], ['rgFl', 'fixLimit', 1], ['rgFf', 'fixFrom'], ['rgPl', 'punchLockSec', 1], ['rgSt', 'supTitles'], ['rgSd', 'supDepts'], ['rgNr', 'noRules']];
+  var RGF = [['rgWm', 'warnMin', 1], ['rgWt', 'warnTimes', 1], ['rgRf', 'ruleFrom'], ['rgFl', 'fixLimit', 1], ['rgFf', 'fixFrom'], ['rgPl', 'punchLockSec', 1], ['rgLu', 'leaveUnitH', 1], ['rgSt', 'supTitles'], ['rgSd', 'supDepts'], ['rgNr', 'noRules']];
   function rgFill(c) { RGF.forEach(function (f) { $(f[0]).value = c[f[1]] == null ? '' : c[f[1]]; }); }
   function rgLoad() { api('/rules-cfg').then(function (d) { RG_DEF = d.def; rgFill(d.cfg); }).catch(err('rgMsg')); }
   var RG_DEF = null;
@@ -6539,7 +6540,7 @@ async function lawCheck(env, month) {
 __name(lawCheck, "lawCheck");
 var RULE_FROM = "2026-12-07", WARN_MIN = 15, WARN_TIMES = 3, PUNCH_LOCK_SEC = 20;
 /* 其他規則（陳軒朋 12/08「所有規則後台可編輯」）：settings.rules_cfg，後台「出勤月結 → 其他規則（可編輯）」改；每次請求讀一次（60 秒快取） */
-var RULES_DEF = { ruleFrom: "2026-12-07", warnMin: 15, warnTimes: 3, fixLimit: 3, fixFrom: "2026-12-08", punchLockSec: 20, supTitles: "副總|經理|協理|襄理|督導|副理|幹部|主任|主管|處長|總經理|營運長|技術長|管理長", supDepts: "幹部|內勤|後勤|總管理處|財務|稽核|行政|人資|董事長", noRules: "ccx=秘書|財秘|行秘\ncct=總幹事|社區經理\nw=機動\nt=夜班|安管\nq=總公司|內勤|協理|幹部|經理|副理|襄理|行政|督導|會計|人資|助理|專員|主任|處長|副總|課長|組長|主管\nx=日班|保全|管理員|特勤|警衛|門禁" };
+var RULES_DEF = { leaveUnitH: 1, ruleFrom: "2026-12-07", warnMin: 15, warnTimes: 3, fixLimit: 3, fixFrom: "2026-12-08", punchLockSec: 20, supTitles: "副總|經理|協理|襄理|督導|副理|幹部|主任|主管|處長|總經理|營運長|技術長|管理長", supDepts: "幹部|內勤|後勤|總管理處|財務|稽核|行政|人資|董事長", noRules: "ccx=秘書|財秘|行秘\ncct=總幹事|社區經理\nw=機動\nt=夜班|安管\nq=總公司|內勤|協理|幹部|經理|副理|襄理|行政|督導|會計|人資|助理|專員|主任|處長|副總|課長|組長|主管\nx=日班|保全|管理員|特勤|警衛|門禁" };
 var rulesCache = { ms: 0, v: null };
 async function loadRules(DB, force) {
   if (!force && rulesCache.v && Date.now() - rulesCache.ms < 6e4) return rulesCache.v;
@@ -7189,6 +7190,10 @@ async function apiRequest(req, env) {
         return json({ error: "\u8ACB\u9078\u6B63\u78BA\u7684\u8ACB\u5047\u6642\u6BB5" }, 400);
       t1 = b.time;
       t2 = b.time_to;
+      /* 請假最小單位（陳軒朋 12/09，rules_cfg.leaveUnitH，預設 1 小時＝只能請整數小時） */
+      const lu = Number((await loadRules(DB)).leaveUnitH) || 0, mins = (+t2.slice(0, 2) * 60 + +t2.slice(3, 5)) - (+t1.slice(0, 2) * 60 + +t1.slice(3, 5));
+      if (lu > 0 && mins % Math.round(lu * 60) !== 0)
+        return json({ error: "請假以 " + lu + " 小時為單位，請選" + (lu === 1 ? "整數小時" : lu + " 小時的倍數") + "（目前 " + Math.floor(mins / 60) + " 小時 " + (mins % 60) + " 分）" }, 400);
     }
     await DB.prepare(`INSERT INTO requests (emp_id, kind, date, date_to, time, time_to, leave_type, reason, lat, lng, acc, created_ms) VALUES (?, 'leave', ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`).bind(emp.id, b.date, to, t1, t2, type, reason || null, ...loc, Date.now()).run();
   } else if (b.kind === "out") {
@@ -10970,7 +10975,7 @@ async function adminRoutes(req, env, url, p, M, DB, b) {
     if (M === "POST") { if (!b.name || !b.from || !b.to) return json({ error: "資料不完整" }, 400); const d = JSON.stringify(b).slice(0, 6000); await DB.prepare("INSERT INTO pay_calc (ms, name, data, by) VALUES (?, ?, ?, ?)").bind(Date.now(), String(b.name).slice(0, 40), d, "管理員").run(); return json({ ok: true }); }
   }
   if (p === "/law-cfg" && M === "GET")
-    return json({ cfg: { ...(await lawCfg(DB)), prop: (await dutyRules(DB)).prop }, def: LAW_DEF });
+    return json({ cfg: { ...(await lawCfg(DB)), prop: (await dutyRules(DB)).prop, leaveUnitH: (await loadRules(DB)).leaveUnitH }, def: LAW_DEF });
   if (p === "/law-cfg" && M === "POST") {
     const v = {}; for (const k of Object.keys(LAW_DEF)) if (b[k] != null) v[k] = b[k];
     if (v.minWage && !(Array.isArray(v.minWage) && v.minWage.every((w) => /^\d{4}-\d{2}-\d{2}$/.test(w.from) && +w.month > 0 && +w.hour > 0))) return json({ error: "最低工資格式不對" }, 400);
