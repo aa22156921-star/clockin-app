@@ -615,7 +615,7 @@ if (/\\bLine\\//i.test(navigator.userAgent) && location.search.indexOf('openExte
         $('rpGo').disabled = false;
         if (!r.ok) { m.className = 'msg big err'; m.textContent = r.error || '\u5831\u73ED\u5931\u6557\uFF0C\u8ACB\u518D\u6309\u4E00\u6B21'; return; }
         rpDone.unshift({ time: r.time, type: b.type, place: b.place || '\uFF08\u672A\u586B\u5730\u9EDE\uFF09', at: r.at }); rpDraw();
-        m.className = 'msg big'; m.textContent = '\u5DF2\u5831\u73ED \u2713 ' + r.time + '\u3000\u4F4D\u7F6E\uFF1A' + r.at; if (r.otAsk) otAskShow(r.otAsk);
+        m.className = 'msg big'; m.textContent = '\u5DF2\u5831\u73ED \u2713 ' + r.time + '\u3000\u4F4D\u7F6E\uFF1A' + r.at; if (r.verdict === 'rejected') { m.className = 'msg big err'; m.textContent = '報班不通過：' + (r.why || '定位跟描述對不上'); } else if (r.verdict === 'check') m.textContent += '（' + (r.why || '待審核') + '）'; if (r.otAsk) otAskShow(r.otAsk);
       });
     }).catch(function () { $('rpGo').disabled = false; m.className = 'msg big err'; m.textContent = '\u7DB2\u8DEF\u932F\u8AA4\uFF0C\u8ACB\u518D\u6309\u4E00\u6B21'; });
   };
@@ -2050,6 +2050,15 @@ var ADMIN_HTML = `<!DOCTYPE html>
           <textarea id="pfFields" rows="3" style="flex:1;min-width:200px" placeholder="一行一個欄位名稱，例：&#10;緊急聯絡人&#10;緊急聯絡電話"></textarea></div>
         <p class="muted" style="margin:4px 0 0">自訂欄位都不是必填，同仁怎麼填都照收。</p>
         <div class="row" style="margin-top:10px"><button class="primary" id="pfcSave">儲存</button><span class="muted" id="pfcMsg"></span></div>
+      </div>
+      <div class="card">
+        <h2>報班判斷規則</h2>
+        <p class="muted" style="margin-top:0">有定位、地點描述對得上就直接通過。對得上＝定位在描述的案場、描述的案場在定位附近，或定位所在的區（例：板橋）寫在描述裡；有沒有外出申請都一樣。報班送出後不能修改。</p>
+        <div class="row"><label>描述的案場在定位幾公里內算對得上<input type="number" step="0.5" id="rrKm" style="width:64px"></label><label style="flex-direction:row;align-items:center;gap:4px"><input type="checkbox" id="rrDist"> 定位所在的區寫在描述裡也算</label></div>
+        <div class="row"><b style="min-width:120px">有定位、描述對不上</b><label style="flex-direction:row;gap:4px"><input type="radio" name="rrMis" value="reject"> 不通過</label><label style="flex-direction:row;gap:4px"><input type="radio" name="rrMis" value="check"> 待審核</label></div>
+        <div class="row"><b style="min-width:120px">有描述、沒定位</b><label style="flex-direction:row;gap:4px"><input type="radio" name="rrNp" value="check"> 待審核</label><label style="flex-direction:row;gap:4px"><input type="radio" name="rrNp" value="block"> 不能報班</label></div>
+        <div class="row"><b style="min-width:120px">沒定位、沒描述</b><label style="flex-direction:row;gap:4px"><input type="radio" name="rrNn" value="block"> 不能報班</label><label style="flex-direction:row;gap:4px"><input type="radio" name="rrNn" value="check"> 待審核</label></div>
+        <div class="row" style="margin-top:8px"><button class="primary" id="rrSave">儲存</button><span class="muted" id="rrMsg"></span></div>
       </div>
       <div class="card">
         <h2>顯示提醒（發給個人）</h2>
@@ -3607,6 +3616,8 @@ var ADMIN_HTML = `<!DOCTYPE html>
       d.rows.forEach(function (r) { var tr = el('tr'); [r.name, r.emp_no || '', r.cat === 'guard' ? '保全' : '物業', r.ms ? new Date(r.ms + 8 * 36e5).toISOString().slice(0, 16).replace('T', ' ') : ''].forEach(function (x) { tr.appendChild(el('td', x)); }); tb.appendChild(tr); });
     }).catch(err('erMsg')); }
   $('erSave').onclick = function () { api('/emp-rule', { name: $('erName').value, cat: $('erCat').value }).then(function (d) { msg('erMsg', d.name + '：' + (d.cat === 'guard' ? '保全' : '物業') + (d.auto ? '（自動）' : ''), 'ok'); erLoad(); clLoad(); }).catch(err('erMsg')); };
+  function rrLoad() { api('/rep-rule').then(function (d) { $('rrKm').value = d.distKm; $('rrDist').checked = d.district !== false; [['rrMis', d.mismatch], ['rrNp', d.noPosDesc], ['rrNn', d.noPosNoDesc]].forEach(function (x) { [].forEach.call(document.querySelectorAll('input[name=' + x[0] + ']'), function (i) { i.checked = i.value === x[1]; }); }); }).catch(err('rrMsg')); }
+  $('rrSave').onclick = function () { var pk = function (n) { var x = document.querySelector('input[name=' + n + ']:checked'); return x ? x.value : ''; }; api('/rep-rule', { distKm: +$('rrKm').value, district: $('rrDist').checked, mismatch: pk('rrMis'), noPosDesc: pk('rrNp'), noPosNoDesc: pk('rrNn') }).then(function () { msg('rrMsg', '已儲存，下一筆報班就照新規則', 'ok'); }).catch(err('rrMsg')); };
   function tpLoad() { api('/tips').then(function (d) { var tb = $('tpBody'); tb.innerHTML = '';
       if (!d.rows.length) { var tr0 = el('tr'); var c0 = el('td', '還沒有發過', 'muted'); c0.colSpan = 5; tr0.appendChild(c0); tb.appendChild(tr0); }
       d.rows.forEach(function (r) { var tr = el('tr'); [r.at, r.name, r.lines.join('／'), r.shown + '／' + r.times + (r.until ? '（到 ' + r.until + '）' : '')].forEach(function (x) { tr.appendChild(el('td', x)); });
@@ -3650,7 +3661,7 @@ var ADMIN_HTML = `<!DOCTYPE html>
   loaders.emp = function () {
     bcLoad();
     api('/punch-confirm').then(function (d) { $('pcOn').checked = !!d.on; }).catch(function () {});
-    clLoad(); erLoad(); exLoad(); tpLoad(); soLoad();
+    clLoad(); erLoad(); exLoad(); tpLoad(); soLoad(); rrLoad();
     api('/profile-cfg').then(function (d) { [].forEach.call(document.querySelectorAll('input[name=pfMode]'), function (x) { x.checked = x.value === d.mode; }); $('pfFields').value = (d.fields || []).join('\\n'); }).catch(function () {});
     idvCount();
     apkStatus();
@@ -5216,6 +5227,8 @@ function repCounts(r, sites) {
     return true;
   if (r.verdict === "rejected")
     return false;
+  if (r.verdict === "ok")
+    return true;
   if (r.gps_site)
     return true;
   return r.lat != null && !(r.acc > 1e3) && !!matchSite(sites, r.lat, r.lng).at;
@@ -8241,6 +8254,24 @@ async function reverseAddr(lat, lng) {
   }
 }
 __name(reverseAddr, "reverseAddr");
+/* 報班判斷規則（陳軒朋 12/08，後台可改 settings.rep_rule）：
+   有定位＋地點描述對得上 → 通過；有描述沒定位 → 待審核；有定位但描述完全對不上 → 不通過；沒定位又沒描述 → 不能報班。
+   對得上：定位在描述的案場、描述的案場在定位 distKm 公里內、或定位地址的區（例：板橋）出現在描述裡。報班送出後不能修改 */
+async function repRule(DB) {
+  try { const r = await DB.prepare("SELECT v FROM settings WHERE k = 'rep_rule'").first(); const x = r && r.v ? JSON.parse(r.v) : {};
+    return { distKm: Number(x.distKm) > 0 ? Math.min(50, +x.distKm) : 3, district: x.district !== false, mismatch: x.mismatch === "check" ? "check" : "reject", noPosDesc: x.noPosDesc === "block" ? "block" : "check", noPosNoDesc: x.noPosNoDesc === "check" ? "check" : "block" };
+  } catch (e) { return { distKm: 3, district: true, mismatch: "reject", noPosDesc: "check", noPosNoDesc: "block" }; }
+}
+__name(repRule, "repRule");
+function repDescMatch(place, gpsSite, addr, lat, lng, sites, RR) {
+  const pn = siteNorm(place);
+  if (!pn) return { ok: !!gpsSite, why: gpsSite ? "定位在 " + gpsSite : "" };
+  if (gpsSite) { const gn = siteNorm(gpsSite); if (gn && (gn.includes(pn) || pn.includes(gn))) return { ok: true, why: "定位在 " + gpsSite + "，與描述相符" }; }
+  if (lat != null) for (const st of sites) { const sn = siteNorm(st.name); if (sn && sn.length >= 2 && (pn.includes(sn) || sn.includes(pn))) { const d = distanceM(st.lat, st.lng, lat, lng); if (d <= RR.distKm * 1e3) return { ok: true, why: "描述的「" + st.name + "」在定位 " + (d / 1e3).toFixed(1) + " 公里內" }; } }
+  if (RR.district && addr) { for (const mm of String(addr).matchAll(/([^\s\d市縣]{2,3})(區|鄉|鎮)/g)) if (String(place).includes(mm[1])) return { ok: true, why: "定位在" + mm[1] + mm[2] + "，與描述相符" }; }
+  return { ok: false, why: "定位" + (gpsSite ? "在 " + gpsSite : addr ? "在 " + addr : "") + "，跟描述「" + place + "」對不上" };
+}
+__name(repDescMatch, "repDescMatch");
 async function apiReport(req, env) {
   const emp = await currentEmployee(req, env);
   if (!emp || !emp.active)
@@ -8258,13 +8289,19 @@ async function apiReport(req, env) {
   const m = hasPos ? matchSite(sites, b.lat, b.lng) : { at: null }, gpsSite = m.at ? m.at.name : null;
   const geo = null, addr = hasPos ? await reverseAddr(b.lat, b.lng) : null;
   const okSite = gpsSite && !(isNum(b.acc) && b.acc > 1e3);
-  const dist = null, verdict = okSite ? "ok" : "check";
+  const RR = await repRule(DB);
+  if (!hasPos && !place && RR.noPosNoDesc === "block") return json({ error: "沒有定位也沒有寫地點，不能報班。請開定位，或寫清楚在哪裡、做什麼" }, 400);
+  if (!hasPos && place && RR.noPosDesc === "block") return json({ error: "沒有定位不能報班，請開啟定位再送" }, 400);
+  const dm = hasPos ? repDescMatch(place, okSite ? gpsSite : null, addr, b.lat, b.lng, sites, RR) : { ok: false, why: "沒有定位，待管理處審核" };
+  /* 人在某個案場、只是描述寫別的 → 不算「完全不合」，送審核；不在任何案場又對不上才不通過 */
+  const dist = null, verdict = hasPos ? (dm.ok ? "ok" : RR.mismatch === "reject" && !okSite ? "rejected" : "check") : "check";
   const vt = (hasPos ? "GPS\uFF1A" + (gpsSite || addr || b.lat.toFixed(5) + ", " + b.lng.toFixed(5)) + (isNum(b.acc) ? "\uFF08\u8AA4\u5DEE\u7D04 " + Math.round(b.acc) + " \u516C\u5C3A\uFF09" : "") : "\u6C92\u6709\u5B9A\u4F4D\uFF08\u624B\u6A5F\u672A\u958B\u5B9A\u4F4D\uFF09") + (okSite ? "" : "\uFF5C\u4E0D\u5728\u6848\u5834\uFF0C\u5F85\u7BA1\u7406\u8655\u5BE9\u6838");
-  await DB.prepare(`INSERT INTO reports (emp_id, ms, type, place, note, lat, lng, acc, place_lat, place_lng, gps_site, gps_addr, dist, verdict, verdict_text) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`).bind(emp.id, now, type, place, note, hasPos ? b.lat : null, hasPos ? b.lng : null, isNum(b.acc) ? b.acc : null, geo ? geo.lat : null, geo ? geo.lng : null, gpsSite, addr, dist, verdict, vt).run();
+  const vt2 = vt + "｜" + (verdict === "ok" ? "通過：" : verdict === "rejected" ? "不通過：" : "待審核：") + dm.why;
+  await DB.prepare(`INSERT INTO reports (emp_id, ms, type, place, note, lat, lng, acc, place_lat, place_lng, gps_site, gps_addr, dist, verdict, verdict_text) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`).bind(emp.id, now, type, place, note, hasPos ? b.lat : null, hasPos ? b.lng : null, isNum(b.acc) ? b.acc : null, geo ? geo.lat : null, geo ? geo.lng : null, gpsSite, addr, dist, verdict, vt2).run();
   if (hasPos)
     await DB.prepare("INSERT INTO pings (emp_id, ms, lat, lng, acc, kind, ip, ua) VALUES (?, ?, ?, ?, ?, 'check', ?, ?)").bind(emp.id, now, b.lat, b.lng, isNum(b.acc) ? b.acc : null, req.headers.get("CF-Connecting-IP") || null, (req.headers.get("User-Agent") || "").slice(0, 200)).run();
-  await audit(env, emp.name, "\u5831\u73ED", type + "\uFF0F" + place + "\uFF0F" + vt);
-  return json({ ok: true, time: twClock(now), at: !hasPos ? "\u6C92\u6709\u5B9A\u4F4D" : gpsSite || addr || b.lat.toFixed(5) + ", " + b.lng.toFixed(5), otAsk: await supNightAsk(env.DB, emp, now).catch(() => null) });
+  await audit(env, emp.name, "\u5831\u73ED", type + "\uFF0F" + place + "\uFF0F" + vt2);
+  return json({ ok: true, time: twClock(now), at: !hasPos ? "\u6C92\u6709\u5B9A\u4F4D" : gpsSite || addr || b.lat.toFixed(5) + ", " + b.lng.toFixed(5), verdict, why: dm.why, otAsk: await supNightAsk(env.DB, emp, now).catch(() => null) });
 }
 __name(apiReport, "apiReport");
 async function reportsOn(env, date) {
@@ -9553,6 +9590,7 @@ var ADMIN_ACTION = {
   "/emp-no-log": "查看出編人員",
   "/att-exempt/delete": "刪除免打卡註記",
   "/sup-rule": "修改幹部規則",
+  "/rep-rule": "修改報班規則",
   "/duty-rules": "修改工時規則",
   "/fix-reset": "重置補卡額度",
   "/requests/manual": "後台手動補卡",
@@ -10666,6 +10704,13 @@ async function adminRoutes(req, env, url, p, M, DB, b) {
     await DB.prepare("DELETE FROM att_exempt WHERE id = ?").bind(Number(b.id) || 0).run();
     await audit(env, "管理員", "刪除免打卡註記", "#" + b.id);
     return json({ ok: true });
+  }
+  if (p === "/rep-rule" && M === "GET")
+    return json(await repRule(DB));
+  if (p === "/rep-rule" && M === "POST") {
+    const v = { distKm: Number(b.distKm) > 0 ? Math.min(50, +b.distKm) : 3, district: b.district !== false, mismatch: b.mismatch === "check" ? "check" : "reject", noPosDesc: b.noPosDesc === "block" ? "block" : "check", noPosNoDesc: b.noPosNoDesc === "check" ? "check" : "block" };
+    await DB.prepare("INSERT OR REPLACE INTO settings (k, v) VALUES ('rep_rule', ?)").bind(JSON.stringify(v)).run();
+    return json({ ok: true, rule: v });
   }
   if (p === "/sup-rule" && M === "POST") {
     const hm2 = (v, dv) => /^\d{2}:\d{2}$/.test(v || "") ? v : dv;
