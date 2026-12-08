@@ -577,9 +577,10 @@ if (/\\bLine\\//i.test(navigator.userAgent) && location.search.indexOf('openExte
     var name = $('code').value.replace(/\\s+/g, ''), id5 = $('id5').value.toUpperCase().replace(/[\\s-]+/g, '');
     if (name.length < 2) return rErr('\u8ACB\u8F38\u5165\u4F60\u7684\u59D3\u540D');
     var fullOk = /^[A-Z][0-9A-D]\\d{8}$/.test(id5), ph = $('bPhone').value.replace(/[^0-9]/g, '');
-    if (BCFG.id === 'full' && !fullOk) return rErr('請輸入完整身分證字號（例：A123456789）');
-    if (BCFG.id === 'short4' && !fullOk && !/^\\d{4}$/.test(id5)) return rErr('請輸入身分證後四碼');
-    if (BCFG.id === 'short3' && !fullOk && !/^\\d{3,4}$/.test(id5)) return rErr('請輸入身分證後三碼');
+    var idChk = BCFG.check === 'strict' || !id5; /* 陳軒朋 12/08：不查核模式全部放行，只有空白才提醒填 */
+    if (idChk && BCFG.id === 'full' && !fullOk) return rErr('請輸入完整身分證字號（例：A123456789）');
+    if (idChk && BCFG.id === 'short4' && !fullOk && !/^\\d{4}$/.test(id5)) return rErr('請輸入身分證後四碼');
+    if (idChk && BCFG.id === 'short3' && !fullOk && !/^\\d{3,4}$/.test(id5)) return rErr('請輸入身分證後三碼');
     if (BCFG.phone && !/^09\\d{8}$/.test(ph)) return rErr('請輸入手機號碼（例：0912345678）');
     $('btnStart').disabled = true; $('rMsg').className = 'msg big'; $('rMsg').textContent = '\u5B9A\u4F4D\u4E2D\u2026';
     getPos().then(function (p) {
@@ -7730,7 +7731,14 @@ async function checkId(env, name, idRaw, ip, cfg) {
     }
     return { name, ok: true };
   }
-  const r = await checkIdFull(env, name, idRaw, ip);
+  const r = validId(raw) || !(cfg && cfg.check === "notify") ? await checkIdFull(env, name, idRaw, ip) : { error: "format" };
+  /* 陳軒朋 12/08「全部放行」：綁定（有帶 cfg 且為 notify）時，完整字號對不上、格式不對也照放行，通知管理處；看薪資等其他核對不帶 cfg，照舊嚴格 */
+  if (r && r.error && cfg && cfg.check === "notify") {
+    const kind = validId(raw) ? "錯誤 ❎" : "格式不對", why = validId(raw) ? "輸入的完整身分證字號跟記錄對不上。" : "輸入的身分證格式不對（" + raw.length + " 個字）。";
+    await audit(env, name, "綁定：身分證" + kind + "（照放行）", why + "IP " + ip);
+    await DB.prepare("INSERT INTO admin_notices (ms, title, body, to_emp_nos, source, read_json) VALUES (?, ?, ?, 'Q103', ?, '{}')").bind(Date.now(), "綁定 " + kind + "：" + name, name + " 剛綁定手機（系統照規定放行）。" + why + "如果不是本人，請到後台員工頁解除綁定。", "綁定身分證#" + name).run().catch(() => {});
+    return { name, ok: true };
+  }
   if (r && r.ok && r.name && validId(raw))
     await DB.prepare("INSERT OR IGNORE INTO idv (name, h, src, full) VALUES (?, ?, 'self', 3)").bind(r.name, await idHash3(env, r.name, raw.slice(-3))).run().catch(() => {});
   return r;
@@ -8396,11 +8404,13 @@ async function apiRegister(req, env) {
   const cfg = await bindCfg(env.DB), idIn = normId(b.idNo || b.id5 || ""), phone = String(b.phone || "").replace(/\D+/g, "");
   if (cfg.phone && !/^09\d{8}$/.test(phone))
     return json({ error: "請輸入手機號碼（例：0912345678）" }, 400);
-  if (cfg.id === "full" && !validId(idIn))
+  /* 陳軒朋 12/08「全部放行」：不查核（notify）模式下，有填就放行（格式不對、完整字號對不上都照放行並通知），只有空白才要求填 */
+  const idChk = cfg.check === "strict" || !idIn;
+  if (idChk && cfg.id === "full" && !validId(idIn))
     return json({ error: "請輸入完整身分證字號（例：A123456789）", needId: true }, 400);
-  if (cfg.id === "short4" && !validId(idIn) && !/^\d{4}$/.test(idIn))
+  if (idChk && cfg.id === "short4" && !validId(idIn) && !/^\d{4}$/.test(idIn))
     return json({ error: "請輸入身分證後四碼", needId: true }, 400);
-  if ((cfg.id === "short3") && !validId(idIn) && !/^\d{3,4}$/.test(idIn))
+  if (idChk && (cfg.id === "short3") && !validId(idIn) && !/^\d{3,4}$/.test(idIn))
     return json({ error: "請輸入身分證後三碼", needId: true }, 400);
   const chk = cfg.id === "none" ? { name, ok: true } : await checkId(env, name, idIn, req.headers.get("CF-Connecting-IP") || "", cfg);
   if (chk.error)
