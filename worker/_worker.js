@@ -8347,7 +8347,7 @@ async function autoEmpNosPending(env) {
     const no = await autoEmpNo(env, r.id, r.title, "系統排程（補出編）");
     if (!no) continue;
     done.push(r.name + " " + no);
-    await env.DB.prepare("INSERT INTO admin_notices (ms, title, body, to_emp_nos, source, read_json) VALUES (?, ?, ?, 'Q103', ?, '{}')").bind(Date.now(), "自動出編：" + r.name + " " + no, r.name + "　" + (r.dept || "") + "／" + r.title + "／" + (r.site || "") + "\\n已依員編規則給號 " + no + "；NUEIP 尚未建帳號，請到人易建立。\\n若此人其實已有人易員編（例如名字打錯字），請在後台改回原員編。", "自動出編#" + r.id).run().catch(() => {});
+    await env.DB.prepare("INSERT INTO admin_notices (ms, title, body, to_emp_nos, source, read_json) VALUES (?, ?, ?, 'Q103', ?, '{}')").bind(Date.now(), "自動出編：" + r.name + " " + no, r.name + "　" + (r.dept || "") + "／" + r.title + "／" + (r.site || "") + "\n已依員編規則給號 " + no + "；NUEIP 尚未建帳號，請到人易建立。\n若此人其實已有人易員編（例如名字打錯字），請在後台改回原員編。", "自動出編#" + r.id).run().catch(() => {});
   }
   return done;
 }
