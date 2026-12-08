@@ -1908,6 +1908,17 @@ var ADMIN_HTML = `<!DOCTYPE html>
           <div class="row"><label>\u4E0A\u73ED\u5361\u5BEC\u9650\uFF08\u5206\uFF09<input type="number" id="atG" style="width:90px"></label><label>\u5831\u73ED\u671F\u9650\uFF08\u5206\uFF09<input type="number" id="atR" style="width:90px"></label><label>\u5831\u73ED\u5F8C\u6253\u5361\u671F\u9650\uFF08\u5206\uFF09<input type="number" id="atA" style="width:90px"></label><label>\u4E0B\u73ED\u524D\u5831\u73ED\u53EF\u4EE3\u66FF\u4E0B\u73ED\u5361\uFF08\u5206\uFF09<input type="number" id="atO" style="width:90px"></label><label>\u4E0B\u73ED\u904E\u665A\u4E0D\u80FD\u76F4\u63A5\u6253\u5361\uFF08\u5206\uFF09<input type="number" id="atL" style="width:90px"></label><button id="atSaveRule">\u5132\u5B58\u53C3\u6578</button></div>
         </details>
       </div>
+      <details class="card" id="rgCard"><summary style="font-weight:700;font-size:16px;cursor:pointer">其他規則（可編輯）</summary>
+        <p class="muted" style="margin:6px 0">原本寫死在程式裡的規則都在這裡改；改完按儲存，下一次計算就照新規則。工時、補休、夜間加班、報班、加退保、登入、人員資料的規則在各自頁面。</p>
+        <div class="row"><label>遲到／早退：幾分鐘內只提醒<input type="number" id="rgWm" style="width:64px"></label><label>每月前幾次只提醒<input type="number" id="rgWt" style="width:64px"></label><label>從哪天開始算<input type="date" id="rgRf"></label></div>
+        <div class="row"><label>補卡每月幾次<input type="number" id="rgFl" style="width:64px"></label><label>補卡次數從哪天的卡開始算<input type="date" id="rgFf"></label></div>
+        <div class="row"><label>打卡後幾秒內不能改成另一種卡<input type="number" id="rgPl" style="width:70px"></label></div>
+        <div class="row"><label style="flex:1">幹部判定：職稱含<input id="rgSt" style="width:100%"></label></div>
+        <div class="row"><label style="flex:1">幹部判定：部門含<input id="rgSd" style="width:100%"></label></div>
+        <div class="row" style="align-items:flex-start"><label style="flex:1">員編規則（一行一條：字首=職稱關鍵字，由上往下比對）<textarea id="rgNr" rows="6" style="width:100%"></textarea></label></div>
+        <p class="muted" style="margin:4px 0">關鍵字用「|」分開。</p>
+        <div class="row"><button class="primary" id="rgSave">儲存</button><button id="rgDef">恢復預設</button><span class="muted" id="rgMsg"></span></div>
+      </details>
       <details class="card" id="duCard"><summary style="font-weight:700;font-size:16px;cursor:pointer">工時規則（可編輯）</summary>
         <p class="muted" style="margin:6px 0">從上班卡算起要做滿幾小時；差在容許分鐘內不算，做不滿記早退（差幾分記幾分）。不看排班時段、不算遲到。督導、高層、部門架構裡的主管不適用。改完按儲存，今日異常、出勤月結、員工下班卡提示都照新規則算。</p>
         <div class="scroll"><table><thead><tr><th>類別</th><th>啟用</th><th>名稱</th><th>每班小時</th><th>容許分鐘</th><th>含休息（小時）</th><th>加班幾小時換 1 天補休</th><th>判斷方式</th><th>其他</th></tr></thead><tbody>
@@ -3615,7 +3626,13 @@ var ADMIN_HTML = `<!DOCTYPE html>
     this.value = '';
   };
   /* 工時規則編輯（陳軒朋 12/08：規則寫在後台，可以修改編輯） */
-  function duLoad() { api('/duty-rules').then(function (d) {
+  var RGF = [['rgWm', 'warnMin', 1], ['rgWt', 'warnTimes', 1], ['rgRf', 'ruleFrom'], ['rgFl', 'fixLimit', 1], ['rgFf', 'fixFrom'], ['rgPl', 'punchLockSec', 1], ['rgSt', 'supTitles'], ['rgSd', 'supDepts'], ['rgNr', 'noRules']];
+  function rgFill(c) { RGF.forEach(function (f) { $(f[0]).value = c[f[1]] == null ? '' : c[f[1]]; }); }
+  function rgLoad() { api('/rules-cfg').then(function (d) { RG_DEF = d.def; rgFill(d.cfg); }).catch(err('rgMsg')); }
+  var RG_DEF = null;
+  $('rgSave').onclick = function () { var v = {}; RGF.forEach(function (f) { v[f[1]] = f[2] ? +$(f[0]).value : $(f[0]).value; }); api('/rules-cfg', v).then(function (d) { rgFill(d.cfg); msg('rgMsg', '已儲存', 'ok'); }).catch(err('rgMsg')); };
+  $('rgDef').onclick = function () { if (RG_DEF && confirm('恢復成預設規則？（還要按儲存才生效）')) rgFill(RG_DEF); };
+  function duLoad() { rgLoad(); api('/duty-rules').then(function (d) {
     var g = d.guard, pr = d.prop, o = d.office;
     $('duGOn').checked = g.on !== false; $('duGL').value = g.label; $('duGH').value = g.hours; $('duGT').value = g.tol; $('duGTi').value = g.titles || ''; $('duGS').value = g.starts || '';
     $('duPOn').checked = pr.on !== false; $('duPL').value = pr.label; $('duPH').value = pr.hours; $('duPT').value = pr.tol; $('duPTi').value = pr.titles || '';
@@ -6304,7 +6321,24 @@ async function apiLeaveHint(req, env, url) {
 }
 __name(apiLeaveHint, "apiLeaveHint");
 /* 案場遲到／早退新規則與補卡阻攔的生效日（適應期結束，陳軒朋 12/05） */
-var RULE_FROM = "2026-12-07";
+var RULE_FROM = "2026-12-07", WARN_MIN = 15, WARN_TIMES = 3, PUNCH_LOCK_SEC = 20;
+/* 其他規則（陳軒朋 12/08「所有規則後台可編輯」）：settings.rules_cfg，後台「出勤月結 → 其他規則（可編輯）」改；每次請求讀一次（60 秒快取） */
+var RULES_DEF = { ruleFrom: "2026-12-07", warnMin: 15, warnTimes: 3, fixLimit: 3, fixFrom: "2026-12-08", punchLockSec: 20, supTitles: "副總|經理|協理|襄理|督導|副理|幹部|主任|主管|處長|總經理|營運長|技術長|管理長", supDepts: "幹部|內勤|後勤|總管理處|財務|稽核|行政|人資|董事長", noRules: "ccx=秘書|財秘|行秘\ncct=總幹事|社區經理\nw=機動\nt=夜班|安管\nq=總公司|內勤|協理|幹部|經理|副理|襄理|行政|督導|會計|人資|助理|專員|主任|處長|副總|課長|組長|主管\nx=日班|保全|管理員|特勤|警衛|門禁" };
+var rulesCache = { ms: 0, v: null };
+async function loadRules(DB, force) {
+  if (!force && rulesCache.v && Date.now() - rulesCache.ms < 6e4) return rulesCache.v;
+  let x = {}; try { const r = await DB.prepare("SELECT v FROM settings WHERE k = 'rules_cfg'").first(); x = r && r.v ? JSON.parse(r.v) : {}; } catch (e) {}
+  const v = { ...RULES_DEF, ...x };
+  const D = (d) => /^\d{4}-\d{2}-\d{2}$/.test(d || ""), N = (n, lo, hi, dv) => Number.isFinite(+n) && +n >= lo && +n <= hi ? +n : dv, RE = (t, dv) => { try { return t ? new RegExp(t) : dv; } catch (e) { return dv; } };
+  RULE_FROM = D(v.ruleFrom) ? v.ruleFrom : RULES_DEF.ruleFrom; WARN_MIN = N(v.warnMin, 0, 120, 15); WARN_TIMES = N(v.warnTimes, 0, 31, 3);
+  FIX_LIMIT = N(v.fixLimit, 0, 31, 3); FIX_FROM = D(v.fixFrom) ? v.fixFrom : RULES_DEF.fixFrom; PUNCH_LOCK_SEC = N(v.punchLockSec, 0, 600, 20);
+  SUP_TITLE_RE = RE(v.supTitles, SUP_TITLE_RE); SUP_DEPT_RE = RE(v.supDepts, SUP_DEPT_RE);
+  const nr = String(v.noRules || "").split(/\n+/).map((l) => l.split("=")).filter((a) => a.length === 2 && /^[a-z]{1,4}$/i.test(a[0].trim()) && a[1].trim()).map((a) => { try { return [a[0].trim().toLowerCase(), new RegExp(a[1].trim())]; } catch (e) { return null; } }).filter(Boolean);
+  if (nr.length) NO_RULES = nr;
+  rulesCache = { ms: Date.now(), v };
+  return v;
+}
+__name(loadRules, "loadRules");
 /* 補卡每月 3 次（只限案場同仁，幹部不限）：只算「補 12/8 以後日期」的補卡；補 12/7 以前（含 12/7）的日子不算、不限次數（陳軒朋 12/07：有人回補之前的，先開放） */
 var FIX_LIMIT = 3, FIX_FROM = "2026-12-08";
 var fixFromMs = /* @__PURE__ */ __name(() => twMs(FIX_FROM, "00:00"), "fixFromMs");
@@ -6571,18 +6605,18 @@ async function attMonth(env, month, scope) {
       let diffNote = null, kind = null, mark = "", minutes = null, verdict, missIn = pin && /^補卡/.test(pin.src) ? "\u4EE5\u88DC\u5361 " + twClock(pin.ms) + " \u4EE3\u66FF" : null;
       /* 案場遲到規則（陳軒朋 12/05）：晚 1–15 分當月前 3 次只告知；第 4 次起記遲到（依規定記 15 分）；晚超過 15 分照實際分鐘記遲到。
          扣薪一律只按實際分鐘、主管在月結確認才計入（工資全額給付，避免勞資糾紛）。幹部不適用。 */
-      const R15 = !sup && !HRd && d.date >= RULE_FROM && pin && pm > 0 && pm <= P.grace && !(repOk && pm <= P.after) && !(rollAt && fixAt != null) ? (pm <= 15 ? "w" : "l") : null;
+      const R15 = !sup && !HRd && d.date >= RULE_FROM && pin && pm > 0 && pm <= P.grace && !(repOk && pm <= P.after) && !(rollAt && fixAt != null) ? (pm <= WARN_MIN ? "w" : "l") : null;
       if (R15 === "w") {
         sum.lateWarn = (sum.lateWarn || 0) + 1;
-        verdict = sum.lateWarn <= 3 ? "\u9072\u5230\u8B66\u544A" : "\u9072\u5230";
-        kind = sum.lateWarn <= 3 ? "info" : "late";
+        verdict = sum.lateWarn <= WARN_TIMES ? "\u9072\u5230\u8B66\u544A" : "\u9072\u5230";
+        kind = sum.lateWarn <= WARN_TIMES ? "info" : "late";
         minutes = pm;
-        mark = sum.lateWarn <= 3 ? "\u672C\u6708\u7B2C " + sum.lateWarn + " \u6B21\u665A 15 \u5206\u5167\uFF5C\u53EA\u544A\u77E5\uFF0C\u4E0D\u7B97\u9072\u5230" : "\u672C\u6708\u7B2C " + sum.lateWarn + " \u6B21\uFF08\u8D85\u904E 3 \u6B21\uFF09\uFF0C\u4F9D\u898F\u5B9A\u8A18\u9072\u5230 15 \u5206\uFF5C\u6263\u85AA\u53EA\u6309\u5BE6\u969B " + pm + " \u5206\uFF0C\u7531\u4E3B\u7BA1\u6C7A\u5B9A";
+        mark = sum.lateWarn <= WARN_TIMES ? "\u672C\u6708\u7B2C " + sum.lateWarn + " \u6B21\u665A " + WARN_MIN + " \u5206\u5167\uFF5C\u53EA\u544A\u77E5\uFF0C\u4E0D\u7B97\u9072\u5230" : "\u672C\u6708\u7B2C " + sum.lateWarn + " \u6B21\uFF08\u8D85\u904E " + WARN_TIMES + " \u6B21\uFF09\uFF0C\u4F9D\u898F\u5B9A\u8A18\u9072\u5230 " + WARN_MIN + " \u5206\uFF5C\u6263\u85AA\u53EA\u6309\u5BE6\u969B " + pm + " \u5206\uFF0C\u7531\u4E3B\u7BA1\u6C7A\u5B9A";
       } else if (R15 === "l") {
         verdict = "\u9072\u5230";
         kind = "late";
         minutes = pm;
-        mark = "\u9072\u5230 " + pm + " \u5206\uFF08\u8D85\u904E 15 \u5206\uFF09\uFF5C\u6263\u85AA\u7531\u4E3B\u7BA1\u6C7A\u5B9A";
+        mark = "\u9072\u5230 " + pm + " \u5206\uFF08\u8D85\u904E " + WARN_MIN + " \u5206\uFF09\uFF5C\u6263\u85AA\u7531\u4E3B\u7BA1\u6C7A\u5B9A";
       } else if (pin && pm <= P.grace) {
         verdict = "\u6B63\u5E38";
       } else if (pin && !supFix && supNueip && !/^補卡/.test(pin.src)) {
@@ -6716,9 +6750,9 @@ async function attMonth(env, month, scope) {
             dayOk = false;
             /* 早退比照遲到規則（陳軒朋 12/05）：15 分內當月前 3 次只告知，第 4 次起與超過 15 分記早退；扣薪只按實際分鐘、主管確認。幹部照舊只記錄。 */
             if ((!sup || HRd) && d.date >= RULE_FROM) {
-              const w = em2 <= 15 ? (sum.earlyWarn = (sum.earlyWarn || 0) + 1) : 0;
-              const only = w && w <= 3;
-              push({ verdict: only ? "\u65E9\u9000\u8B66\u544A" : "\u65E9\u9000", kind: only ? "info" : "early", minutes: em2, mark: only ? "\u672C\u6708\u7B2C " + w + " \u6B21\u65E9\u9000 15 \u5206\u5167\uFF5C\u53EA\u544A\u77E5" : w ? "\u672C\u6708\u7B2C " + w + " \u6B21\uFF08\u8D85\u904E 3 \u6B21\uFF09\uFF0C\u4F9D\u898F\u5B9A\u8A18\u65E9\u9000 15 \u5206\uFF5C\u6263\u85AA\u53EA\u6309\u5BE6\u969B " + em2 + " \u5206\uFF0C\u7531\u4E3B\u7BA1\u6C7A\u5B9A" : "\u65E9\u9000 " + em2 + " \u5206\uFF08\u8D85\u904E 15 \u5206\uFF09\uFF5C\u6263\u85AA\u7531\u4E3B\u7BA1\u6C7A\u5B9A", note: "\u4E0B\u73ED\u5361 " + twClock(lastOut) + "\uFF0C" + eLbl, amount: !only && perMin ? Math.round(perMin * em2) : null });
+              const w = em2 <= WARN_MIN ? (sum.earlyWarn = (sum.earlyWarn || 0) + 1) : 0;
+              const only = w && w <= WARN_TIMES;
+              push({ verdict: only ? "\u65E9\u9000\u8B66\u544A" : "\u65E9\u9000", kind: only ? "info" : "early", minutes: em2, mark: only ? "\u672C\u6708\u7B2C " + w + " \u6B21\u65E9\u9000 " + WARN_MIN + " \u5206\u5167\uFF5C\u53EA\u544A\u77E5" : w ? "\u672C\u6708\u7B2C " + w + " \u6B21\uFF08\u8D85\u904E " + WARN_TIMES + " \u6B21\uFF09\uFF0C\u4F9D\u898F\u5B9A\u8A18\u65E9\u9000 " + WARN_MIN + " \u5206\uFF5C\u6263\u85AA\u53EA\u6309\u5BE6\u969B " + em2 + " \u5206\uFF0C\u7531\u4E3B\u7BA1\u6C7A\u5B9A" : "\u65E9\u9000 " + em2 + " \u5206\uFF08\u8D85\u904E 15 \u5206\uFF09\uFF5C\u6263\u85AA\u7531\u4E3B\u7BA1\u6C7A\u5B9A", note: "\u4E0B\u73ED\u5361 " + twClock(lastOut) + "\uFF0C" + eLbl, amount: !only && perMin ? Math.round(perMin * em2) : null });
             } else
             push({ verdict: "\u65E9\u9000", kind: "info", minutes: em2, mark: "\u65E9\u9000\uFF5C\u53EA\u8A18\u9304\uFF0C\u4E0D\u6263\uFF0812/01 \u898F\u5247\uFF09", note: "\u4E0B\u73ED\u5361 " + twClock(lastOut) + "\uFF0C" + eLbl, amount: null });
           }
@@ -8916,14 +8950,14 @@ async function apiPing(req, env) {
       return json({ ok: false, dupOut: true, now, error: twClock(lk2.ms) + " 已經打過下班，打了就不能改，這次不記錄。要上班請先打上班卡。" });
   }
   const last = await env.DB.prepare("SELECT id, ms, lat, kind FROM pings WHERE emp_id = ? ORDER BY ms DESC LIMIT 1").bind(emp.id).first();
-  if (kind && last && now - last.ms < 2e4 && (last.kind === "in" || last.kind === "out") && last.kind !== kind)
+  if (kind && last && now - last.ms < PUNCH_LOCK_SEC * 1e3 && (last.kind === "in" || last.kind === "out") && last.kind !== kind)
     return json({ ok: false, locked: true, now, error: "剛剛 " + twClock(last.ms) + " 已經打了" + (last.kind === "in" ? "上班" : "下班") + "卡，打了就不能改。" });
-  if (kind && last && now - last.ms < 2e4) {
+  if (kind && last && now - last.ms < PUNCH_LOCK_SEC * 1e3) {
     if (ok)
       await env.DB.prepare("UPDATE pings SET kind = ?, ms = ?, lat = ?, lng = ?, acc = ?, err = NULL WHERE id = ?").bind(kind, now, b.lat, b.lng, isNum(b.acc) ? b.acc : null, last.id).run();
     else
       await env.DB.prepare("UPDATE pings SET kind = ? WHERE id = ?").bind(kind, last.id).run();
-  } else if (!(last && now - last.ms < 2e4)) {
+  } else if (!(last && now - last.ms < PUNCH_LOCK_SEC * 1e3)) {
     const vals = [
       ok ? b.lat : null,
       ok ? b.lng : null,
@@ -9677,6 +9711,7 @@ var ADMIN_ACTION = {
   "/profile-cfg": "修改人員資料填寫",
   "/profiles/import": "匯入人員資料",
   "/ins-rule": "修改加退保規則",
+  "/rules-cfg": "修改其他規則",
   "/ins-apply": "加退保規則重算",
   "/profiles/conflicts/resolve": "人員資料比對",
   "/comp-leave": "補休編輯",
@@ -10658,6 +10693,17 @@ async function adminRoutes(req, env, url, p, M, DB, b) {
     await audit(env, "\u7CFB\u7D71\u81EA\u52D5\u8A08\u7B97", "\u51FA\u52E4\u6708\u7D50\u5BEB\u5165\u85AA\u8CC7\u8A66\u7B97", month + "\uFF5C\u5BEB\u5165 " + done.length + " \u4EBA" + (skip.length ? "\uFF5C\u7565\u904E\uFF1A" + skip.join("\u3001") : ""));
     return json({ ok: true, done: done.length, skip });
   }
+  if (p === "/rules-cfg" && M === "GET")
+    return json({ cfg: await loadRules(DB, true), def: RULES_DEF });
+  if (p === "/rules-cfg" && M === "POST") {
+    const v = {}; for (const k of Object.keys(RULES_DEF)) if (b[k] != null) v[k] = typeof RULES_DEF[k] === "number" ? Number(b[k]) : String(b[k]).slice(0, 1000);
+    if (v.supTitles) try { new RegExp(v.supTitles); } catch (e) { return json({ error: "幹部職稱關鍵字格式不對" }, 400); }
+    if (v.supDepts) try { new RegExp(v.supDepts); } catch (e) { return json({ error: "幹部部門關鍵字格式不對" }, 400); }
+    await DB.prepare("INSERT OR REPLACE INTO settings (k, v) VALUES ('rules_cfg', ?)").bind(JSON.stringify(v)).run();
+    const cfg = await loadRules(DB, true); dutyCache = { ms: 0, v: null };
+    await audit(env, "管理員", "修改其他規則", JSON.stringify(v).slice(0, 400));
+    return json({ ok: true, cfg });
+  }
   if (p === "/ins-people" && M === "GET")
     return json({ rows: await insPeople(DB), rule: await insRule(DB) });
   if (p === "/ins-rule" && M === "POST") {
@@ -11407,6 +11453,7 @@ var worker_default = {
     if (!env.DB)
       return;
     await ensureSchema(env);
+    await loadRules(env.DB).catch(() => {});
     await processLineQueue(env).catch(() => {
     });
     /* 沒員編的人，先看人事資料後台有沒有同名的號碼（每 10 分鐘檢查，只處理沒員編的人） */
@@ -11452,6 +11499,7 @@ var worker_default = {
       return new Response("\u5C1A\u672A\u7D81\u5B9A D1 \u8CC7\u6599\u5EAB\uFF08\u8B8A\u6578\u540D\u7A31\u9700\u70BA DB\uFF09\uFF0C\u8A2D\u5B9A\u5F8C\u8981\u91CD\u65B0\u90E8\u7F72\u4E00\u6B21\u3002", { status: 500, headers: { "Content-Type": "text/plain; charset=utf-8" } });
     try {
       await ensureSchema(env);
+      await loadRules(env.DB).catch(() => {});
       const p = url.pathname, M = req.method;
       if (p === "/" && (M === "GET" || M === "HEAD"))
         return html(EMPLOYEE_HTML);
