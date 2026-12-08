@@ -670,7 +670,7 @@ if (/\\bLine\\//i.test(navigator.userAgent) && location.search.indexOf('openExte
     hbApply(me.layout); payBtnInit();
     if (!window.__tipsDone && me.tips && me.tips.length && window.ckTips) { window.__tipsDone = 1; window.ckTips(me.tips, function (id) { api('/api/tip-seen', { method: 'POST', body: JSON.stringify({ id: id }) }); }); } /* 後台發的個人顯示提醒 */
     if (!window.__offerDone && me.compOffers && me.compOffers.length) { window.__offerDone = 1; setTimeout(function () { me.compOffers.forEach(function (o) { var ok = confirm(o.date.slice(5).replace('-', '/') + ' ' + o.why + '。\\n要用補休 ' + (o.days >= 1 ? '1 天' : '半天') + ' 抵嗎？\\n按「確定」用補休抵；按「取消」不用，照原本記錄。'); api('/api/comp-offer', { method: 'POST', body: JSON.stringify({ id: o.id, ok: ok }) }); }); }, 1500); } /* 補休抵缺勤：本人同意才扣 */
-    show('vMain'); $('bossRow').style.display = me.viewer ? 'flex' : 'none'; $('btnReport').style.visibility = me.canReport ? 'visible' : 'hidden'; if (!me.canReport) { $('btnReport').style.display = 'none'; $('payRow').appendChild($('msgBtn')); $('msgRow').style.display = 'none'; } if (!me.viewer && !me.isSup) { ['btnCheck', 'btnOut'].forEach(function (id) { $(id).parentNode.style.display = 'none'; }); $('btnBal').style.display = 'none'; $('btnBal').parentNode.appendChild($('btnPay')); } /* \u4E0D\u80FD\u5831\u73ED\u7684\u4EBA\uFF1A\u554F\u984C\u53CD\u6620\u653E\u5230\u85AA\u8CC7\u55AE\u65C1\u908A\u7684\u7A7A\u4F4D */ $('who').textContent = icon() + ' ' + greet() + '\uFF0C' + given(me.name); $('greet').textContent = subline(); if (me.empNo) { var sn = document.createElement('small'); sn.textContent = me.name + '\u3000' + me.empNo; /* 員編旁邊放全名 */ sn.style.cssText = 'display:block;font-size:.55em;margin-top:4px;opacity:.7;font-weight:normal;letter-spacing:.5px'; $('who').appendChild(sn); } rowsTidy();
+    show('vMain'); $('bossRow').style.display = me.viewer ? 'flex' : 'none'; $('btnReport').style.visibility = me.canReport ? 'visible' : 'hidden'; if (!me.canReport) { $('btnReport').style.display = 'none'; $('payRow').appendChild($('msgBtn')); $('msgRow').style.display = 'none'; } if (!me.viewer && !me.isSup) { ['btnCheck', 'btnOut'].forEach(function (id) { $(id).parentNode.style.display = 'none'; }); $('btnBal').style.display = 'none'; $('btnBal').parentNode.appendChild($('btnPay')); } /* \u4E0D\u80FD\u5831\u73ED\u7684\u4EBA\uFF1A\u554F\u984C\u53CD\u6620\u653E\u5230\u85AA\u8CC7\u55AE\u65C1\u908A\u7684\u7A7A\u4F4D */ $('who').textContent = icon() + ' ' + greet() + '\uFF0C' + given(me.name); $('greet').textContent = subline(); if (me.empNo) { var sn = document.createElement('small'); sn.textContent = me.name + '\u3000' + me.empNo; /* 員編旁邊放全名 */ sn.style.cssText = 'display:block;font-size:.55em;margin-top:4px;opacity:.7;font-weight:normal;letter-spacing:.5px'; $('who').appendChild(sn); } rowsTidy(); btnGrid(HBL);
     var box = $('shifts'); box.innerHTML = '';
     $('shiftCard').style.display = me.upcoming.length ? '' : 'none';
     me.upcoming.forEach(function (s) {
@@ -715,6 +715,19 @@ if (/\\bLine\\//i.test(navigator.userAgent) && location.search.indexOf('openExte
   /* 主頁區塊排列＋通知管理（管理員，左邊鉛筆；陳軒朋 12/07）。打卡區（名字、時間、定位、上班下班）固定不動 */
   var HB = [['myCard', '我的申請'], ['hbFix', '補卡／請假'], ['hbCheck', '簽到／加班'], ['hbOut', '外出／核准查詢'], ['hbAtt', '我的出勤紀錄／本月薪資試算'], ['payRow', '薪資查詢／報班'], ['bossRow', '部門出勤（只有主管看得到）', 1], ['msgRow', '問題反映／假期餘額'], ['apprCard', '待我核准（只有主管看得到）', 1], ['supCard', '部屬出勤消息（只有主管看得到）', 1], ['depCard', '代理人（有設定才看得到）', 1], ['shiftCard', '我的班']];
   var HB0 = HB.map(function (x) { return x[0]; }), HBL = null, hbMark = null;
+  /* 主頁按鈕一顆一顆排（陳軒朋 12/09：上下左右移動）：layout.btns＝按鈕順序（兩顆一排），layout.bhide＝隱藏的按鈕 */
+  var BT = [['btnFix', '補卡'], ['btnLeave', '請假'], ['btnAtt', '我的出勤紀錄'], ['btnTrial', '本月薪資試算'], ['btnCheck', '簽到'], ['btnOt', '加班'], ['btnOut', '外出'], ['btnMine', '核准查詢'], ['btnPay', '薪資查詢'], ['btnReport', '報班'], ['btnBal', '假期餘額'], ['btnBoss', '部門出勤'], ['msgBtn', '問題反映']];
+  var BT0 = BT.map(function (x) { return x[0]; }), BROWS = ['hbFix', 'hbAtt', 'hbCheck', 'hbOut', 'payRow', 'bossRow', 'msgRow'];
+  function btnGrid(L) {
+    if (!L || !L.btns || !L.btns.length) return false;
+    var order = L.btns.filter(function (id) { return BT0.indexOf(id) >= 0; }); BT0.forEach(function (id) { if (order.indexOf(id) < 0) order.push(id); });
+    var off = L.bhide || [], seq = order.map(function (id) { return $(id); }).filter(function (b) { return b && off.indexOf(b.id) < 0 && b.style.display !== 'none' && b.style.visibility !== 'hidden' && !(b.parentNode && b.parentNode.style.display === 'none'); });
+    order.forEach(function (id) { var b = $(id); if (b && off.indexOf(id) >= 0) b.style.display = 'none'; });
+    var rows = BROWS.map(function (id) { return $(id); }).filter(Boolean), host = rows[0].parentNode, anchor = rows[0];
+    rows.forEach(function (r) { [].slice.call(r.children).forEach(function (c) { if (BT0.indexOf(c.id) < 0) c.remove(); }); });
+    rows.forEach(function (r, k) { var two = seq.slice(k * 2, k * 2 + 2); two.forEach(function (b) { r.appendChild(b); }); r.style.display = two.length ? 'flex' : 'none'; if (k) host.insertBefore(r, rows[k - 1].nextSibling); });
+    return true;
+  }
   function hbApply(L) {
     HBL = L || null; var first = $(HB0[0]); if (!first) return;
     if (!hbMark) { hbMark = document.createComment('hb'); first.parentNode.insertBefore(hbMark, first); }
@@ -734,17 +747,30 @@ if (/\\bLine\\//i.test(navigator.userAgent) && location.search.indexOf('openExte
     var hid = {}; ((HBL && HBL.hide) || []).forEach(function (id) { hid[id] = 1; });
     var list = el('div'); list.style.margin = '10px 0'; bx.appendChild(list);
     function lab(id) { var x = HB.filter(function (y) { return y[0] === id; })[0]; return x || [id, id]; }
-    function draw() { list.innerHTML = ''; cur.forEach(function (id, i) { var x = lab(id), r = el('div'); r.style.cssText = 'display:flex;align-items:center;gap:6px;padding:6px 0;border-bottom:1px solid var(--line)';
+    function draw() { list.innerHTML = ''; cur = cur.filter(function (id) { return BROWS.indexOf(id) < 1; }).concat(cur.filter(function (id) { return BROWS.indexOf(id) >= 1; })); cur.forEach(function (id, i) { if (BROWS.indexOf(id) >= 1) return; var x = id === BROWS[0] ? [id, '按鈕區（在下面一顆一顆排）'] : lab(id), r = el('div'); r.style.cssText = 'display:flex;align-items:center;gap:6px;padding:6px 0;border-bottom:1px solid var(--line)';
       var cb = el('input'); cb.type = 'checkbox'; cb.checked = !hid[id]; cb.style.cssText = 'width:22px;height:22px'; cb.onchange = function () { if (cb.checked) delete hid[id]; else hid[id] = 1; }; r.appendChild(cb);
-      var nm = el('span', x[1]); nm.style.flex = '1'; r.appendChild(nm);
+      var nm = el('span', x[1]); nm.style.cssText = 'flex:1;color:#1c2421;font-weight:600'; r.appendChild(nm);
       var up = el('button', '↑'), dn = el('button', '↓'); [up, dn].forEach(function (b) { b.style.cssText = 'width:auto;padding:4px 12px'; });
-      up.disabled = i === 0; dn.disabled = i === cur.length - 1;
+      up.disabled = i === 0; dn.disabled = i >= cur.filter(function (q) { return BROWS.indexOf(q) < 1; }).length - 1;
       up.onclick = function () { cur.splice(i - 1, 0, cur.splice(i, 1)[0]); draw(); }; dn.onclick = function () { cur.splice(i + 1, 0, cur.splice(i, 1)[0]); draw(); };
       r.appendChild(up); r.appendChild(dn); list.appendChild(r); }); }
     draw();
+    /* 按鈕排列：兩顆一排，← → ↑ ↓ 移動（陳軒朋 12/09） */
+    bx.appendChild(el('h2', '按鈕排列（兩顆一排）'));
+    bx.appendChild(el('div', '點一顆按鈕選它，再用 ← → ↑ ↓ 移動；取消勾選＝隱藏。主管才看得到的按鈕（簽到、加班、外出、核准查詢、部門出勤、假期餘額）一般同仁本來就看不到。', 'muted'));
+    var bo = (HBL && HBL.btns || []).filter(function (id) { return BT0.indexOf(id) >= 0; }); if (!bo.length) bo = ['btnFix', 'btnLeave', 'btnAtt', 'btnTrial', 'btnCheck', 'btnOt', 'btnOut', 'btnMine', 'btnPay', 'btnReport', 'btnBal', 'btnBoss', 'msgBtn']; BT0.forEach(function (id) { if (bo.indexOf(id) < 0) bo.push(id); });
+    var bh = {}; ((HBL && HBL.bhide) || []).forEach(function (id) { bh[id] = 1; }); var sel = null;
+    var grid = el('div'); grid.style.cssText = 'display:grid;grid-template-columns:1fr 1fr;gap:8px;margin:10px 0'; bx.appendChild(grid);
+    var mv = el('div'); mv.style.cssText = 'display:flex;gap:8px;justify-content:center;margin-bottom:10px'; bx.appendChild(mv);
+    function bname(id) { return (BT.filter(function (y) { return y[0] === id; })[0] || [id, id])[1]; }
+    function gdraw() { grid.innerHTML = ''; bo.forEach(function (id, i) { var c = el('div'); c.style.cssText = 'display:flex;align-items:center;gap:6px;padding:10px;border-radius:10px;border:2px solid ' + (sel === id ? '#0f766e' : '#cfd8d5') + ';background:' + (sel === id ? '#e6f4f1' : '#fff') + ';color:#1c2421;cursor:pointer;font-weight:700;opacity:' + (bh[id] ? '.4' : '1');
+        var cb = el('input'); cb.type = 'checkbox'; cb.checked = !bh[id]; cb.style.cssText = 'width:20px;height:20px'; cb.onclick = function (e) { e.stopPropagation(); if (cb.checked) delete bh[id]; else bh[id] = 1; gdraw(); }; c.appendChild(cb); c.appendChild(el('span', bname(id)));
+        c.onclick = function () { sel = sel === id ? null : id; gdraw(); }; grid.appendChild(c); }); }
+    [['←', -1], ['→', 1], ['↑', -2], ['↓', 2]].forEach(function (a) { var b = el('button', a[0]); b.style.cssText = 'width:56px;font-size:20px;padding:6px 0'; b.onclick = function () { if (!sel) return alert('先點一顆按鈕'); var i = bo.indexOf(sel), j = i + a[1]; if (j < 0 || j >= bo.length) return; var t = bo[j]; bo[j] = sel; bo[i] = t; gdraw(); }; mv.appendChild(b); });
+    gdraw();
     var info = el('div', '', 'muted'); var rw = el('div', '', 'row2');
     var sv = el('button', '儲存（全部同仁套用）', 'main'); sv.style.color = '#fff';
-    sv.onclick = function () { var L = { order: cur.slice(), hide: Object.keys(hid) }; api('/api/msg/layout', { method: 'POST', body: JSON.stringify(L) }).then(function (d) { if (d && d.error) { info.textContent = d.error; return; } hbApply(L); info.textContent = '已儲存 ✓ 同仁下次打開就會看到'; }); };
+    sv.onclick = function () { var L = { order: cur.slice(), hide: Object.keys(hid), btns: bo.slice(), bhide: Object.keys(bh) }; api('/api/msg/layout', { method: 'POST', body: JSON.stringify(L) }).then(function (d) { if (d && d.error) { info.textContent = d.error; return; } hbApply(L); btnGrid(L); info.textContent = '已儲存 ✓ 同仁下次打開就會看到'; }); };
     var rs = el('button', '恢復原本排列'); rs.onclick = function () { if (!confirm('恢復成原本的排列、全部顯示？')) return; api('/api/msg/layout', { method: 'POST', body: JSON.stringify({ reset: 1 }) }).then(function () { hbApply(null); cur = HB0.slice(); hid = {}; draw(); info.textContent = '已恢復原本排列'; }); };
     rw.appendChild(sv); rw.appendChild(rs); bx.appendChild(rw); bx.appendChild(info);
     bx.appendChild(el('h2', '通知（近 14 天）'));
@@ -809,7 +835,10 @@ if (/\\bLine\\//i.test(navigator.userAgent) && location.search.indexOf('openExte
     }).catch(function () { $('msgSend').disabled = false; $('msgInfo').textContent = '\u9001\u51FA\u5931\u6557\uFF0C\u8ACB\u518D\u8A66\u4E00\u6B21'; });
   };
   // \u7BA1\u7406\u8655\u901A\u77E5\uFF1A\u672A\u8B80\u9192\u76EE\u6A19\u793A\uFF0C\u9EDE\u958B\u8A18\u70BA\u5DF2\u8B80
-  $('ntcBell').onclick = function (e) { e.preventDefault(); var c = $('ntcCard'), on = c.style.display === 'none'; c.style.display = on ? '' : 'none'; c.open = on; if (on) c.scrollIntoView({ behavior: 'smooth', block: 'start' }); };
+  /* 🔔 點開＝浮在畫面上的半透明通知窗，不擠進主頁排列（陳軒朋 12/09） */
+  $('ntcBell').onclick = function (e) { e.preventDefault(); var c = $('ntcCard'), on = c.style.display === 'none'; if (on && c.parentNode !== document.body) document.body.appendChild(c);
+    c.style.cssText = on ? 'display:block;position:fixed;left:12px;right:12px;top:calc(56px + env(safe-area-inset-top));z-index:85;max-height:70vh;overflow:auto;padding:10px 14px;border-radius:14px;background:rgba(20,28,26,.86);color:#fff;-webkit-backdrop-filter:blur(8px);backdrop-filter:blur(8px);box-shadow:0 6px 24px rgba(0,0,0,.35)' : 'display:none'; c.open = on; };
+  document.addEventListener('click', function (e) { var c = $('ntcCard'); if (c && c.style.position === 'fixed' && c.style.display !== 'none' && !c.contains(e.target) && !$('ntcBell').contains(e.target)) { c.style.display = 'none'; } });
   function loadNotices() {
     api('/api/notices').then(function (d) {
       var items = (d && d.items) || [], box = $('ntcList'); box.innerHTML = '';
@@ -7548,7 +7577,7 @@ async function apiMsg(req, env, url) {
     const b = await body(req) || {};
     if (sub === "/layout" && req.method === "POST") {
       const ok = /* @__PURE__ */ __name((a) => (Array.isArray(a) ? a : []).map(String).filter((x) => /^[A-Za-z0-9]{2,30}$/.test(x)).slice(0, 40), "ok");
-      const v = b.reset ? null : { order: ok(b.order), hide: ok(b.hide) };
+      const v = b.reset ? null : { order: ok(b.order), hide: ok(b.hide), btns: ok(b.btns), bhide: ok(b.bhide) };
       if (v) await DB.prepare("INSERT OR REPLACE INTO settings (k, v) VALUES ('home_layout', ?)").bind(JSON.stringify(v)).run();
       else await DB.prepare("DELETE FROM settings WHERE k = 'home_layout'").run();
       await audit(env, emp.name, "調整主頁區塊", v ? "順序：" + v.order.join(",") + "｜隱藏：" + (v.hide.join(",") || "無") : "恢復預設");
