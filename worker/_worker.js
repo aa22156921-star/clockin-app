@@ -950,7 +950,7 @@ if (/\\bLine\\//i.test(navigator.userAgent) && location.search.indexOf('openExte
       var ml = $('myList'); ml.innerHTML = ''; if (!d.mine.length) ml.appendChild(el('div', '\u76EE\u524D\u6C92\u6709\u7533\u8ACB\u7D00\u9304', 'muted'));
       d.mine.forEach(function (r) { ml.appendChild(reqItem(r, true)); });
       // \u4E3B\u756B\u9762\uFF1A\u7C3D\u6838\u4E2D\uFF0C\u4EE5\u53CA 3 \u5929\u5167\u6709\u7D50\u679C\u7684\u7533\u8ACB\uFF08\u6838\u51C6\uFF0F\u9000\u56DE\u7B2C\u4E00\u6642\u9593\u770B\u5230\uFF09
-      var cut = now() - 3 * 86400e3, rec = d.mine.filter(function (r) { return r.status === 'pending' || r.waiting || (r.decided_ms && r.decided_ms >= cut && r.status !== 'cancelled'); }).slice(0, 5);
+      var cut = (function () { var t = now() + 8 * 3600e3; return t - t % 86400e3 - 8 * 3600e3; })(), rec = d.mine.filter(function (r) { return r.status === 'pending' || r.waiting || (r.decided_ms && r.decided_ms >= cut && r.status !== 'cancelled'); }).slice(0, 5);
       var mr = $('myRecent'); mr.innerHTML = ''; rec.forEach(function (r) { mr.appendChild(reqItem(r, true)); });
       $('myCard').style.display = rec.length ? '' : 'none'; var pend = rec.filter(function (r) { return r.status === 'pending' || r.waiting; }).length; $('myCardN').textContent = rec.length + ' 件' + (pend ? '（' + pend + ' 件待核准）' : '');
     });
