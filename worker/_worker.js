@@ -1814,6 +1814,12 @@ var ADMIN_HTML = `<!DOCTYPE html>
     <section class="sec" id="s-pf">
       <div class="card"><div class="row"><button class="primary" id="pfLoad">\u91CD\u65B0\u6574\u7406</button><label><input type="checkbox" id="pfOnlyMiss"> \u53EA\u770B\u9084\u6C92\u586B</label><label><input type="checkbox" id="pfOnlyDiff"> \u53EA\u770B\u8207\u7CFB\u7D71\u4E0D\u7B26</label><input id="pfQ" placeholder="\u641C\u5C0B\u59D3\u540D\u3001\u90E8\u9580\u3001\u6848\u5834"><button id="pfCsv">\u532F\u51FA Excel\uFF08CSV\uFF09</button><button id="pfZip">\u5168\u90E8\u8CC7\u6599\u8868 PDF\uFF08ZIP\uFF09</button><button id="pfUp" class="primary">\u4E0A\u50B3\u5230 Google \u96F2\u7AEF\u786C\u789F</button><button id="pfGset">\u96F2\u7AEF\u8A2D\u5B9A</button><span class="muted" id="pfMsg"></span></div>
         <p class="muted" style="margin:8px 0 0">\u5DF2\u7D93\u7559\u6A94\u7684\u4EBA\u4E0D\u7528\u518D\u586B\uFF1B\u9084\u6C92\u7559\u6A94\u7684\u4EBA\uFF08\u542B\u820A\u5E33\u865F\u3001\u7BA1\u7406\u54E1\u672C\u4EBA\uFF09\u4E00\u6253\u958B\u5C31\u8981\u5148\u586B\u5B8C\u6574\uFF0C\u6C92\u586B\u5B8C\u4E0D\u80FD\u6253\u5361\u3001\u88DC\u5361\u3001\u8ACB\u5047\u3001\u5916\u51FA\u3001\u5831\u73ED\u3002\u6BCF\u6B21\u586B\u5BEB\u90FD\u7559\u5E95\u3002\u300C\u8207\u7CFB\u7D71\u8CC7\u6599\u6BD4\u5C0D\u300D\u81EA\u52D5\u5C0D\u7167\u4EBA\u4E8B\u540D\u518A\uFF08NUEIP\uFF09\u3001\u85AA\u8CC7\u7D50\u69CB\uFF0F\u85AA\u8CC7\u6A94\u3001\u4ECA\u5E74\u6838\u51C6\u7684\u7279\u4F11\uFF1B\u7279\u4F11\u61C9\u6709\u5929\u6578\u4F9D\u52DE\u57FA\u6CD5\u9031\u5E74\u5236\u3001\u4EE5\u4ECA\u5929\u7684\u5E74\u8CC7\u4F30\u7B97\u3002\u9084\u6C92\u7528\u5B8C\u6574\u8EAB\u5206\u8B49\u5B57\u865F\u9A57\u8B49\u904E\u7684\u4EBA\u6703\u4E00\u4F75\u88DC\u586B\uFF08\u53EA\u5B58\u96DC\u6E4A\uFF0C\u4E0D\u5B58\u865F\u78BC\uFF09\uFF1B\u9A57\u8B49\u904E\u4E4B\u5F8C\u6253\u5361\u4E0D\u7528\u518D\u8F38\u5165\u3002</p></div>
+      <div class="card">
+        <h2>自動出編人員</h2>
+        <p class="muted" style="margin-top:0">系統自動出編（依員編規則）、從人事資料後台帶入員編的所有人，含出編時間、職稱、案場、人易是否已建檔。</p>
+        <div class="row"><button class="primary" id="enLoad">所有出編人員</button><button id="enXls">下載 Excel</button><span class="muted" id="enMsg"></span></div>
+        <div class="scroll" style="margin-top:6px"><table><thead><tr><th>部門</th><th>職稱</th><th>案場</th><th>姓名</th><th>員編</th><th>出編時間</th><th>方式</th><th>人易</th><th>狀態</th></tr></thead><tbody id="enBody"></tbody></table></div>
+      </div>
       <div class="card" id="alqCard">
         <h2 style="margin-top:0">特休統計（查詢）</h2>
         <div class="row"><label style="flex:1;min-width:200px">姓名或員編<input id="alqQ" type="search" placeholder="例：陳軒朋、Q103"></label><button class="primary" id="alqGo">查詢</button><span class="muted" id="alqMsg"></span></div>
@@ -2067,12 +2073,6 @@ var ADMIN_HTML = `<!DOCTYPE html>
         <textarea id="tpLines" rows="4" style="width:100%;margin-top:6px" placeholder="第一行是標題，下面每行一點"></textarea>
         <div class="row" style="margin-top:6px"><button class="primary" id="tpSend">發送提醒</button><span class="muted" id="tpMsg"></span></div>
         <div class="scroll" style="margin-top:6px"><table><thead><tr><th>發送時間</th><th>同仁</th><th>內容</th><th>已顯示</th><th></th></tr></thead><tbody id="tpBody"></tbody></table></div>
-      </div>
-      <div class="card">
-        <h2>出編人員</h2>
-        <p class="muted" style="margin-top:0">系統自動出編、從人事資料後台帶入員編的所有人，含出編時間、職稱、案場、人易是否已建檔。</p>
-        <div class="row"><button class="primary" id="enLoad">所有出編人員</button><button id="enXls">下載 Excel</button><span class="muted" id="enMsg"></span></div>
-        <div class="scroll" style="margin-top:6px"><table><thead><tr><th>出編時間</th><th>姓名</th><th>員編</th><th>方式</th><th>職稱</th><th>案場／部處</th><th>人易</th><th>狀態</th></tr></thead><tbody id="enBody"></tbody></table></div>
       </div>
       <div class="card">
         <h2>補休（可編輯天數）</h2>
@@ -2538,7 +2538,7 @@ var ADMIN_HTML = `<!DOCTYPE html>
     AL.done.forEach(function (x) { rows.push([x.at, x.name, x.emp_no || '', x.period_start, x.period_end, x.entitled, x.used, x.unused, x.action === 'defer' ? '\u905E\u5EF6' : '\u6298\u767C\u4EE3\u91D1', x.days, x.carry_start ? x.carry_start + '\uFF5E' + x.carry_end : '', x.note || '', x.by || '']); });
     loadXLSX().then(function () { var ws = XLSX.utils.aoa_to_sheet(rows), wb = XLSX.utils.book_new(); XLSX.utils.book_append_sheet(wb, ws, '\u7279\u4F11\u7D50\u7B97'); XLSX.writeFile(wb, '\u7279\u4F11\u5E74\u5EA6\u7D50\u7B97\u7D00\u9304_' + today() + '.xlsx'); });
   };
-  loaders.pf = function () { alLoad(); $('pfMsg').textContent = '\u8F09\u5165\u4E2D\u2026'; api('/profiles').then(function (d) { PF = d.rows; pfDraw(); }).catch(err('pfMsg')); };
+  loaders.pf = function () { alLoad(); if (typeof enLoad === 'function') enLoad(); $('pfMsg').textContent = '\u8F09\u5165\u4E2D\u2026'; api('/profiles').then(function (d) { PF = d.rows; pfDraw(); }).catch(err('pfMsg')); };
   $('pfLoad').onclick = loaders.pf; $('pfQ').oninput = pfDraw; $('pfOnlyMiss').onchange = pfDraw; $('pfOnlyDiff').onchange = pfDraw;
   $('pfCsv').onclick = function () {
     var head = ['\u586B\u5BEB\u6642\u9593', '\u59D3\u540D', '\u54E1\u7DE8', '\u90E8\u9580', '\u8077\u7A31', '\u6848\u5834', '\u5165\u8077\u65E5', '\u61C9\u6709\u7279\u4F11\uFF08\u4F30\uFF09', '\u4ECA\u5E74\u5DF2\u4F11\u7279\u4F11\uFF08\u81EA\u586B\uFF09', '\u4ECA\u5E74\u5DF2\u4F11\u7279\u4F11\uFF08\u7CFB\u7D71\u6838\u51C6\uFF09', '\u5269\u9918\u7279\u4F11\uFF08\u4F30\uFF09', '\u624B\u6A5F', '\u901A\u8A0A\u5730\u5740', 'Email', '\u85AA\u8CC7\u65B9\u5F0F', '\u85AA\u8CC7\u91D1\u984D', '\u52DE\u4FDD\u6295\u4FDD\u85AA\u8CC7', '\u5065\u4FDD\u6295\u4FDD\u85AA\u8CC7', '\u8EAB\u5206\u8B49\u9A57\u8B49', '\u624B\u6A5F\u7D81\u5B9A', '\u8207\u7CFB\u7D71\u8CC7\u6599\u6BD4\u5C0D'];
@@ -3625,14 +3625,14 @@ var ADMIN_HTML = `<!DOCTYPE html>
         var del = el('button', '刪除', 'sm'), tdd = el('td'); del.onclick = function () { api('/tips/delete', { id: r.id }).then(tpLoad).catch(err('tpMsg')); }; tdd.appendChild(del); tr.appendChild(tdd); tb.appendChild(tr); }); }).catch(err('tpMsg')); }
   $('tpSend').onclick = function () { api('/tips', { names: $('tpNames').value, lines: $('tpLines').value.split('\\n'), times: +$('tpTimes').value, until: $('tpUntil').value }).then(function (d) { msg('tpMsg', '已發給：' + (d.sent.join('、') || '無') + (d.bad.length ? '；找不到或同名：' + d.bad.join('、') : ''), d.bad.length ? 'err' : 'ok'); tpLoad(); }).catch(err('tpMsg')); };
   var EN = null;
-  function enHead() { return ['出編時間', '姓名', '員編', '方式', '職稱', '案場／部處', '手機', '人易', '狀態']; }
-  function enRow(r) { return [r.at, r.name, r.no, r.how, r.title, r.site, r.phone, r.nueip, r.active]; }
+  function enHead() { return ['部門', '職稱', '案場', '姓名', '員編', '出編時間', '方式', '手機', '人易', '狀態']; }
+  function enRow(r) { return [r.dept, r.title, r.site, r.name, r.no, r.at, r.how, r.phone, r.nueip, r.active]; }
   function enLoad() { msg('enMsg', '載入中…'); return api('/emp-no-log').then(function (d) { EN = d.rows; msg('enMsg', '共 ' + EN.length + ' 人', 'ok'); var tb = $('enBody'); tb.innerHTML = '';
-      if (!EN.length) { var tr0 = el('tr'); var c0 = el('td', '還沒有出編紀錄', 'muted'); c0.colSpan = 8; tr0.appendChild(c0); tb.appendChild(tr0); }
-      EN.forEach(function (r) { var tr = el('tr'); [r.at, r.name, r.no, r.how, r.title, r.site, r.nueip, r.active].forEach(function (x) { tr.appendChild(el('td', x)); }); tb.appendChild(tr); }); return EN; }).catch(err('enMsg')); }
+      if (!EN.length) { var tr0 = el('tr'); var c0 = el('td', '還沒有出編紀錄', 'muted'); c0.colSpan = 9; tr0.appendChild(c0); tb.appendChild(tr0); }
+      EN.forEach(function (r) { var tr = el('tr'); [r.dept, r.title, r.site, r.name, r.no, r.at, r.how, r.nueip, r.active].forEach(function (x) { tr.appendChild(el('td', x)); }); tb.appendChild(tr); }); return EN; }).catch(err('enMsg')); }
   $('enLoad').onclick = enLoad;
   $('enXls').onclick = function () { (EN ? Promise.resolve(EN) : enLoad()).then(function (rows) { if (!rows) return; return loadXLSX().then(function () {
-      var ws = XLSX.utils.aoa_to_sheet([enHead()].concat(rows.map(enRow))), wb = XLSX.utils.book_new(); ws['!cols'] = [18, 10, 10, 14, 12, 16, 13, 8, 8].map(function (w) { return { wch: w }; });
+      var ws = XLSX.utils.aoa_to_sheet([enHead()].concat(rows.map(enRow))), wb = XLSX.utils.book_new(); ws['!cols'] = [12, 12, 16, 10, 10, 18, 14, 13, 8, 8].map(function (w) { return { wch: w }; });
       XLSX.utils.book_append_sheet(wb, ws, '出編人員'); XLSX.writeFile(wb, '出編人員_' + today() + '.xlsx'); }); }).catch(err('enMsg')); };
   function exLoad() { api('/att-exempt').then(function (d) { $('srNight').checked = !!d.rule.nightAm; $('srTo').value = d.rule.nightTo; $('srAuto').checked = d.rule.autoComp !== false; $('srAsk').checked = d.rule.supAsk !== false; $('srEve').value = d.rule.eveAfter || '18:30'; $('srAskF').value = d.rule.askFrom || '21:00'; $('srFree').value = d.rule.nightFree || 'all'; $('srCredit').checked = d.rule.autoCredit === true; $('srKwF').value = d.rule.kwFrom || '19:30'; $('srFull').value = d.rule.fullFrom || '22:00'; $('srExp').value = d.rule.compExpire || 45; $('srOtB').value = d.rule.otBase || 'in9'; $('srOtF').value = d.rule.otFrom || '18:00'; $('srKw').value = d.rule.nightKw || ''; var tb = $('exBody'); tb.innerHTML = '';
       if (!d.rows.length) { var tr0 = el('tr'); var c0 = el('td', '還沒有註記', 'muted'); c0.colSpan = 5; tr0.appendChild(c0); tb.appendChild(tr0); }
@@ -10601,6 +10601,11 @@ async function adminRoutes(req, env, url, p, M, DB, b) {
   if (p === "/emp-no-log" && M === "GET") {
     const logs = (await DB.prepare("SELECT ms, action, detail FROM audit WHERE action IN ('自動出編', '從人事資料後台帶入員編') ORDER BY ms DESC LIMIT 2000").all()).results;
     const seen = new Set(), rows = [];
+    /* 部門（陳軒朋 12/08：表上寫部門、職稱、案場、姓名、員編）：先看案場在哪個部（site_groups），再看人員資料／人易的部門 */
+    let SG = []; try { SG = JSON.parse((await DB.prepare("SELECT v FROM settings WHERE k = 'site_groups'").first() || {}).v || "[]") || []; } catch (x) {}
+    const allSites = (await DB.prepare("SELECT id, name FROM sites").all()).results;
+    const deptOfSite = (sid, sname) => { let id = sid; if (!id && sname) { const n = siteNorm(sname); const hit = allSites.find((x) => { const m = siteNorm(x.name); return m && n && (m.includes(n) || n.includes(m)); }); id = hit ? hit.id : null; }
+      const g = SG.find((x) => (id && (x.sites || []).includes(id)) || (sname && (x.extra || []).includes(sname))); return g ? String(g.name).replace(/[（(].*$/, "") : ""; };
     for (const l of logs) {
       for (const part of String(l.detail || "").split("、")) {
         const m = part.match(/^\s*(.+?)[：\s]+([A-Za-z]+\d+)/);
@@ -10608,9 +10613,9 @@ async function adminRoutes(req, env, url, p, M, DB, b) {
         const name = m[1].trim(), no = m[2];
         if (seen.has(no.toLowerCase())) continue;
         seen.add(no.toLowerCase());
-        const e = await DB.prepare("SELECT e.id, e.name, e.active, p.title, p.site, p.dept, p.phone FROM employees e LEFT JOIN profiles p ON p.emp_id = e.id WHERE LOWER(e.emp_no) = LOWER(?) LIMIT 1").bind(no).first();
+        const e = await DB.prepare("SELECT e.id, e.name, e.active, e.site_id, p.title, p.site, p.dept, p.phone, (SELECT dept_name FROM staff WHERE uid = e.nueip_uid) AS sdept FROM employees e LEFT JOIN profiles p ON p.emp_id = e.id WHERE LOWER(e.emp_no) = LOWER(?) LIMIT 1").bind(no).first();
         const st = await DB.prepare("SELECT 1 FROM staff WHERE LOWER(emp_no) = LOWER(?) LIMIT 1").bind(no).first();
-        rows.push({ at: twDate(l.ms) + " " + twClock(l.ms), name: e ? e.name : name, no, how: l.action === "自動出編" ? "依員編規則" : "人事資料後台帶入", title: e && e.title || "", site: e && (e.site || e.dept) || "", phone: e && e.phone || "", nueip: st ? "已建" : "尚未建", active: e ? (e.active ? "在職" : "停用") : "—", stillNo: !!e });
+        rows.push({ dept: e ? deptOfSite(e.site_id, e.site) || (e.dept && e.dept !== e.site ? e.dept : "") || e.sdept || "" : "", at: twDate(l.ms) + " " + twClock(l.ms), name: e ? e.name : name, no, how: l.action === "自動出編" ? "依員編規則" : "人事資料後台帶入", title: e && e.title || "", site: e && e.site || "", phone: e && e.phone || "", nueip: st ? "已建" : "尚未建", active: e ? (e.active ? "在職" : "停用") : "—", stillNo: !!e });
       }
     }
     return json({ rows });
