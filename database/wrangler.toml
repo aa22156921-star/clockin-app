@@ -1,0 +1,12 @@
+# 人事資料後台（database.aa22156921.workers.dev）— 陳軒朋 12/08 交給 clockin repo 管
+# 推到 main 且改到 database/ 時，.github/workflows/deploy-database.yml 會部署。
+name = "database"
+account_id = "8f4428c7b0554ba455b7aaf6007cd4fc"
+main = "worker.js"
+compatibility_date = "2025-01-01"
+workers_dev = true
+
+[[d1_databases]]
+binding = "DB"
+database_name = "hr-database"
+database_id = "4635dd99-304b-41bb-9d00-f1ed5b8cfa9b"

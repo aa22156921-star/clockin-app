@@ -82,3 +82,7 @@
 - 月薪未滿月算法與休假方式（陳軒朋 12/08，law_cfg 後台可改）：月薪制預設「上班天數＋例休」（monthMode=week）：一週做滿 weekFull（5）天，給例假＋休息日 weekRest（2）天照給薪；另列日曆天比例當參考（monthMode=cal 可改回）。休假方式 restType：週休（固定週六、週日）／排休（輪休，rosterStart：從到職日起每 7 天或週一到週日），核算時可逐筆改。沒有書面契約時視為 noContract（預設月薪制），並提醒補訂契約（施行細則 §7）。
 - 正班月薪（陳軒朋 12/08，law_cfg.ftMonthly／ptRe）：正班（非 PT）沒有日薪問題，一律照月薪制算（月薪已含例假、休息日工資），非 §84-1 人員照一般工時（每日 8、每週 40）；只有部分工時（職稱或員編含 ptRe，預設 PT|部分工時|兼職|臨時|工讀|計時）才用日薪／時薪。核算工具選「正班」會鎖定月薪；勞基法比對「正班月薪」項列出非 PT 卻填日薪／時薪的人。
 - 人事後台人員資訊下載（陳軒朋 12/08）：人事資料後台 database.aa22156921.workers.dev 用的 D1 是 hr-database（clockin 綁成 env.NOS）。clockin 後台「人員資料」頁「人事後台人員資訊」按鈕（/hrdb-emps，照在職／不在職／全部，可填姓名或員編只下載一人）下載 Excel（員編、姓名、身分證、生日、電話、Email、地址、到職日、案場、薪資、投保、帳戶、狀態、備註），每次下載記操作紀錄。注意：database 那支 worker 的 /api/* 伺服器端沒有驗密碼（只有網頁前端登入畫面），個資有外流風險，已提醒陳軒朋。
+
+## 人事資料後台（database Worker，陳軒朋 12/08 交給這個 repo 管）
+- 程式在 database/worker.js（從線上版原始碼取回），推到 main 且改到 database/ 會自動部署（.github/workflows/deploy-database.yml），D1 綁 hr-database（DB）。
+- 12/08 加伺服器端密碼：所有 /api/* 要帶 x-pass，密碼只存雜湊在 hr-database 的 hr_auth（k='pass'，v='鹽:sha256(鹽+密碼)'），沒設定就全部擋下；網頁上「改密碼」「登出」。密碼不要寫進程式或 repo。
