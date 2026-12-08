@@ -11730,8 +11730,10 @@ body.night .dayonly{display:none} body.day .nightonly{display:none}
     var lp = +(ls('ck_lastPunch') || 0), left = lp + 300000 - now();
     if (lp && left > 0) { setCard(0, true); buzz(); var lm = Math.floor(left / 60000), lsec = Math.ceil((left % 60000) / 1000); if (lsec === 60) { lm++; lsec = 0; }
       return toast('剛剛打過卡了，' + (lm ? lm + ' 分' : '') + (lsec ? ' ' + lsec + ' 秒' : '') + '後才能再打', 4200); }
-    busy = true; setCard(298, true); beep();
     var kind = picked || 'in', label = kind === 'in' ? '上班' : '下班';
+    /* 打卡前確認（陳軒朋 12/08：打卡鐘也要；跟 App 同一個後台開關 punch_confirm） */
+    if (me && me.punchConfirm !== false && !confirm('確定要打「' + label + '」卡嗎？\\n現在 ' + new Date(now() + 8 * 36e5).toISOString().slice(11, 16))) { setCard(0, true); return; }
+    busy = true; setCard(298, true); beep();
     getPos().then(function (p) { p.kind = kind; return api('/api/ping', { method: 'POST', body: JSON.stringify(p) }); }).then(function (d) {
       busy = false; setCard(0, true);
       if (typeof d.now === 'number') skew = d.now - Date.now();
