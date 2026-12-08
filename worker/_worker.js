@@ -8286,7 +8286,12 @@ var NO_RULES = [
   ["ccx", /秘書|財秘|行秘/], ["cct", /總幹事|社區經理/], ["w", /機動/], ["t", /夜班|安管/],
   ["q", /總公司|內勤|協理|幹部|經理|副理|襄理|行政|督導|會計|人資|助理|專員|主任|處長|副總|課長|組長|主管/], ["x", /日班|保全|管理員|特勤|警衛|門禁/]
 ];
-function noPrefix(title) { for (const r of NO_RULES) if (r[1].test(String(title || ""))) return r[0]; return ""; }
+/* 案場的經理／副理福利屬總幹事（陳軒朋 12/08）：職稱含經理、副理，且所在是案場（不是部處、總公司）→ 用總幹事字首 cct */
+function noPrefix(title, site) {
+  const t = String(title || ""), st = String(site || "").trim();
+  if (/經理|副理/.test(t) && st && !NOT_SITE_RE.test(st)) return "cct";
+  for (const r of NO_RULES) if (r[1].test(t)) return r[0]; return "";
+}
 __name(noPrefix, "noPrefix");
 async function allocEmpNo(env, p) {
   let hi = 599;
@@ -8329,7 +8334,8 @@ async function autoEmpNo(env, empId, title, by) {
   if (!e || String(e.emp_no || "").trim() || /測試|○|\(\d\)$/.test(e.name || "")) return "";
   const fromHr = await empNoFromHr(env, e);
   if (fromHr) return fromHr;
-  const p = noPrefix(title);
+  const pf = await env.DB.prepare("SELECT site FROM profiles WHERE emp_id = ?").bind(e.id).first();
+  const p = noPrefix(title, pf && pf.site);
   if (!p) return "";
   const no = await allocEmpNo(env, p);
   const r = await env.DB.prepare("UPDATE employees SET emp_no = ? WHERE id = ? AND (emp_no IS NULL OR emp_no = '')").bind(no, e.id).run();
@@ -8343,7 +8349,7 @@ async function autoEmpNosPending(env) {
   const done = [];
   const list = (await env.DB.prepare("SELECT e.id, e.name, p.title, p.site, p.dept FROM employees e JOIN profiles p ON p.emp_id = e.id WHERE e.active = 1 AND (e.emp_no IS NULL OR e.emp_no = '') AND COALESCE(e.need_profile, 0) = 0 AND p.title IS NOT NULL AND p.title <> ''").all()).results;
   for (const r of list) {
-    if (!noPrefix(r.title)) continue;
+    if (!noPrefix(r.title, r.site)) continue;
     const no = await autoEmpNo(env, r.id, r.title, "系統排程（補出編）");
     if (!no) continue;
     done.push(r.name + " " + no);
