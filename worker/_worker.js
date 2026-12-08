@@ -8209,7 +8209,7 @@ async function homeLayout(DB) {
   try {
     const r = await DB.prepare("SELECT v FROM settings WHERE k = 'home_layout'").first();
     const x = r && r.v ? JSON.parse(r.v) : null;
-    return x && Array.isArray(x.order) ? { order: x.order.map(String).slice(0, 40), hide: (x.hide || []).map(String).slice(0, 40) } : null;
+    return x && Array.isArray(x.order) ? { order: x.order.map(String).slice(0, 40), hide: (x.hide || []).map(String).slice(0, 40), btns: (x.btns || []).map(String).slice(0, 40), bhide: (x.bhide || []).map(String).slice(0, 40) } : null;
   } catch (e) {
     return null;
   }
