@@ -209,6 +209,7 @@ var EMPLOYEE_HTML = `<!DOCTYPE html>
   html.dark [style*="background:#fff"] { background:#1d2321 !important; }
   html.dark a { color:#7dd3c8; }
   html.dark #themeBtn { background:#232a28; color:var(--text); border-color:#38443f; }
+  html.dark #payBtn { background:#232a28 !important; color:var(--text) !important; border-color:#38443f !important; }
   #themeBtn { position:fixed; right:12px; bottom:calc(12px + env(safe-area-inset-bottom)); z-index:50; width:auto; font-size:13px; padding:7px 11px; border-radius:999px; border:1px solid #cfd8d5; background:#fff; color:#1c2421; box-shadow:0 1px 4px rgba(0,0,0,.12); opacity:.85; }
 </style>
 <script>(function () {
