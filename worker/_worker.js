@@ -922,7 +922,8 @@ if (/\\bLine\\//i.test(navigator.userAgent) && location.search.indexOf('openExte
       $('aSum').textContent = d.month.replace('-', ' \u5E74 ') + ' \u6708\uFF1A\u6709\u6253\u5361 ' + d.summary.punchDays + ' \u5929' + (d.summary.leaveDays ? '\u3001\u8ACB\u5047 ' + d.summary.leaveDays + ' \u5929' : '');
       var u = d.duty; if (u) { var st = u.need != null ? '上班天數 ' + u.worked + '／應上班 ' + u.need + ' 天' : '上班天數 ' + u.worked + ' 天'; st += (u.cat !== '不列計' ? '｜正常 ' + (u.ok || 0) : '') + '｜請假 ' + u.leave + '｜未打卡（曠職）' + u.absent + '｜早退 ' + u.early + (u.earlyMin ? '（' + u.earlyMin + ' 分）' : '') + '｜缺下班卡 ' + u.noout; $('aSum').textContent = d.month.replace('-', ' 年 ') + ' 月出勤情況：' + st; var sn = el('div', (u.rule || u.note || '') + (u.from ? '；' + u.from.slice(5).replace('-', '/') + ' 起列計，算到昨天' : '') + '。系統計算僅供參考，有疑問請按「問題反映」', 'muted'); sn.style.cssText = 'font-size:13px;margin-top:4px'; $('aSum').appendChild(sn);
         if (u.cat !== '不列計') { var ok = !u.absent && !u.early && !u.noout, ln = el('div', ok ? '✓ 本月目前沒有缺曠、早退、缺下班卡' : '本月有：' + [u.absent ? '曠職 ' + u.absent + ' 天' : '', u.early ? '早退 ' + u.early + ' 次（共 ' + u.earlyMin + ' 分）' : '', u.noout ? '缺下班卡 ' + u.noout + ' 次' : ''].filter(Boolean).join('、') + '（明細看下面標 ⚠️ 的日子）'); ln.style.cssText = 'margin-top:6px;font-weight:700;color:' + (ok ? 'var(--ok, #067647)' : 'var(--bad, #B42318)'); $('aSum').appendChild(ln); }
-        if (u.pay) { var p = u.pay, pl = el('div', '薪資試算（依薪資結構，僅供參考，實際以薪資單為準）：月薪 ' + p.month.toLocaleString() + (p.absAmt ? '－曠職 ' + u.absent + ' 天 ' + p.absAmt.toLocaleString() : '') + (p.earlyAmt ? '－早退 ' + u.earlyMin + ' 分 ' + p.earlyAmt.toLocaleString() : '') + '＝' + p.net.toLocaleString() + ' 元（一天＝月薪 ÷ ' + p.div + '，一小時＝一天 ÷ ' + p.hrs + '）', 'muted'); pl.style.cssText = 'font-size:13px;margin-top:4px'; $('aSum').appendChild(pl); } }
+        if (u.pay && u.pay.none) { var pn = el('div', '薪資試算：系統沒有你的薪資資料（沒有薪資）', 'muted'), pb = el('a', '　想看試算？填寫當時約定的薪資'); pb.href = 'javascript:void 0'; pb.onclick = function () { var v = prompt('當時約定的月薪（數字，例：38000）'); if (!v) return; var nt = prompt('補充說明（例：本薪＋職務加給，可空白）') || ''; api('/api/pay-self', { method: 'POST', body: JSON.stringify({ month_pay: +String(v).replace(/[^0-9]/g, ''), note: nt }) }).then(function (r) { if (r.error) return alert(r.error); loadAtt(d.month); }); }; pn.style.cssText = 'font-size:13px;margin-top:4px'; pn.appendChild(pb); $('aSum').appendChild(pn); }
+        if (u.pay && !u.pay.none) { var p = u.pay, pl = el('div', (p.self ? '薪資試算（用你填寫的約定薪資，待公司確認）：月薪 ' : '薪資試算（依薪資結構，僅供參考，實際以薪資單為準）：月薪 ') + p.month.toLocaleString() + (p.absAmt ? '－曠職 ' + u.absent + ' 天 ' + p.absAmt.toLocaleString() : '') + (p.earlyAmt ? '－早退 ' + u.earlyMin + ' 分 ' + p.earlyAmt.toLocaleString() : '') + '＝' + p.net.toLocaleString() + ' 元（一天＝月薪 ÷ ' + p.div + '，一小時＝一天 ÷ ' + p.hrs + '）', 'muted'); pl.style.cssText = 'font-size:13px;margin-top:4px'; $('aSum').appendChild(pl); } }
       var box = $('aList'); box.innerHTML = '';
       if (!d.days.length) { box.appendChild(el('div', '\u9019\u500B\u6708\u9084\u6C92\u6709\u7D00\u9304', 'muted')); return; }
       d.days.forEach(function (x) {
@@ -3784,7 +3785,7 @@ var ADMIN_HTML = `<!DOCTYPE html>
   var DS = [];
   function dsDraw() { var tb = $('dsBody'); tb.innerHTML = ''; var only = $('dsOnly').checked;
     DS.filter(function (r) { return !only || r.absent || r.early || r.noout; }).forEach(function (r) { var tr = el('tr');
-      [r.name, r.emp_no, r.cat, r.site, r.worked, r.need == null ? '—' : r.need, r.ok == null ? '—' : r.ok, r.leave, r.absent, r.early ? r.early + '／' + r.earlyMin : '0', r.noout, r.pay == null ? '待設定' : r.pay.toLocaleString(), r.ded == null ? '—' : r.ded.toLocaleString()].forEach(function (v, k) { var c = el('td', String(v)); if ((k === 8 || k === 9 || k === 10) && v && v !== '0') c.style.color = 'var(--bad, #B42318)'; tr.appendChild(c); });
+      [r.name, r.emp_no, r.cat, r.site, r.worked, r.need == null ? '—' : r.need, r.ok == null ? '—' : r.ok, r.leave, r.absent, r.early ? r.early + '／' + r.earlyMin : '0', r.noout, r.pay == null ? '沒有薪資' : r.pay.toLocaleString() + (/本人填寫/.test(r.paySrc || '') ? '（本人填寫）' : ''), r.ded == null ? '—' : r.ded.toLocaleString()].forEach(function (v, k) { var c = el('td', String(v)); if ((k === 8 || k === 9 || k === 10) && v && v !== '0') c.style.color = 'var(--bad, #B42318)'; tr.appendChild(c); });
       var ks = Object.keys(r.flags || {}).sort(); var c2 = el('td'); if (ks.length) { var dt = el('details'), sm = el('summary', ks.length + ' 天'); dt.appendChild(sm); dt.appendChild(el('div', ks.map(function (d) { return d.slice(5).replace('-', '/') + ' ' + r.flags[d]; }).join('\\n'), 'muted')); dt.lastChild.style.whiteSpace = 'pre-wrap'; c2.appendChild(dt); } else c2.textContent = r.note || ''; tr.appendChild(c2);
       tb.appendChild(tr); }); }
   function dsRun() { var mo = $('dsMonth').value; DS = []; $('dsBody').innerHTML = ''; var go = function (off) { msg('dsMsg', '計算中… ' + off + ' 人'); api('/duty-sum?month=' + mo + '&offset=' + off + '&limit=30').then(function (d) { DS = DS.concat(d.rows); dsDraw(); if (d.next != null) go(d.next); else msg('dsMsg', '完成：' + DS.length + ' 人（共 ' + d.total + ' 位在職）', 'ok'); }).catch(err('dsMsg')); }; go(0); }
@@ -7625,29 +7626,37 @@ __name(apiMyAttendance, "apiMyAttendance");
    做不滿（每班小時 − 容許分鐘）記早退；物業／內勤平日整天沒打卡記未打卡（曠職）；有上班沒下班記缺下班卡。請假、免打卡註記、補休抵缺勤不算。
    只從工時規則生效日（duty_rules.from）起列計，且只算到昨天；系統計算僅供參考，不帶進薪資。 */
 async function dutySummary(env, emp, month, days) {
-  const DB = env.DB, R = await dutyRules(DB), D = await dutyOf(DB, emp), today = twDate(Date.now());
+  const DB = env.DB, R = await dutyRules(DB), today = twDate(Date.now());
+  let D = await dutyOf(DB, emp);
   const from = month + "-01", last = addDays(addDays(from, 32).slice(0, 8) + "01", -1), end = last < today ? last : today;
   if (end < from) return null;
-  const supX = D && D.role === "office" && await supReason(DB, emp);
-  if (!D || supX) return { cat: "不列計", rule: "", note: "你的職務不列計上下班時數（只記錄）", need: null, worked: days.filter((x) => (x.in || x.out) && x.date >= from).length, leave: 0, absent: 0, early: 0, earlyMin: 0, noout: 0, flags: {} };
+  /* 幹部（陳軒朋 12/09）：不看上下班時數，只看平日有沒有任何紀錄（打卡、簽到、報班含 LINE、人易）；沒請假又整天沒紀錄才算曠職，按天數比例扣本薪。高層不列計 */
+  const supR = (D && D.role === "office") || !D ? await supReason(DB, emp) : null;
+  if (supR) {
+    const pt = await DB.prepare("SELECT title FROM profiles WHERE emp_id = ?").bind(emp.id).first().catch(() => null), st = emp.nueip_uid ? await DB.prepare("SELECT title FROM staff WHERE uid = ?").bind(emp.nueip_uid).first().catch(() => null) : null;
+    if (!/董事長|總經理|營運長|副總|技術長|管理長/.test(((pt && pt.title) || "") + " " + ((st && st.title) || ""))) D = { role: "sup", label: "幹部", hours: (R.prop && R.prop.dayWork) || 8, tol: 0 };
+    else D = null;
+  }
+  if (!D) return { cat: "不列計", rule: "", note: "你的職務不列計上下班時數（只記錄）", need: null, worked: days.filter((x) => (x.in || x.out) && x.date >= from).length, leave: 0, absent: 0, early: 0, earlyMin: 0, noout: 0, flags: {} };
   const wk = D.role !== "guard", tolM = D.tol || 0, needM = D.hours * 60;
   const pf = await DB.prepare("SELECT hire_date FROM profiles WHERE emp_id = ?").bind(emp.id).first().catch(() => null);
   const start = [from, R.from || from, pf && /^\d{4}-\d{2}-\d{2}$/.test(pf.hire_date || "") ? pf.hire_date : from].sort().pop();
   /* 打卡：App（含同員編其他帳號）＋人易；夜班下班卡可能在隔天，上班後 16 小時內的第一張下班卡算同一班 */
   const sib = await empSiblings(env), ids = (sib.get(emp.id) || { ids: [emp.id] }).ids;
   const d0 = twMs(from, "00:00"), d1 = twMs(end, "00:00") + 2 * 864e5;
-  const pg = (await DB.prepare("SELECT ms, kind FROM pings WHERE emp_id IN (SELECT value FROM json_each(?)) AND kind IN ('in', 'out') AND ms >= ? AND ms < ? ORDER BY ms").bind(JSON.stringify(ids), d0, d1).all()).results;
+  const pg = (await DB.prepare("SELECT ms, kind FROM pings WHERE emp_id IN (SELECT value FROM json_each(?)) AND kind IN ('in', 'out', 'check') AND ms >= ? AND ms < ? ORDER BY ms").bind(JSON.stringify(ids), d0, d1).all()).results;
+  const ck = new Set(pg.filter((p) => p.kind === "check").map((p) => twDate(p.ms)));
   const nm = new Map();
   if (emp.emp_no) try { for (const x of (await DB.prepare("SELECT date, nueip_in, nueip_out FROM nueip_diff WHERE UPPER(emp_no) = UPPER(?) AND date BETWEEN ? AND ?").bind(emp.emp_no, from, end).all()).results) nm.set(x.date + "|" + String(emp.emp_no).toUpperCase(), x); } catch (e) {}
   const lv = new Map(), ex = new Map(), rp = new Set(), np = new Set();
   /* 內勤在外報班（含 LINE 報班）也算有上班（陳軒朋 12/09） */
-  if (D.role === "office") try { for (const r of (await DB.prepare("SELECT ms FROM reports WHERE emp_id IN (SELECT value FROM json_each(?)) AND ms >= ? AND ms < ?").bind(JSON.stringify(ids), d0, d1).all()).results) rp.add(twDate(r.ms)); } catch (e) {}
+  if (D.role === "office" || D.role === "sup") try { for (const r of (await DB.prepare("SELECT ms FROM reports WHERE emp_id IN (SELECT value FROM json_each(?)) AND ms >= ? AND ms < ?").bind(JSON.stringify(ids), d0, d1).all()).results) rp.add(twDate(r.ms)); } catch (e) {}
   if (emp.emp_no) try { for (const r of (await DB.prepare("SELECT DISTINCT date FROM nueip_punch_log WHERE UPPER(emp_no) = UPPER(?) AND date BETWEEN ? AND ?").bind(emp.emp_no, from, end).all()).results) np.add(r.date); } catch (e) {}
   for (const r of (await DB.prepare("SELECT date, date_to, time, time_to FROM requests WHERE emp_id IN (SELECT value FROM json_each(?)) AND kind = 'leave' AND status = 'approved' AND date <= ? AND COALESCE(date_to, date) >= ?").bind(JSON.stringify(ids), end, from).all()).results)
     for (let d = r.date; d <= (r.date_to || r.date); d = addDays(d, 1)) { let m = needM; if (r.time && r.time_to) { const a = hm(r.time); let b = hm(r.time_to); if (b <= a) b += 1440; m = Math.min(needM, b - a); } lv.set(d, (lv.get(d) || 0) + m); }
   try { await DB.prepare(ATT_EXEMPT_SQL).run(); for (const r of (await DB.prepare("SELECT date, part FROM att_exempt WHERE emp_id = ? AND date BETWEEN ? AND ?").bind(emp.id, from, end).all()).results) ex.set(r.date, (ex.get(r.date) || 0) + (r.part === "all" || r.part === "整天" ? 1 : 0.5)); } catch (e) {}
   try { for (const r of (await DB.prepare("SELECT date, days FROM comp_leave WHERE emp_id = ? AND date BETWEEN ? AND ? AND days < 0").bind(emp.id, from, end).all()).results) ex.set(r.date, (ex.get(r.date) || 0) + Math.abs(r.days)); } catch (e) {}
-  const out = { cat: D.label, role: D.role, hours: D.hours, rule: D.role === "office" ? "" : D.label + "：每班 " + D.hours + " 小時，容許 " + tolM + " 分鐘" + (wk ? "，週一到週五" : "，有出勤才算天數"), need: wk ? 0 : null, worked: 0, ok: 0, leave: 0, absent: 0, early: 0, earlyMin: 0, noout: 0, flags: {}, from: start };
+  const out = { cat: D.label, role: D.role, hours: D.hours, rule: D.role === "office" ? "" : D.role === "sup" ? "幹部：不看上下班時數，平日有任何紀錄（打卡、簽到、報班）就算有上班；沒請假又整天沒紀錄才算曠職" : D.label + "：每班 " + D.hours + " 小時，容許 " + tolM + " 分鐘" + (wk ? "，週一到週五" : "，有出勤才算天數"), need: wk ? 0 : null, worked: 0, ok: 0, leave: 0, absent: 0, early: 0, earlyMin: 0, noout: 0, flags: {}, from: start };
   for (let d = from; d <= end; d = addDays(d, 1)) {
     const w = new Date(d + "T00:00:00Z").getUTCDay(), workday = w !== 0 && w !== 6 && !LEAVE_HOLIDAYS.has(d);
     if (wk && workday) out.need++;
@@ -7657,8 +7666,9 @@ async function dutySummary(env, emp, month, days) {
     else { const o = pg.filter((p) => p.kind === "out" && p.ms >= a0 && p.ms < a1).pop(); if (o && !pg.some((p) => p.kind === "in" && p.ms < o.ms && p.ms >= o.ms - 16 * 36e5)) outMs = o.ms; }
     const nr = emp.emp_no ? nm.get(d + "|" + String(emp.emp_no).toUpperCase()) : null;
     if (nr) { if (!inMs && nr.nueip_in) inMs = twMs(d, String(nr.nueip_in).slice(0, 5)); if (!outMs && nr.nueip_out) { let o = twMs(d, String(nr.nueip_out).slice(0, 5)); if (inMs && o <= inMs) o += 864e5; outMs = o; } }
-    const has = !!(inMs || outMs || rp.has(d) || np.has(d)), lvM = lv.get(d) || 0, exD = ex.get(d) || 0;
+    const has = !!(inMs || outMs || rp.has(d) || np.has(d) || ck.has(d)), lvM = lv.get(d) || 0, exD = ex.get(d) || 0;
     if (has) out.worked++;
+    if (D.role === "sup") { if (lvM >= needM || exD >= 1) { if (!has) out.leave++; continue; } if (d < start || d >= today || !workday) continue; if (has) { out.ok++; continue; } if (lvM) continue; let ng = null; try { ng = await nightGrant(DB, JSON.stringify(ids), d, await supRule(DB)); } catch (e) {} if (ng && ng.days >= 1) { out.leave++; out.flags[d] = "前一晚夜間有記錄，白天免出勤"; continue; } if (ng && ng.days > 0) { out.absent += 0.5; out.flags[d] = "前一晚夜間有記錄上午免出勤，下午沒有紀錄（曠職半天）"; continue; } out.absent++; out.flags[d] = "整天沒有紀錄（曠職）"; continue; }
     if (rp.has(d) && !inMs) { out.ok++; continue; }
     if (lvM >= needM || exD >= 1) { if (!has) out.leave++; continue; }
     if (d < start || d >= today) continue;
@@ -7673,13 +7683,16 @@ async function dutySummary(env, emp, month, days) {
 }
 __name(dutySummary, "dutySummary");
 /* 薪資試算（陳軒朋 12/09）：依薪資結構（monthlyPay）算曠職、早退扣款；一天＝月薪 ÷ 30（duty_rules.prop.payDiv），一小時＝一天 ÷ 每天工時（保全 12、其他 duty_rules.prop.dayWork 8）。只供參考，不帶進薪資 */
+/* 本人填寫的約定薪資（陳軒朋 12/09）：系統沒有薪資資料時，同仁可自己補「當時約定的薪資結構」，只拿來試算、標「本人填寫（待確認）」，不改正式薪資資料 */
+var PAY_SELF_SQL = "CREATE TABLE IF NOT EXISTS pay_self (emp_id INTEGER PRIMARY KEY, month_pay INTEGER, note TEXT, ms INTEGER)";
 async function dutyPayTrial(env, emp, u) {
   if (!u || !u.role) return null;
   let pay = null; try { pay = await monthlyPay(env, emp); } catch (e) {}
-  if (!pay || !pay.month) return null;
+  if (!pay || !pay.month) { try { await env.DB.prepare(PAY_SELF_SQL).run(); const ps = await env.DB.prepare("SELECT month_pay, note FROM pay_self WHERE emp_id = ?").bind(emp.id).first(); if (ps && ps.month_pay) pay = { month: ps.month_pay, src: "本人填寫的約定薪資（待確認）" + (ps.note ? "：" + ps.note : ""), self: true }; } catch (e) {} }
+  if (!pay || !pay.month) return { none: true };
   const R = await dutyRules(env.DB), div = (R.prop && R.prop.payDiv) || 30, hrs = u.role === "guard" ? (u.hours || 12) : ((R.prop && R.prop.dayWork) || 8);
   const day = pay.month / div, hour = day / hrs, absAmt = Math.round(day * (u.absent || 0)), earlyAmt = Math.round(hour * (u.earlyMin || 0) / 60);
-  return { month: pay.month, src: pay.src, div, hrs, day: Math.round(day), hour: Math.round(hour), absAmt, earlyAmt, ded: absAmt + earlyAmt, net: Math.round(pay.month - absAmt - earlyAmt) };
+  return { month: pay.month, src: pay.src, self: !!pay.self, div, hrs, day: Math.round(day), hour: Math.round(hour), absAmt, earlyAmt, ded: absAmt + earlyAmt, net: Math.round(pay.month - absAmt - earlyAmt) };
 }
 __name(dutyPayTrial, "dutyPayTrial");
 async function attendanceFor(env, emp, m) {
@@ -11015,7 +11028,7 @@ async function adminRoutes(req, env, url, p, M, DB, b) {
       let u = null; try { u = await dutySummary(env, e, mo, []); } catch (x) { u = { cat: "錯誤", note: String(x.message || x).slice(0, 80) }; }
       if (!u) continue;
       let pt = null; try { pt = await dutyPayTrial(env, e, u); } catch (x) {}
-      const pay = pt ? { month: pt.month, src: pt.src } : null, ded = pt ? pt.ded : null;
+      const pay = pt && !pt.none ? { month: pt.month, src: pt.src } : null, ded = pt && !pt.none ? pt.ded : null;
       rows.push({ id: e.id, name: e.name, emp_no: e.emp_no || "", site: ((R.sites || []).find((x) => x.id === e.site_id) || {}).name || "", cat: u.cat, need: u.need, worked: u.worked, ok: u.cat === '不列計' ? null : (u.ok || 0), leave: u.leave || 0, absent: u.absent || 0, early: u.early || 0, earlyMin: u.earlyMin || 0, noout: u.noout || 0, pay: pay ? pay.month : null, paySrc: pay ? pay.src : "", ded, flags: u.flags || {}, note: u.note || "" });
     }
     return json({ month: mo, total: all.length, offset: off, next: off + lim < all.length ? off + lim : null, rows, div });
@@ -12001,6 +12014,15 @@ var worker_default = {
       /* 案場紙本 QR（/q/案場編號）：打開一般打卡首頁，照常用定位打卡（陳軒朋 12/05） */
       if (/^\/q\/\d+$/.test(p) && (M === "GET" || M === "HEAD"))
         return Response.redirect(new URL(req.url).origin + "/?openExternalBrowser=1&q=" + p.slice(3), 302);
+      if (p === "/api/pay-self" && M === "POST") {
+        const emp = await currentEmployee(req, env); if (!emp || !emp.active) return json({ error: "請先綁定" }, 401);
+        let b = null; try { b = await req.json(); } catch (e) {}
+        const mp = Math.round(Number(b && b.month_pay) || 0); if (mp < 1000 || mp > 1e6) return json({ error: "請填月薪金額（數字）" }, 400);
+        await env.DB.prepare(PAY_SELF_SQL).run();
+        await env.DB.prepare("INSERT OR REPLACE INTO pay_self (emp_id, month_pay, note, ms) VALUES (?, ?, ?, ?)").bind(emp.id, mp, String(b.note || "").slice(0, 200), Date.now()).run();
+        await audit(env, emp.name, "本人填寫約定薪資", mp + (b.note ? "｜" + String(b.note).slice(0, 100) : ""));
+        return json({ ok: true });
+      }
       if (p === "/api/my-attendance" && M === "GET")
         return apiMyAttendance(req, env, url);
       if (p === "/api/my-balance" && M === "GET")
