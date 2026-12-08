@@ -85,4 +85,5 @@
 
 ## 人事資料後台（database Worker，陳軒朋 12/08 交給這個 repo 管）
 - 程式在 database/worker.js（從線上版原始碼取回），推到 main 且改到 database/ 會自動部署（.github/workflows/deploy-database.yml），D1 綁 hr-database（DB）。
+- 頁面最下面放同樣的「© …洪英特勤保全股份有限公司全權擁有之財產。開發者：陳軒朋」小字（陳軒朋 12/08）。
 - 12/08 加伺服器端密碼：所有 /api/* 要帶 x-pass，密碼只存雜湊在 hr-database 的 hr_auth（k='pass'，v='鹽:sha256(鹽+密碼)'），沒設定就全部擋下；網頁上「改密碼」「登出」。密碼不要寫進程式或 repo。

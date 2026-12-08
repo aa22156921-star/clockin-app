@@ -341,6 +341,7 @@ td.addr{min-width:200px}td.wide{min-width:150px}
 </main>
 </div>
 <div id="toast" class="hide"></div>
+<div style="text-align:center;font-size:11px;opacity:.5;margin:28px 0 14px;padding:0 16px">© 本系統為洪英制度建構時期，為建構制度系統而開發，由洪英特勤保全股份有限公司全權擁有之財產。開發者：陳軒朋</div>
 <script>
 var FL=[['no','員編'],['name','姓名'],['idno','身分證'],['birth','生日'],['phone','電話'],['email','Email'],['addr','地址'],['start','到職日'],['site','案場'],['salary','薪資'],['ins','投保'],['bank','銀行'],['status','狀態'],['memo','備註']];
 var EMPS=[],FILES=[],EDIT=null;
