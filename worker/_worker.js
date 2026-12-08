@@ -512,7 +512,7 @@ if (/\\bLine\\//i.test(navigator.userAgent) && location.search.indexOf('openExte
   function pad(n) { return (n < 10 ? '0' : '') + n; }
   function tw(ms) { var t = new Date(ms + 8 * 3600e3); return { d: t.getUTCFullYear() + '/' + pad(t.getUTCMonth() + 1) + '/' + pad(t.getUTCDate()),
     md: (t.getUTCMonth() + 1) + '/' + t.getUTCDate(), w: '\u65E5\u4E00\u4E8C\u4E09\u56DB\u4E94\u516D'.charAt(t.getUTCDay()), hm: pad(t.getUTCHours()) + ':' + pad(t.getUTCMinutes()), s: pad(t.getUTCSeconds()) }; }
-  function show(v) { ['vMsg', 'vHome', 'vStart', 'vProfile', 'vReport', 'vMain', 'vDisabled', 'vFix', 'vLeave', 'vOt', 'vOut', 'vBoss', 'vPay', 'vMine', 'vAtt', 'vBal'].forEach(function (id) { $(id).style.display = id === v ? 'block' : 'none'; }); }
+  function show(v) { if (window.__payBtn) window.__payBtn.style.display = v === 'vMain' ? '' : 'none'; ['vMsg', 'vHome', 'vStart', 'vProfile', 'vReport', 'vMain', 'vDisabled', 'vFix', 'vLeave', 'vOt', 'vOut', 'vBoss', 'vPay', 'vMine', 'vAtt', 'vBal'].forEach(function (id) { $(id).style.display = id === v ? 'block' : 'none'; }); }
 
 
   function api(path, opt) {
@@ -657,7 +657,7 @@ if (/\\bLine\\//i.test(navigator.userAgent) && location.search.indexOf('openExte
   function setStatus(kind, title, detail) { $('status').className = 'card ' + (kind || ''); $('sTitle').textContent = title; $('sDetail').textContent = detail || ''; }
 
   function enterMain() {
-    hbApply(me.layout);
+    hbApply(me.layout); payBtnInit();
     if (!window.__tipsDone && me.tips && me.tips.length && window.ckTips) { window.__tipsDone = 1; window.ckTips(me.tips, function (id) { api('/api/tip-seen', { method: 'POST', body: JSON.stringify({ id: id }) }); }); } /* 後台發的個人顯示提醒 */
     if (!window.__offerDone && me.compOffers && me.compOffers.length) { window.__offerDone = 1; setTimeout(function () { me.compOffers.forEach(function (o) { var ok = confirm(o.date.slice(5).replace('-', '/') + ' ' + o.why + '。\\n要用補休 ' + (o.days >= 1 ? '1 天' : '半天') + ' 抵嗎？\\n按「確定」用補休抵；按「取消」不用，照原本記錄。'); api('/api/comp-offer', { method: 'POST', body: JSON.stringify({ id: o.id, ok: ok }) }); }); }, 1500); } /* 補休抵缺勤：本人同意才扣 */
     show('vMain'); $('bossRow').style.display = me.viewer ? 'flex' : 'none'; $('btnReport').style.visibility = me.canReport ? 'visible' : 'hidden'; if (!me.canReport) { $('btnReport').style.display = 'none'; $('payRow').appendChild($('msgBtn')); $('msgRow').style.display = 'none'; } if (!me.viewer && !me.isSup) { ['btnCheck', 'btnOut'].forEach(function (id) { $(id).parentNode.style.display = 'none'; }); $('btnBal').style.display = 'none'; $('btnBal').parentNode.appendChild($('btnPay')); } /* \u4E0D\u80FD\u5831\u73ED\u7684\u4EBA\uFF1A\u554F\u984C\u53CD\u6620\u653E\u5230\u85AA\u8CC7\u55AE\u65C1\u908A\u7684\u7A7A\u4F4D */ $('who').textContent = icon() + ' ' + greet() + '\uFF0C' + given(me.name); $('greet').textContent = subline(); if (me.empNo) { var sn = document.createElement('small'); sn.textContent = me.name + '\u3000' + me.empNo; /* 員編旁邊放全名 */ sn.style.cssText = 'display:block;font-size:.55em;margin-top:4px;opacity:.7;font-weight:normal;letter-spacing:.5px'; $('who').appendChild(sn); }
@@ -923,7 +923,8 @@ if (/\\bLine\\//i.test(navigator.userAgent) && location.search.indexOf('openExte
       var u = d.duty; if (u) { var st = u.need != null ? '上班天數 ' + u.worked + '／應上班 ' + u.need + ' 天' : '上班天數 ' + u.worked + ' 天'; st += (u.cat !== '不列計' ? '｜正常 ' + (u.ok || 0) : '') + '｜請假 ' + u.leave + '｜未打卡（曠職）' + u.absent + '｜早退 ' + u.early + (u.earlyMin ? '（' + u.earlyMin + ' 分）' : '') + '｜缺下班卡 ' + u.noout; $('aSum').textContent = d.month.replace('-', ' 年 ') + ' 月出勤情況：' + st; var sn = el('div', (u.rule || u.note || '') + (u.from ? '；' + u.from.slice(5).replace('-', '/') + ' 起列計，算到昨天' : '') + '。系統計算僅供參考，有疑問請按「問題反映」', 'muted'); sn.style.cssText = 'font-size:13px;margin-top:4px'; $('aSum').appendChild(sn);
         if (u.cat !== '不列計') { var ok = !u.absent && !u.early && !u.noout, ln = el('div', ok ? '✓ 本月目前沒有缺曠、早退、缺下班卡' : '本月有：' + [u.absent ? '曠職 ' + u.absent + ' 天' : '', u.early ? '早退 ' + u.early + ' 次（共 ' + u.earlyMin + ' 分）' : '', u.noout ? '缺下班卡 ' + u.noout + ' 次' : ''].filter(Boolean).join('、') + '（明細看下面標 ⚠️ 的日子）'); ln.style.cssText = 'margin-top:6px;font-weight:700;color:' + (ok ? 'var(--ok, #067647)' : 'var(--bad, #B42318)'); $('aSum').appendChild(ln); }
         if (u.pay && u.pay.none) { var pn = el('div', '薪資試算：系統沒有你的薪資資料（沒有薪資）', 'muted'), pb = el('a', '　想看試算？填寫當時約定的薪資'); pb.href = 'javascript:void 0'; pb.onclick = function () { var v = prompt('當時約定的月薪（數字，例：38000）'); if (!v) return; var nt = prompt('補充說明（例：本薪＋職務加給，可空白）') || ''; api('/api/pay-self', { method: 'POST', body: JSON.stringify({ month_pay: +String(v).replace(/[^0-9]/g, ''), note: nt }) }).then(function (r) { if (r.error) return alert(r.error); loadAtt(d.month); }); }; pn.style.cssText = 'font-size:13px;margin-top:4px'; pn.appendChild(pb); $('aSum').appendChild(pn); }
-        if (u.pay && !u.pay.none) { var p = u.pay, pl = el('div', (p.self ? '薪資試算（用你填寫的約定薪資，待公司確認）：月薪 ' : '薪資試算（依薪資結構，僅供參考，實際以薪資單為準）：月薪 ') + p.month.toLocaleString() + (p.absAmt ? '－曠職 ' + u.absent + ' 天 ' + p.absAmt.toLocaleString() : '') + (p.earlyAmt ? '－早退 ' + u.earlyMin + ' 分 ' + p.earlyAmt.toLocaleString() : '') + '＝' + p.net.toLocaleString() + ' 元（一天＝月薪 ÷ ' + p.div + '，一小時＝一天 ÷ ' + p.hrs + '）', 'muted'); pl.style.cssText = 'font-size:13px;margin-top:4px'; $('aSum').appendChild(pl); } }
+        if (u.pay && !u.pay.none && u.pay.guard) { var pg2 = el('div', '薪資試算（僅供參考，未扣勞健保，以薪資單為準）：日薪 ' + u.pay.day.toLocaleString() + ' × 已出勤 ' + (u.att != null ? u.att : u.worked) + ' 天' + (u.pay.earlyAmt ? '－早退 ' + u.pay.earlyAmt.toLocaleString() : '') + '＝' + u.pay.net.toLocaleString() + ' 元（到昨天）', 'muted'); pg2.style.cssText = 'font-size:13px;margin-top:4px'; $('aSum').appendChild(pg2); }
+        else if (u.pay && !u.pay.none) { var p = u.pay, pl = el('div', (p.self ? '薪資試算（用你填寫的約定薪資，待公司確認）：月薪 ' : '薪資試算（依薪資結構，僅供參考，實際以薪資單為準）：月薪 ') + p.month.toLocaleString() + (p.absAmt ? '－曠職 ' + u.absent + ' 天 ' + p.absAmt.toLocaleString() : '') + (p.earlyAmt ? '－早退 ' + u.earlyMin + ' 分 ' + p.earlyAmt.toLocaleString() : '') + (p.unpaidAmt ? '－事假 ' + p.unpaidAmt.toLocaleString() : '') + (p.halfAmt ? '－病假半薪 ' + p.halfAmt.toLocaleString() : '') + '＝' + p.net.toLocaleString() + ' 元（一天＝月薪 ÷ ' + p.div + '，一小時＝一天 ÷ ' + p.hrs + '）', 'muted'); pl.style.cssText = 'font-size:13px;margin-top:4px'; $('aSum').appendChild(pl); } }
       var box = $('aList'); box.innerHTML = '';
       if (!d.days.length) { box.appendChild(el('div', '\u9019\u500B\u6708\u9084\u6C92\u6709\u7D00\u9304', 'muted')); return; }
       d.days.forEach(function (x) {
@@ -941,6 +942,49 @@ if (/\\bLine\\//i.test(navigator.userAgent) && location.search.indexOf('openExte
         x.reports.forEach(function (r) { line('\u{1F4DD} \u5831\u73ED ' + r.time + '\u3000' + (r.place ? r.place + '\uFF0F' : '') + '\u5B9A\u4F4D\uFF1A' + r.at); });
         box.appendChild(row);
       });
+    });
+  }
+  /* 右下角「本月薪資試算」（陳軒朋 12/09）：給同仁自己看這個月上了幾天、缺幾天、目前試算薪資（未扣勞健保），缺卡就知道要補卡 */
+  function payBtnInit() { if (window.__payBtn) return; var b = document.createElement('button'); b.id = 'payBtn'; b.type = 'button'; b.textContent = '本月薪資試算'; b.style.cssText = 'position:fixed;right:12px;bottom:calc(52px + env(safe-area-inset-bottom));z-index:50;width:auto;font-size:13px;padding:7px 12px;border-radius:999px;border:1px solid #cfd8d5;background:#fff;color:#1c2421;box-shadow:0 1px 4px rgba(0,0,0,.12)'; b.onclick = payTrialOpen; document.body.appendChild(b); window.__payBtn = b; }
+  function payTrialOpen() {
+    var ov = el('div'); ov.style.cssText = 'position:fixed;inset:0;z-index:90;background:rgba(0,0,0,.55);display:flex;align-items:flex-end;justify-content:center;padding:12px;box-sizing:border-box';
+    var bx = el('div'); bx.style.cssText = 'background:#fff;color:#1c2421;border-radius:16px;padding:16px;width:min(100%,460px);max-height:85vh;overflow:auto;font-size:16px;line-height:1.7';
+    var close = el('button', '關閉'); close.style.cssText = 'margin-top:12px'; close.onclick = function () { ov.remove(); }; ov.onclick = function (e) { if (e.target === ov) ov.remove(); };
+    bx.appendChild(el('div', '讀取中…', 'muted')); ov.appendChild(bx); document.body.appendChild(ov);
+    var m = new Date(now() + 8 * 3600e3).toISOString().slice(0, 7);
+    api('/api/my-attendance?month=' + m).then(function (d) {
+      bx.innerHTML = ''; var h = el('div', m.replace('-', ' 年 ') + ' 月　本月薪資試算'); h.style.cssText = 'font-weight:700;font-size:18px;margin-bottom:6px'; bx.appendChild(h);
+      var u = d.duty, line = function (t, st) { var x = el('div', t); if (st) x.style.cssText = st; bx.appendChild(x); return x; };
+      if (!u || u.cat === '不列計') { line('你的職務不列計出勤天數（只記錄），請以薪資單為準。'); bx.appendChild(close); return; }
+      var at = (u.att != null ? u.att : u.worked + (u.leave || 0)); line('已出勤 ' + at + ' 天' + (u.leave ? '（含請假 ' + u.leave + ' 天）' : ''), 'font-weight:700;font-size:20px');
+      line('到昨天為止' + (u.need != null ? '，這個月應上班 ' + u.need + ' 天' : '，保全照出勤天數計薪，少打卡就少算一天'));
+      var miss = u.absent || 0;
+      if (miss || u.noout || u.early) {
+        line((miss ? '缺 ' + miss + ' 天（沒有打卡紀錄）' : '') + (u.noout ? (miss ? '、' : '') + '缺下班卡 ' + u.noout + ' 次' : '') + (u.early ? ((miss || u.noout) ? '、' : '') + '早退 ' + u.early + ' 次' : ''), 'color:var(--bad, #B42318);font-weight:700');
+        line('如果其實有來上班只是忘了打卡，請按「補卡」補上，補了就不會算缺。', 'font-size:14px');
+        var fx = el('button', '去補卡'); fx.style.cssText = 'margin:4px 0'; fx.onclick = function () { ov.remove(); $('btnFix').click(); }; bx.appendChild(fx);
+        var ks = Object.keys(u.flags || {}).sort(); if (ks.length) line(ks.map(function (k) { return k.slice(5).replace('-', '/') + ' ' + u.flags[k]; }).join('\\n'), 'white-space:pre-wrap;font-size:14px;opacity:.8');
+      } else line('✓ 目前沒有缺天數、缺卡或早退', 'color:var(--ok, #067647);font-weight:700');
+      var p = u.pay, hr = el('hr'); hr.style.cssText = 'border:0;border-top:1px solid var(--line, #e3e8e6);margin:10px 0'; bx.appendChild(hr);
+      if (p && !p.none) {
+        line('月薪 ' + p.month.toLocaleString() + ' 元' + (p.self ? '（你填寫的約定薪資，待公司確認）' : ''));
+        if (p.guard) line('日薪 ' + p.day.toLocaleString() + ' 元（月薪 ÷ ' + p.div + '）× 已出勤 ' + at + ' 天');
+        if (p.absAmt) line('－ 缺 ' + u.absent + ' 天：' + p.absAmt.toLocaleString() + ' 元（一天＝月薪 ÷ ' + p.div + '）');
+        if (p.unpaidAmt) line('－ 事假 ' + u.unpaidDays + ' 天：' + p.unpaidAmt.toLocaleString() + ' 元（事假不給薪）');
+        if (p.halfAmt) line('－ 病假 ' + u.halfDays + ' 天：' + p.halfAmt.toLocaleString() + ' 元（病假半薪）');
+        if (p.earlyAmt) line('－ 早退 ' + u.earlyMin + ' 分：' + p.earlyAmt.toLocaleString() + ' 元');
+        line('＝ 目前試算 ' + p.net.toLocaleString() + ' 元' + (p.guard ? '（到昨天）' : ''), 'font-weight:700;font-size:20px');
+      } else line('（系統沒有你的薪資資料，請在下面填入月薪結構）', 'font-weight:700');
+      line('※ 還沒扣勞保、健保、所得稅等，只是依目前打卡紀錄試算，實際以薪資單為準。', 'font-size:13px;opacity:.75');
+      if (!p || p.none || p.self) {
+        var fm = el('div'); fm.style.cssText = 'margin-top:8px;padding:10px;border:1px dashed var(--line, #cfd8d5);border-radius:10px';
+        fm.appendChild(el('div', p && p.self ? '修改當時約定的月薪結構' : '填入當時約定的月薪結構', 'muted'));
+        var mk = function (lb) { var w = el('label', lb); w.style.cssText = 'display:block;margin:4px 0'; var i = el('input'); i.type = 'number'; i.inputMode = 'numeric'; i.placeholder = '0'; i.style.cssText = 'width:100%;background:#fff;color:#1c2421;border:1px solid #cfd8d5'; w.appendChild(i); fm.appendChild(w); return i; };
+        var b1 = mk('本薪'), b2 = mk('職務加給'), b3 = mk('其他加給（全勤、伙食等）'), sv = el('button', '存檔並試算'); sv.style.cssText = 'margin-top:6px';
+        sv.onclick = function () { var a = +b1.value || 0, c = +b2.value || 0, e2 = +b3.value || 0, t = a + c + e2; if (t < 1000) return alert('請填本薪等金額'); api('/api/pay-self', { method: 'POST', body: JSON.stringify({ month_pay: t, note: '本薪 ' + a + (c ? '＋職務加給 ' + c : '') + (e2 ? '＋其他 ' + e2 : '') }) }).then(function (r) { if (r && r.error) return alert(r.error); ov.remove(); payTrialOpen(); }); };
+        fm.appendChild(sv); bx.appendChild(fm);
+      }
+      bx.appendChild(close);
     });
   }
   function openAtt() {
@@ -1521,7 +1565,7 @@ if (/\\bLine\\//i.test(navigator.userAgent) && location.search.indexOf('openExte
 <div id="news" role="status" aria-live="polite"></div>
 <script>
 (function () {
-  var NEWS = { id: "2026-12-09a", times: 3, lines: ["出勤規則說明（12/9 更新）", "「我的出勤紀錄」最上面會顯示本月出勤情況：上班天數、請假、未打卡、早退、缺下班卡，每天有狀況的也會標出來（算到昨天）", "按「上班」或「下班」後會跳出確認，看一下時間沒錯再按「確定」，才會打卡；按「取消」就不會打卡", "上班、下班記得都打卡，每天的出勤才會完整記到；萬一忘了，可以用「補卡」補上", "保全每班 12 小時：前後合計差 40 分鐘內不算早退（例如早上 9 點上班，晚上 8 點 20 分以後下班都可以）", "物業（總幹事、秘書）每班 9 小時：前後合計差 30 分鐘內不算早退（例如早上 9 點上班，下午 5 點 30 分以後下班都可以）", "統計是系統計算，僅供參考；覺得不對請按「問題反映」"] };
+  var NEWS = { id: "2026-12-09b", times: 3, lines: ["出勤規則說明（12/9 更新）", "右下角多了「本月薪資試算」：看這個月已出勤幾天、缺幾天、目前試算薪資（還沒扣勞健保）；有缺卡可以直接按「去補卡」", "「我的出勤紀錄」最上面會顯示本月出勤情況：上班天數、請假、未打卡、早退、缺下班卡，每天有狀況的也會標出來（算到昨天）", "按「上班」或「下班」後會跳出確認，看一下時間沒錯再按「確定」，才會打卡；按「取消」就不會打卡", "上班、下班記得都打卡，每天的出勤才會完整記到；萬一忘了，可以用「補卡」補上", "保全每班 12 小時：前後合計差 40 分鐘內不算早退（例如早上 9 點上班，晚上 8 點 20 分以後下班都可以）", "物業（總幹事、秘書）每班 9 小時：前後合計差 30 分鐘內不算早退（例如早上 9 點上班，下午 5 點 30 分以後下班都可以）", "統計是系統計算，僅供參考；覺得不對請按「問題反映」"] };
   function get(k) { try { return localStorage.getItem(k); } catch (e) { return null; } }
   function set(k, v) { try { localStorage.setItem(k, v); } catch (e) {} }
   var seen = (get('news_seen') || '').split('|'), cnt = seen[0] === NEWS.id ? (+seen[1] || 0) : 0;
@@ -7652,8 +7696,11 @@ async function dutySummary(env, emp, month, days) {
   /* 內勤在外報班（含 LINE 報班）也算有上班（陳軒朋 12/09） */
   if (D.role === "office" || D.role === "sup") try { for (const r of (await DB.prepare("SELECT ms FROM reports WHERE emp_id IN (SELECT value FROM json_each(?)) AND ms >= ? AND ms < ?").bind(JSON.stringify(ids), d0, d1).all()).results) rp.add(twDate(r.ms)); } catch (e) {}
   if (emp.emp_no) try { for (const r of (await DB.prepare("SELECT DISTINCT date FROM nueip_punch_log WHERE UPPER(emp_no) = UPPER(?) AND date BETWEEN ? AND ?").bind(emp.emp_no, from, end).all()).results) np.add(r.date); } catch (e) {}
-  for (const r of (await DB.prepare("SELECT date, date_to, time, time_to FROM requests WHERE emp_id IN (SELECT value FROM json_each(?)) AND kind = 'leave' AND status = 'approved' AND date <= ? AND COALESCE(date_to, date) >= ?").bind(JSON.stringify(ids), end, from).all()).results)
-    for (let d = r.date; d <= (r.date_to || r.date); d = addDays(d, 1)) { let m = needM; if (r.time && r.time_to) { const a = hm(r.time); let b = hm(r.time_to); if (b <= a) b += 1440; m = Math.min(needM, b - a); } lv.set(d, (lv.get(d) || 0) + m); }
+  /* 請假：事假不給薪、病假（生理假）半薪、其他假給薪（陳軒朋 12/09：請假也算出勤天數，但事假要扣錢） */
+  const lvPay = { unpaid: 0, half: 0, paid: 0 };
+  for (const r of (await DB.prepare("SELECT date, date_to, time, time_to, leave_type FROM requests WHERE emp_id IN (SELECT value FROM json_each(?)) AND kind = 'leave' AND status = 'approved' AND date <= ? AND COALESCE(date_to, date) >= ?").bind(JSON.stringify(ids), end, from).all()).results)
+    for (let d = r.date; d <= (r.date_to || r.date); d = addDays(d, 1)) { let m = needM; if (r.time && r.time_to) { const a = hm(r.time); let b = hm(r.time_to); if (b <= a) b += 1440; m = Math.min(needM, b - a); } lv.set(d, (lv.get(d) || 0) + m);
+      if (d >= from && d < today) { const fr = Math.min(1, m / needM), t = String(r.leave_type || ""); if (/事假|家庭照顧/.test(t)) lvPay.unpaid += fr; else if (/病假|生理/.test(t)) lvPay.half += fr; else lvPay.paid += fr; } }
   try { await DB.prepare(ATT_EXEMPT_SQL).run(); for (const r of (await DB.prepare("SELECT date, part FROM att_exempt WHERE emp_id = ? AND date BETWEEN ? AND ?").bind(emp.id, from, end).all()).results) ex.set(r.date, (ex.get(r.date) || 0) + (r.part === "all" || r.part === "整天" ? 1 : 0.5)); } catch (e) {}
   try { for (const r of (await DB.prepare("SELECT date, days FROM comp_leave WHERE emp_id = ? AND date BETWEEN ? AND ? AND days < 0").bind(emp.id, from, end).all()).results) ex.set(r.date, (ex.get(r.date) || 0) + Math.abs(r.days)); } catch (e) {}
   const out = { cat: D.label, role: D.role, hours: D.hours, rule: D.role === "office" ? "" : D.role === "sup" ? "幹部：不看上下班時數，平日有任何紀錄（打卡、簽到、報班）就算有上班；沒請假又整天沒紀錄才算曠職" : D.label + "：每班 " + D.hours + " 小時，容許 " + tolM + " 分鐘" + (wk ? "，週一到週五" : "，有出勤才算天數"), need: wk ? 0 : null, worked: 0, ok: 0, leave: 0, absent: 0, early: 0, earlyMin: 0, noout: 0, flags: {}, from: start };
@@ -7679,6 +7726,8 @@ async function dutySummary(env, emp, month, days) {
     if (short > tolM) { out.early++; out.earlyMin += short; out.flags[d] = "早退 " + short + " 分（做了 " + Math.floor(workM / 60) + " 小時 " + (workM % 60) + " 分）"; }
     else out.ok++;
   }
+  out.att = out.worked + out.leave;
+  out.unpaidDays = Math.round(lvPay.unpaid * 100) / 100; out.halfDays = Math.round(lvPay.half * 100) / 100; out.paidLeaveDays = Math.round(lvPay.paid * 100) / 100;
   return out;
 }
 __name(dutySummary, "dutySummary");
@@ -7692,7 +7741,10 @@ async function dutyPayTrial(env, emp, u) {
   if (!pay || !pay.month) return { none: true };
   const R = await dutyRules(env.DB), div = (R.prop && R.prop.payDiv) || 30, hrs = u.role === "guard" ? (u.hours || 12) : ((R.prop && R.prop.dayWork) || 8);
   const day = pay.month / div, hour = day / hrs, absAmt = Math.round(day * (u.absent || 0)), earlyAmt = Math.round(hour * (u.earlyMin || 0) / 60);
-  return { month: pay.month, src: pay.src, self: !!pay.self, div, hrs, day: Math.round(day), hour: Math.round(hour), absAmt, earlyAmt, ded: absAmt + earlyAmt, net: Math.round(pay.month - absAmt - earlyAmt) };
+  const unpaidAmt = Math.round(day * (u.unpaidDays || 0)), halfAmt = Math.round(day * (u.halfDays || 0) / 2);
+  /* 保全照出勤天數計薪：目前試算＝日薪 ×（有上班天數＋給薪假天數＋病假半天）－早退；其他月薪制＝月薪－曠職－事假－病假半薪－早退 */
+  if (u.role === "guard") { const earned = Math.round(day * ((u.worked || 0) + (u.paidLeaveDays || 0) + (u.halfDays || 0) / 2)) - earlyAmt; return { guard: true, month: pay.month, src: pay.src, self: !!pay.self, div, hrs, day: Math.round(day), hour: Math.round(hour), absAmt: 0, earlyAmt, unpaidAmt: 0, halfAmt: 0, ded: earlyAmt, net: earned }; }
+  return { month: pay.month, src: pay.src, self: !!pay.self, div, hrs, day: Math.round(day), hour: Math.round(hour), absAmt, earlyAmt, unpaidAmt, halfAmt, ded: absAmt + earlyAmt + unpaidAmt + halfAmt, net: Math.round(pay.month - absAmt - earlyAmt - unpaidAmt - halfAmt) };
 }
 __name(dutyPayTrial, "dutyPayTrial");
 async function attendanceFor(env, emp, m) {
