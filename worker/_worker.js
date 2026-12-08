@@ -1386,8 +1386,10 @@ if (/\\bLine\\//i.test(navigator.userAgent) && location.search.indexOf('openExte
       .then(function () { busy = false; btns(false); if (pendKind) { var k = pendKind; pendKind = null; record(k); } });
   }
   $('btnRetry').onclick = function () { record(); };
-  $('btnClockIn').onclick = function () { record('in'); };
-  $('btnClockOut').onclick = function () { record('out'); };
+  /* 打卡前確認（陳軒朋 12/08：後台開關 settings.punch_confirm，預設開啟）：按上班／下班先跳確認，按確定才送出 */
+  function askPunch(k) { if (me && me.punchConfirm === false) return record(k); var t = tw(now()); if (confirm('確定要打「' + KL[k] + '」卡嗎？\\n現在 ' + t.hm)) record(k); }
+  $('btnClockIn').onclick = function () { askPunch('in'); };
+  $('btnClockOut').onclick = function () { askPunch('out'); };
   $('btnCheck').onclick = function () { show('vMain'); window.scrollTo(0, 0); record('check'); };
 
   /* 右上角「掃碼」：用 App 內相機掃案場紙本 QR（/q/編號），掃到就帶上案場編號，再請同仁按上班／下班（陳軒朋 12/06） */
@@ -1501,7 +1503,7 @@ if (/\\bLine\\//i.test(navigator.userAgent) && location.search.indexOf('openExte
 <div id="news" role="status" aria-live="polite"></div>
 <script>
 (function () {
-  var NEWS = { id: "2026-12-08h", times: 3, lines: ["出勤規則說明（12/8 起）", "薪資是照打卡的出勤天數來算，上班、下班記得都打卡，每天的出勤才會完整記到；萬一忘了，可以用「補卡」補上", "保全每班 12 小時：例如早上 9 點上班，晚上 9 點下班；差 20 分鐘內不算早退（8 點 40 分以後下班都可以）", "物業（總幹事、秘書）每班 9 小時：例如早上 9 點上班，下午 6 點下班；差 15 分鐘內不算早退（5 點 45 分以後下班都可以）", "有任何疑問，請按「問題反映」"] };
+  var NEWS = { id: "2026-12-08p", times: 3, lines: ["出勤規則說明（12/8 起）", "按「上班」或「下班」後會跳出確認，看一下時間沒錯再按「確定」，才會打卡；按「取消」就不會打卡", "薪資是照打卡的出勤天數來算，上班、下班記得都打卡，每天的出勤才會完整記到；萬一忘了，可以用「補卡」補上", "保全每班 12 小時：例如早上 9 點上班，晚上 9 點下班；差 20 分鐘內不算早退（8 點 40 分以後下班都可以）", "物業（總幹事、秘書）每班 9 小時：例如早上 9 點上班，下午 6 點下班；差 15 分鐘內不算早退（5 點 45 分以後下班都可以）", "有任何疑問，請按「問題反映」"] };
   function get(k) { try { return localStorage.getItem(k); } catch (e) { return null; } }
   function set(k, v) { try { localStorage.setItem(k, v); } catch (e) {} }
   var seen = (get('news_seen') || '').split('|'), cnt = seen[0] === NEWS.id ? (+seen[1] || 0) : 0;
@@ -2005,6 +2007,11 @@ var ADMIN_HTML = `<!DOCTYPE html>
         <div class="row" style="margin-top:6px"><b style="min-width:80px">手機號碼</b>
           <label style="flex-direction:row;align-items:center;gap:4px"><input type="checkbox" id="bcPhone"> 要填手機號碼（會存到人員資料）</label></div>
         <div class="row" style="margin-top:10px"><button class="primary" id="bcSave">儲存</button><span class="muted" id="bcMsg"></span></div>
+      </div>
+      <div class="card">
+        <h2>打卡前確認</h2>
+        <p class="muted" style="margin-top:0">開啟後，同仁按「上班」或「下班」會先跳出「確定要打卡嗎？現在幾點幾分」，按確定才打卡，避免按錯。同仁重新打開 App 後生效。</p>
+        <div class="row"><label style="flex-direction:row;align-items:center;gap:4px"><input type="checkbox" id="pcOn"> 上班、下班打卡前要確認</label><span class="muted" id="pcMsg"></span></div>
       </div>
       <div class="card">
         <h2>\u8EAB\u5206\u8B49\u540D\u55AE</h2>
@@ -3487,8 +3494,10 @@ var ADMIN_HTML = `<!DOCTYPE html>
     var pick = function (n) { var x = document.querySelector('input[name=' + n + ']:checked'); return x ? x.value : ''; };
     api('/bind-cfg', { id: pick('bcId'), check: pick('bcChk'), phone: $('bcPhone').checked }).then(function (d) { msg('bcMsg', '已儲存：' + ({ short3: '身分證後三碼', short4: '身分證後四碼', full: '完整身分證', none: '不用身分證' })[d.cfg.id] + '，' + (d.cfg.check === 'strict' ? '對不上擋下' : '對不上照放行並通知') + (d.cfg.phone ? '，要填手機' : ''), 'ok'); }).catch(err('bcMsg'));
   };
+  $('pcOn').onchange = function () { var on = $('pcOn').checked; api('/punch-confirm', { on: on }).then(function () { msg('pcMsg', on ? '已開啟：打卡前要確認' : '已關閉：一按就打卡', 'ok'); }).catch(err('pcMsg')); };
   loaders.emp = function () {
     bcLoad();
+    api('/punch-confirm').then(function (d) { $('pcOn').checked = !!d.on; }).catch(function () {});
     idvCount();
     apkStatus();
     refreshBase().then(function () {
@@ -7491,10 +7500,16 @@ async function apiMe(req, env) {
     checks: track.checks,
     poll,
     locate,
-    layout: await homeLayout(env.DB)
+    layout: await homeLayout(env.DB),
+    punchConfirm: await punchConfirmOn(env.DB)
   });
 }
 __name(apiMe, "apiMe");
+/* 打卡前確認開關（陳軒朋 12/08）：settings.punch_confirm = "0" 關閉，其他（含沒設定）都開啟 */
+async function punchConfirmOn(DB) {
+  try { const r = await DB.prepare("SELECT v FROM settings WHERE k = 'punch_confirm'").first(); return !(r && r.v === "0"); } catch (e) { return true; }
+}
+__name(punchConfirmOn, "punchConfirmOn");
 /* 主頁區塊排列（陳軒朋 12/07：管理員在 App 主頁左邊鉛筆自己調）：settings.home_layout = { order: [區塊 id], hide: [區塊 id] } */
 async function homeLayout(DB) {
   try {
@@ -9109,6 +9124,7 @@ var ADMIN_ACTION = {
   "/al-lookup": "查詢特休",
   "/org": "修改部門架構",
   "/bind-cfg": "修改員工登入方式",
+  "/punch-confirm": "修改打卡前確認",
   "/duty-rules": "修改工時規則",
   "/fix-reset": "重置補卡額度",
   "/requests/manual": "後台手動補卡",
@@ -10104,6 +10120,12 @@ async function adminRoutes(req, env, url, p, M, DB, b) {
   }
   if (p === "/bind-cfg" && M === "GET")
     return json(await bindCfg(DB));
+  if (p === "/punch-confirm" && M === "GET")
+    return json({ on: await punchConfirmOn(DB) });
+  if (p === "/punch-confirm" && M === "POST") {
+    await DB.prepare("INSERT OR REPLACE INTO settings (k, v) VALUES ('punch_confirm', ?)").bind(b.on ? "1" : "0").run();
+    return json({ ok: true, on: !!b.on });
+  }
   if (p === "/bind-cfg" && M === "POST") {
     const v = { id: ["short3", "short4", "full", "none"].includes(b.id) ? b.id : "short3", check: b.check === "strict" ? "strict" : "notify", phone: !!b.phone };
     await DB.prepare("INSERT OR REPLACE INTO settings (k, v) VALUES ('bind_cfg', ?)").bind(JSON.stringify(v)).run();
