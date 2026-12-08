@@ -2557,7 +2557,7 @@ var ADMIN_HTML = `<!DOCTYPE html>
       td(tr, pfPay(r)); td(tr, r.labor_ins || ''); td(tr, r.health_ins || ''); td(tr, r.hasId ? '\u6709' : el('span', '\u7121', 'tag t-late')); td(tr, r.dev ? '\u5DF2\u7D81\u5B9A' : '\u672A\u7D81\u5B9A');
       var dc = el('div'); if (!r.updated) dc.textContent = ''; else if (!r.diffs.length) dc.appendChild(el('span', '\u4E00\u81F4', 'tag t-ok')); else r.diffs.forEach(function (x) { dc.appendChild(el('div', '\u26A0\uFE0F ' + x)); }); dc.style.minWidth = '240px'; dc.style.fontSize = '13px'; var dtd = el('td'); dtd.appendChild(dc); tr.insertBefore(dtd, tr.children[2]);
       var vt = el('td'); if (r.updated) { var vb = el('button', '\u67E5\u770B\uFF0FPDF', 'sm'); vb.onclick = function () { pfOpen(r); }; vt.appendChild(vb); }
-      var ab = el('button', '\u51FA\u52E4\u7D00\u9304', 'sm'); ab.onclick = function () { attOpen(r.id, r.name); }; vt.appendChild(ab); tr.insertBefore(vt, tr.children[2]);
+      var ab = el('button', '\u51FA\u52E4\u7D00\u9304', 'sm'); ab.onclick = function () { attOpen(r.id, r.name); }; vt.appendChild(ab); var db1 = el('button', '全部資料', 'sm'); db1.title = '下載這個人在系統（D1）裡的所有紀錄（Excel，每張表一頁）'; db1.onclick = function () { pdDump(r.id, r.name); }; vt.appendChild(db1); tr.insertBefore(vt, tr.children[2]);
       tb.appendChild(tr);
     });
     if (!rows.length) { var tr = el('tr'); var c = td(tr, '\u6C92\u6709\u8CC7\u6599'); c.colSpan = 18; c.className = 'muted'; tb.appendChild(tr); }
@@ -2593,6 +2593,16 @@ var ADMIN_HTML = `<!DOCTYPE html>
         var b1 = el('button', '用目前', 'sm'), b2 = el('button', '用匯入', 'sm'), ip = el('input'), b3 = el('button', '存', 'sm'); ip.value = r.cur; ip.size = 14;
         b1.onclick = function () { go('cur'); }; b2.onclick = function () { go('imp'); }; b3.onclick = function () { go('edit', ip.value); };
         [b1, b2, ip, b3].forEach(function (x) { x.style.marginRight = '4px'; td.appendChild(x); }); tr.appendChild(td); tb.appendChild(tr); }); }).catch(err('pcMsg')); }
+  /* 個人完整資料下載（陳軒朋 12/08） */
+  var PD_TAB = { employees: '員工', profiles: '人員資料', profile_extra: '自訂欄位', profile_log: '人員資料歷史', profile_conflict: '匯入不一樣', pings: '打卡', reports: '報班', requests: '申請', req_msgs: '申請留言', schedule: '排班', devices: '綁定裝置', comp_leave: '補休', comp_offer: '補休詢問', att_exempt: '免打卡註記', att_review: '出勤審核', ot_decl: '夜間加班', emp_tips: '顯示提醒', emp_msg: '訊息', emp_rule: '人員規則', fix_reset: '補卡重置', al_settle: '特休結算', staff: '人易資料', nueip_diff: '人易比對', hr_line_queue: '人事LINE', audit: '操作紀錄' };
+  function pdDump(id, name) { msg('pfMsg', '下載 ' + name + ' 全部資料中…'); Promise.all([loadXLSX(), api('/person-dump?id=' + id)]).then(function (res) { var d = res[1], wb = XLSX.utils.book_new(), used = {}, n = 0;
+      if (!d.tables.length) throw new Error('沒有資料');
+      d.tables.forEach(function (t) { var cols = t.cols.slice(), tc = [];
+        cols.forEach(function (c, k) { if (/(^ms$|_ms$|^ms_)/.test(c)) tc.push(k); });
+        var head = cols.concat(tc.map(function (k) { return cols[k] + '（台灣時間）'; })), rows = t.rows.map(function (r) { return r.concat(tc.map(function (k) { var v = Number(r[k]); return v > 1e12 ? new Date(v + 8 * 36e5).toISOString().slice(0, 19).replace('T', ' ') : ''; })); });
+        n += rows.length; var nm = (PD_TAB[t.table] || t.table).slice(0, 28); if (used[nm]) nm = (nm + '_' + t.table).slice(0, 31); used[nm] = 1;
+        var ws = XLSX.utils.aoa_to_sheet([head].concat(rows)); ws['!cols'] = head.map(function (h) { return { wch: Math.min(40, Math.max(10, String(h).length * 2)) }; }); XLSX.utils.book_append_sheet(wb, ws, nm); });
+      XLSX.writeFile(wb, '個人資料_' + d.name + (d.emp_no ? '_' + d.emp_no : '') + '_' + today() + '.xlsx'); msg('pfMsg', '已下載 ' + d.name + '：' + d.tables.length + ' 張表、' + n + ' 筆', 'ok'); }).catch(err('pfMsg')); }
   /* 匯出完整資料／匯入（陳軒朋 12/08） */
   var PF_COLS = [['員編', 'emp_no'], ['姓名', 'name'], ['部門', function (r) { return r.dept || r.st_dept || ''; }], ['職稱', function (r) { return r.title || r.st_title || ''; }], ['案場', 'site'], ['手機', 'phone'], ['通訊地址', 'address'], ['Email', function (r) { return r.email || r.st_email || ''; }], ['入職日', function (r) { return r.hire_date || (r.sys && r.sys.hire) || ''; }],
     ['今年已休特休（自填）', 'al_used'], ['剩餘特休（估）', 'alLeft'], ['薪資方式', 'pay_type'], ['薪資金額', 'pay_amount'], ['勞保投保薪資', 'labor_ins'], ['健保投保薪資', 'health_ins'], ['填寫時間', 'updated'], ['狀態', function (r) { return r.active === 0 ? '不在職' : '在職'; }]];
@@ -10823,6 +10833,33 @@ async function adminRoutes(req, env, url, p, M, DB, b) {
   if (p === "/law-check" && M === "GET") {
     const mo = /^\d{4}-\d{2}$/.test(url.searchParams.get("month") || "") ? url.searchParams.get("month") : twDate(Date.now()).slice(0, 7);
     return json(await lawCheck(env, mo));
+  }
+  if (p === "/person-dump" && M === "GET") {
+    /* 每個人 D1 完整資料下載（陳軒朋 12/08）：掃所有資料表，依 emp_id／員編／姓名找出這個人的資料；密碼、裝置雜湊、token 不匯出 */
+    const id = Number(url.searchParams.get("id") || 0);
+    const emp = id ? await DB.prepare("SELECT * FROM employees WHERE id = ?").bind(id).first() : null;
+    if (!emp) return json({ error: "找不到這位員工" }, 404);
+    const SECRET = /hash|token|reg_code|secret|pass|^pin$|^h$/i, MASK = /id_no|idno|id_number/i, SKIP = /^(sqlite_|_cf|d1_)|^(settings|idv|sup_sess|sup_pin|att_link)$/;
+    const tabs = (await DB.prepare("SELECT name FROM sqlite_master WHERE type = 'table'").all()).results.map((t) => t.name).filter((n) => !SKIP.test(n));
+    const out = [];
+    for (const t of tabs) {
+      try {
+        const cols = (await DB.prepare("PRAGMA table_info(" + JSON.stringify(t) + ")").all()).results.map((c) => c.name);
+        let where = null, args = [];
+        if (t === "employees") { where = "id = ?"; args = [id]; }
+        else if (t === "audit") { where = "detail LIKE ?"; args = ["%" + emp.name + "%"]; }
+        else if (cols.includes("emp_id")) { where = "emp_id = ?"; args = [id]; }
+        else if (cols.includes("emp_no") && emp.emp_no) { where = "emp_no = ?" + (cols.includes("name") ? " OR name = ?" : ""); args = cols.includes("name") ? [emp.emp_no, emp.name] : [emp.emp_no]; }
+        else if (cols.includes("name") && /staff|queue|diff|settle|profile|emp|hr_/.test(t)) { where = "name = ?"; args = [emp.name]; }
+        if (!where) continue;
+        const rows = (await DB.prepare("SELECT * FROM " + JSON.stringify(t) + " WHERE " + where + " LIMIT 20000").bind(...args).all()).results;
+        if (!rows.length) continue;
+        const keep = cols.filter((c) => !SECRET.test(c));
+        out.push({ table: t, cols: keep, rows: rows.map((r) => keep.map((c) => { let v = r[c]; if (v != null && MASK.test(c)) { v = String(v); v = v.length > 4 ? v.slice(0, 1) + "*".repeat(v.length - 4) + v.slice(-3) : v; } return v; })) });
+      } catch (e) {}
+    }
+    await audit(env, "管理員", "下載個人完整資料", emp.name + (emp.emp_no ? " " + emp.emp_no : "") + "｜" + out.length + " 張表");
+    return json({ name: emp.name, emp_no: emp.emp_no || "", tables: out });
   }
   if (p === "/law-text" && M === "GET") {
     let notes = []; try { await DB.prepare("CREATE TABLE IF NOT EXISTS law_note (law TEXT NOT NULL, no TEXT NOT NULL, note TEXT, ms INTEGER, PRIMARY KEY (law, no))").run(); notes = (await DB.prepare("SELECT law, no, note FROM law_note").all()).results; } catch (e) {}
