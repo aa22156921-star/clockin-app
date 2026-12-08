@@ -2090,12 +2090,16 @@ var ADMIN_HTML = `<!DOCTYPE html>
         <div class="row" style="margin-top:8px"><button class="primary" id="rrSave">儲存</button><span class="muted" id="rrMsg"></span></div>
       </div>
       <div class="card">
-        <h2>顯示提醒（發給個人）</h2>
-        <p class="muted" style="margin-top:0">同仁打開 App 時，上方跳出提醒（跟「介面更新」一樣的樣子，不是訊息）。可以一次填多位，用逗號分開。</p>
-        <div class="row"><label>同仁<input id="tpNames" list="clNames" size="18" placeholder="例：邱偉倫、陳治平"></label><label>顯示幾次<input type="number" id="tpTimes" value="3" style="width:56px"></label><label>顯示到<input type="date" id="tpUntil"></label></div>
+        <h2>顯示提醒</h2>
+        <p class="muted" style="margin-top:0">同仁打開 App 時，上方跳出提醒（跟「介面更新」一樣的樣子，不是訊息）。發過的都列在下面。</p>
+        <div class="row"><label>發給<select id="tpMode"><option value="people">個人</option><option value="sup">幹部</option><option value="office">內勤</option><option value="dept">部門</option><option value="site">案場</option><option value="all">公司（全部在職）</option></select></label>
+          <label id="tpNamesL">同仁<input id="tpNames" list="clNames" size="18" placeholder="例：邱偉倫、陳治平（逗號分開）"></label>
+          <label id="tpDeptL" style="display:none">部門<select id="tpDept"></select></label>
+          <label id="tpSiteL" style="display:none">案場<input id="tpSite" list="tpSites" size="14"><datalist id="tpSites"></datalist></label></div>
+        <div class="row"><label>顯示幾次<input type="number" id="tpTimes" value="3" style="width:56px"></label><label>顯示到<input type="date" id="tpUntil"></label></div>
         <textarea id="tpLines" rows="4" style="width:100%;margin-top:6px" placeholder="第一行是標題，下面每行一點"></textarea>
         <div class="row" style="margin-top:6px"><button class="primary" id="tpSend">發送提醒</button><span class="muted" id="tpMsg"></span></div>
-        <div class="scroll" style="margin-top:6px"><table><thead><tr><th>發送時間</th><th>同仁</th><th>內容</th><th>已顯示</th><th></th></tr></thead><tbody id="tpBody"></tbody></table></div>
+        <div class="scroll" style="margin-top:6px"><table><thead><tr><th>發送時間</th><th>發給</th><th>內容</th><th>已看到／人數</th><th>顯示到</th><th></th></tr></thead><tbody id="tpBody"></tbody></table></div>
       </div>
       <div class="card">
         <h2>補休（可編輯天數）</h2>
@@ -3672,11 +3676,19 @@ var ADMIN_HTML = `<!DOCTYPE html>
   $('erSave').onclick = function () { api('/emp-rule', { name: $('erName').value, cat: $('erCat').value }).then(function (d) { msg('erMsg', d.name + '：' + (d.cat === 'guard' ? '保全' : '物業') + (d.auto ? '（自動）' : ''), 'ok'); erLoad(); clLoad(); }).catch(err('erMsg')); };
   function rrLoad() { api('/rep-rule').then(function (d) { $('rrKm').value = d.distKm; $('rrDist').checked = d.district !== false; [['rrMis', d.mismatch], ['rrNp', d.noPosDesc], ['rrNn', d.noPosNoDesc]].forEach(function (x) { [].forEach.call(document.querySelectorAll('input[name=' + x[0] + ']'), function (i) { i.checked = i.value === x[1]; }); }); }).catch(err('rrMsg')); }
   $('rrSave').onclick = function () { var pk = function (n) { var x = document.querySelector('input[name=' + n + ']:checked'); return x ? x.value : ''; }; api('/rep-rule', { distKm: +$('rrKm').value, district: $('rrDist').checked, mismatch: pk('rrMis'), noPosDesc: pk('rrNp'), noPosNoDesc: pk('rrNn') }).then(function () { msg('rrMsg', '已儲存，下一筆報班就照新規則', 'ok'); }).catch(err('rrMsg')); };
+  function tpMode() { var m = $('tpMode').value; $('tpNamesL').style.display = m === 'people' ? '' : 'none'; $('tpDeptL').style.display = m === 'dept' ? '' : 'none'; $('tpSiteL').style.display = m === 'site' ? '' : 'none'; }
+  $('tpMode').onchange = tpMode;
   function tpLoad() { api('/tips').then(function (d) { var tb = $('tpBody'); tb.innerHTML = '';
-      if (!d.rows.length) { var tr0 = el('tr'); var c0 = el('td', '還沒有發過', 'muted'); c0.colSpan = 5; tr0.appendChild(c0); tb.appendChild(tr0); }
-      d.rows.forEach(function (r) { var tr = el('tr'); [r.at, r.name, r.lines.join('／'), r.shown + '／' + r.times + (r.until ? '（到 ' + r.until + '）' : '')].forEach(function (x) { tr.appendChild(el('td', x)); });
-        var del = el('button', '刪除', 'sm'), tdd = el('td'); del.onclick = function () { api('/tips/delete', { id: r.id }).then(tpLoad).catch(err('tpMsg')); }; tdd.appendChild(del); tr.appendChild(tdd); tb.appendChild(tr); }); }).catch(err('tpMsg')); }
-  $('tpSend').onclick = function () { api('/tips', { names: $('tpNames').value, lines: $('tpLines').value.split('\\n'), times: +$('tpTimes').value, until: $('tpUntil').value }).then(function (d) { msg('tpMsg', '已發給：' + (d.sent.join('、') || '無') + (d.bad.length ? '；找不到或同名：' + d.bad.join('、') : ''), d.bad.length ? 'err' : 'ok'); tpLoad(); }).catch(err('tpMsg')); };
+      var ds = $('tpDept'), cur = ds.value; ds.innerHTML = ''; (d.depts || []).forEach(function (n) { var o = el('option', n); o.value = n; ds.appendChild(o); }); if (cur) ds.value = cur;
+      var dl = $('tpSites'); dl.innerHTML = ''; (d.sites || []).forEach(function (n) { var o = document.createElement('option'); o.value = n; dl.appendChild(o); });
+      if (!d.rows.length) { var tr0 = el('tr'); var c0 = el('td', '還沒有發過', 'muted'); c0.colSpan = 6; tr0.appendChild(c0); tb.appendChild(tr0); }
+      d.rows.forEach(function (r) { var tr = el('tr'); var tg = el('td', r.target); tg.title = r.names; tr.appendChild(el('td', r.at)); tr.appendChild(tg); tr.appendChild(el('td', r.lines.join('／'))); tr.appendChild(el('td', r.seen + '／' + r.n)); tr.appendChild(el('td', r.until || ''));
+        var del = el('button', '刪除', 'sm'), tdd = el('td'); del.onclick = function () { if (!confirm('刪除這批提醒（' + r.n + ' 人）？還沒看到的人就不會再跳出。')) return; api('/tips/delete-group', { key: r.key }).then(tpLoad).catch(err('tpMsg')); }; tdd.appendChild(del); tr.appendChild(tdd); tb.appendChild(tr); }); }).catch(err('tpMsg')); }
+  $('tpSend').onclick = function () { var m = $('tpMode').value, lines = $('tpLines').value.split('\\n');
+    var tgt = m === 'dept' ? $('tpDept').value : m === 'site' ? $('tpSite').value : '';
+    var who = m === 'people' ? $('tpNames').value : m === 'all' ? '公司全部在職同仁' : m === 'sup' ? '幹部' : m === 'office' ? '內勤' : tgt;
+    if (!confirm('發給「' + who + '」？\\n' + lines.filter(function (x) { return x.trim(); }).join('\\n'))) return;
+    api('/tips', { mode: m, target: tgt, names: $('tpNames').value, lines: lines, times: +$('tpTimes').value, until: $('tpUntil').value }).then(function (d) { msg('tpMsg', '已發給 ' + d.n + ' 人（' + d.label + '）' + (d.bad.length ? '；找不到或同名：' + d.bad.join('、') : ''), d.bad.length ? 'err' : 'ok'); tpLoad(); }).catch(err('tpMsg')); };
   var EN = null;
   var EN_X = { phone: '手機', address: '地址', email: 'Email', hire: '到職日' };
   function enCols() { var a = []; [].forEach.call(document.querySelectorAll('.enCol'), function (c) { if (c.checked) a.push(c.value); }); return a; }
@@ -9721,6 +9733,7 @@ var ADMIN_ACTION = {
   "/att-exempt": "免打卡註記",
   "/tips": "發顯示提醒",
   "/tips/delete": "刪除顯示提醒",
+  "/tips/delete-group": "刪除顯示提醒",
   "/comp-auto-run": "補休自動抵（立即執行）",
   "/sup-ot/decide": "幹部加班換補休核准",
   "/sup-ot/revoke": "撤銷幹部加班換補休",
@@ -10838,24 +10851,56 @@ async function adminRoutes(req, env, url, p, M, DB, b) {
     }
     return json({ rows });
   }
+  /* 顯示提醒對象（陳軒朋 12/08）：全部／部門（site_groups 的部）／案場／幹部內勤／個人；同一次發送記一個 grp，後台照批次列 */
   if (p === "/tips" && M === "GET") {
-    await DB.prepare(EMP_TIP_SQL).run();
-    return json({ rows: (await DB.prepare("SELECT t.id, t.lines, t.times, t.shown, t.ms, t.until, e.name FROM emp_tips t JOIN employees e ON e.id = t.emp_id ORDER BY t.id DESC LIMIT 100").all()).results.map((r) => ({ ...r, lines: JSON.parse(r.lines), at: twDate(r.ms) + " " + twClock(r.ms) })) });
+    await DB.prepare(EMP_TIP_SQL).run(); try { await DB.prepare("ALTER TABLE emp_tips ADD COLUMN grp TEXT").run(); } catch (e) {}
+    let SG = []; try { SG = JSON.parse((await DB.prepare("SELECT v FROM settings WHERE k = 'site_groups'").first() || {}).v || "[]") || []; } catch (e) {}
+    const rows = (await DB.prepare("SELECT COALESCE(t.grp, t.lines) AS g, MIN(t.grp) AS grp, MIN(t.lines) AS lines, MAX(t.times) AS times, MAX(t.until) AS until, MIN(t.ms) AS ms, COUNT(*) AS n, SUM(t.shown > 0) AS seen, GROUP_CONCAT(e.name, '、') AS names FROM emp_tips t JOIN employees e ON e.id = t.emp_id GROUP BY g ORDER BY MIN(t.ms) DESC LIMIT 60").all()).results;
+    return json({ rows: rows.map((r) => { let tg = ""; try { tg = r.grp ? JSON.parse(r.grp).label : ""; } catch (e) {} return { key: r.g, target: tg || (r.n > 3 ? r.n + " 人" : r.names), names: r.names, n: r.n, seen: r.seen, lines: JSON.parse(r.lines), times: r.times, until: r.until, at: twDate(r.ms) + " " + twClock(r.ms) }; }),
+      depts: SG.map((g) => String(g.name)), sites: (await DB.prepare("SELECT name FROM sites WHERE active = 1 ORDER BY name").all()).results.map((r) => r.name) });
   }
   if (p === "/tips" && M === "POST") {
-    await DB.prepare(EMP_TIP_SQL).run();
-    const names = String(b.names || "").split(/[,，、\s]+/).map((x) => x.trim()).filter(Boolean);
+    await DB.prepare(EMP_TIP_SQL).run(); try { await DB.prepare("ALTER TABLE emp_tips ADD COLUMN grp TEXT").run(); } catch (e) {}
     const lines = (Array.isArray(b.lines) ? b.lines : String(b.lines || "").split("\n")).map((x) => String(x).trim().slice(0, 200)).filter(Boolean).slice(0, 8);
-    if (!names.length || !lines.length) return json({ error: "要填同仁姓名和提醒內容" }, 400);
-    const times = Math.max(1, Math.min(10, Number(b.times) || 3)), until = DATE_RE.test(b.until || "") ? b.until : null, ok = [], bad = [];
-    for (const nm of names) {
-      const es = (await DB.prepare("SELECT id, name FROM employees WHERE active = 1 AND (name = ? OR UPPER(emp_no) = UPPER(?))").bind(nm, nm).all()).results;
-      if (es.length !== 1) { bad.push(nm); continue; }
-      await DB.prepare("INSERT INTO emp_tips (emp_id, lines, times, shown, ms, until) VALUES (?, ?, ?, 0, ?, ?)").bind(es[0].id, JSON.stringify(lines), times, Date.now(), until).run();
-      ok.push(es[0].name);
+    if (!lines.length) return json({ error: "要填提醒內容" }, 400);
+    const mode = ["all", "dept", "site", "sup", "office", "people"].includes(b.mode) ? b.mode : "people", ok = [], bad = [];
+    let ids = [], label = "";
+    if (mode === "all") { ids = (await DB.prepare("SELECT id FROM employees WHERE active = 1").all()).results.map((r) => r.id); label = "公司（全部在職）"; }
+    else if (mode === "dept" || mode === "site") {
+      const sitesA = (await DB.prepare("SELECT id, name FROM sites").all()).results;
+      let sids = [], names = [];
+      if (mode === "dept") { let SG = []; try { SG = JSON.parse((await DB.prepare("SELECT v FROM settings WHERE k = 'site_groups'").first() || {}).v || "[]") || []; } catch (e) {} const g = SG.find((x) => x.name === b.target); if (!g) return json({ error: "找不到這個部門" }, 400); sids = g.sites || []; names = (g.extra || []).concat(sitesA.filter((x) => sids.includes(x.id)).map((x) => x.name)); label = "部門：" + g.name; }
+      else { const st = sitesA.find((x) => x.name === b.target) || sitesA.find((x) => siteNorm(x.name) === siteNorm(b.target)); if (!st && !b.target) return json({ error: "請選案場" }, 400); sids = st ? [st.id] : []; names = [st ? st.name : String(b.target)]; label = "案場：" + (st ? st.name : b.target); }
+      const nn = names.map(siteNorm).filter(Boolean);
+      for (const e of (await DB.prepare("SELECT e.id, e.site_id, p.site FROM employees e LEFT JOIN profiles p ON p.emp_id = e.id WHERE e.active = 1").all()).results) { const ps = siteNorm(e.site || ""); if (sids.includes(e.site_id) || (ps && nn.some((n) => n === ps || n.includes(ps) || ps.includes(n)))) ids.push(e.id); }
+    } else if (mode === "sup" || mode === "office") {
+      /* 內勤＝部門／案場是內勤、總公司、汐科、財務、行政、人資、稽核、總管理處；幹部＝幹部判定（supReason）但不是內勤（陳軒朋 12/08 分開發） */
+      const OFF = /內勤|後勤|總管理處|總公司|汐科|財務|行政|人資|稽核/;
+      for (const e of (await DB.prepare("SELECT e.id, e.name, e.nueip_uid, e.supervisor, s.dept_name, p.dept, p.site, si.name AS sn FROM employees e LEFT JOIN staff s ON s.uid = e.nueip_uid LEFT JOIN profiles p ON p.emp_id = e.id LEFT JOIN sites si ON si.id = e.site_id WHERE e.active = 1").all()).results) {
+        const off = OFF.test([e.dept_name, e.dept, e.site, e.sn].filter(Boolean).join(" "));
+        if (mode === "office" ? off : !off && await supReason(DB, e)) ids.push(e.id);
+      }
+      label = mode === "office" ? "內勤" : "幹部";
     }
-    await audit(env, "管理員", "發顯示提醒", ok.join("、") + "｜" + lines[0]);
-    return json({ ok: true, sent: ok, bad });
+    else {
+      for (const nm of String(b.names || "").split(/[,，、\s]+/).map((x) => x.trim()).filter(Boolean)) { const es = (await DB.prepare("SELECT id, name FROM employees WHERE active = 1 AND (name = ? OR UPPER(emp_no) = UPPER(?))").bind(nm, nm).all()).results; if (es.length !== 1) bad.push(nm); else ids.push(es[0].id); }
+      label = "";
+    }
+    ids = [...new Set(ids)];
+    if (!ids.length) return json({ error: "沒有符合的同仁" + (bad.length ? "（找不到或同名：" + bad.join("、") + "）" : "") }, 400);
+    const times = Math.max(1, Math.min(10, Number(b.times) || 3)), until = DATE_RE.test(b.until || "") ? b.until : null, now = Date.now();
+    const grp = JSON.stringify({ id: now, label: label || "個人" });
+    const st = ids.map((id) => DB.prepare("INSERT INTO emp_tips (emp_id, lines, times, shown, ms, until, grp) VALUES (?, ?, ?, 0, ?, ?, ?)").bind(id, JSON.stringify(lines), times, now, until, grp));
+    for (let k = 0; k < st.length; k += 80) await DB.batch(st.slice(k, k + 80));
+    if (mode === "people") for (const id of ids) { const e = await DB.prepare("SELECT name FROM employees WHERE id = ?").bind(id).first(); if (e) ok.push(e.name); }
+    await audit(env, "管理員", "發顯示提醒", (label || ok.join("、")) + "（" + ids.length + " 人）｜" + lines[0]);
+    return json({ ok: true, n: ids.length, label: label || ok.join("、"), bad });
+  }
+  if (p === "/tips/delete-group" && M === "POST") {
+    await DB.prepare(EMP_TIP_SQL).run();
+    await DB.prepare("DELETE FROM emp_tips WHERE COALESCE(grp, lines) = ?").bind(String(b.key || "")).run();
+    await audit(env, "管理員", "刪除顯示提醒", String(b.key || "").slice(0, 80));
+    return json({ ok: true });
   }
   if (p === "/tips/delete" && M === "POST") {
     await DB.prepare(EMP_TIP_SQL).run();
