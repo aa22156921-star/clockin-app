@@ -2213,10 +2213,12 @@ var ADMIN_HTML = `<!DOCTYPE html>
       </div>
       <div class="card">
         <h2>報班判斷規則</h2>
-        <p class="muted" style="margin-top:0">有定位、地點描述對得上就直接通過。對得上＝定位在描述的案場、描述的案場在定位附近，或定位所在的區（例：板橋）寫在描述裡；有沒有外出申請都一樣。報班送出後不能修改。</p>
+        <p class="muted" style="margin-top:0">起碼要「有寫原因」而且「定位對得上」才通過（陳軒朋 12/09）。有定位、地點描述對得上就直接通過。對得上＝定位在描述的案場、描述的案場在定位附近，或定位所在的區（例：板橋）寫在描述裡；有沒有外出申請都一樣。報班送出後不能修改。</p>
         <div class="row"><label>描述的案場在定位幾公里內算對得上<input type="number" step="0.5" id="rrKm" style="width:64px"></label><label style="flex-direction:row;align-items:center;gap:4px"><input type="checkbox" id="rrDist"> 定位所在的區寫在描述裡也算</label></div>
         <div class="row"><b style="min-width:120px">有定位、描述對不上</b><label style="flex-direction:row;gap:4px"><input type="radio" name="rrMis" value="reject"> 不通過</label><label style="flex-direction:row;gap:4px"><input type="radio" name="rrMis" value="check"> 待審核</label></div>
-        <div class="row"><b style="min-width:120px">有描述、沒定位</b><label style="flex-direction:row;gap:4px"><input type="radio" name="rrNp" value="check"> 待審核</label><label style="flex-direction:row;gap:4px"><input type="radio" name="rrNp" value="block"> 不能報班</label></div>
+        <div class="row"><b style="min-width:120px">人在某案場、原因寫別的</b><label style="flex-direction:row;gap:4px"><input type="radio" name="rrMa" value="reject"> 不通過</label><label style="flex-direction:row;gap:4px"><input type="radio" name="rrMa" value="check"> 待審核</label></div>
+        <div class="row"><b style="min-width:120px">有定位、沒寫原因</b><label style="flex-direction:row;gap:4px"><input type="radio" name="rrNd" value="block"> 不能報班（要寫原因）</label><label style="flex-direction:row;gap:4px"><input type="radio" name="rrNd" value="reject"> 不通過</label><label style="flex-direction:row;gap:4px"><input type="radio" name="rrNd" value="check"> 待審核</label></div>
+        <div class="row"><b style="min-width:120px">有原因、沒定位</b><label style="flex-direction:row;gap:4px"><input type="radio" name="rrNp" value="reject"> 不通過</label><label style="flex-direction:row;gap:4px"><input type="radio" name="rrNp" value="check"> 待審核</label><label style="flex-direction:row;gap:4px"><input type="radio" name="rrNp" value="block"> 不能報班</label></div>
         <div class="row"><b style="min-width:120px">沒定位、沒描述</b><label style="flex-direction:row;gap:4px"><input type="radio" name="rrNn" value="block"> 不能報班</label><label style="flex-direction:row;gap:4px"><input type="radio" name="rrNn" value="check"> 待審核</label></div>
         <div class="row" style="margin-top:8px"><button class="primary" id="rrSave">儲存</button><span class="muted" id="rrMsg"></span></div>
       </div>
@@ -3913,8 +3915,8 @@ var ADMIN_HTML = `<!DOCTYPE html>
       d.rows.forEach(function (r) { var tr = el('tr'); [r.name, r.emp_no || '', r.cat === 'guard' ? '保全' : '物業', r.ms ? new Date(r.ms + 8 * 36e5).toISOString().slice(0, 16).replace('T', ' ') : ''].forEach(function (x) { tr.appendChild(el('td', x)); }); tb.appendChild(tr); });
     }).catch(err('erMsg')); }
   $('erSave').onclick = function () { api('/emp-rule', { name: $('erName').value, cat: $('erCat').value }).then(function (d) { msg('erMsg', d.name + '：' + (d.cat === 'guard' ? '保全' : '物業') + (d.auto ? '（自動）' : ''), 'ok'); erLoad(); clLoad(); }).catch(err('erMsg')); };
-  function rrLoad() { api('/rep-rule').then(function (d) { $('rrKm').value = d.distKm; $('rrDist').checked = d.district !== false; [['rrMis', d.mismatch], ['rrNp', d.noPosDesc], ['rrNn', d.noPosNoDesc]].forEach(function (x) { [].forEach.call(document.querySelectorAll('input[name=' + x[0] + ']'), function (i) { i.checked = i.value === x[1]; }); }); }).catch(err('rrMsg')); }
-  $('rrSave').onclick = function () { var pk = function (n) { var x = document.querySelector('input[name=' + n + ']:checked'); return x ? x.value : ''; }; api('/rep-rule', { distKm: +$('rrKm').value, district: $('rrDist').checked, mismatch: pk('rrMis'), noPosDesc: pk('rrNp'), noPosNoDesc: pk('rrNn') }).then(function () { msg('rrMsg', '已儲存，下一筆報班就照新規則', 'ok'); }).catch(err('rrMsg')); };
+  function rrLoad() { api('/rep-rule').then(function (d) { $('rrKm').value = d.distKm; $('rrDist').checked = d.district !== false; [['rrMis', d.mismatch], ['rrMa', d.misAtSite], ['rrNd', d.noDesc], ['rrNp', d.noPosDesc], ['rrNn', d.noPosNoDesc]].forEach(function (x) { [].forEach.call(document.querySelectorAll('input[name=' + x[0] + ']'), function (i) { i.checked = i.value === x[1]; }); }); }).catch(err('rrMsg')); }
+  $('rrSave').onclick = function () { var pk = function (n) { var x = document.querySelector('input[name=' + n + ']:checked'); return x ? x.value : ''; }; api('/rep-rule', { distKm: +$('rrKm').value, district: $('rrDist').checked, mismatch: pk('rrMis'), misAtSite: pk('rrMa'), noDesc: pk('rrNd'), noPosDesc: pk('rrNp'), noPosNoDesc: pk('rrNn') }).then(function () { msg('rrMsg', '已儲存，下一筆報班就照新規則', 'ok'); }).catch(err('rrMsg')); };
   function tpMode() { var m = $('tpMode').value; $('tpNamesL').style.display = m === 'people' ? '' : 'none'; $('tpDeptL').style.display = m === 'dept' ? '' : 'none'; $('tpSiteL').style.display = m === 'site' ? '' : 'none'; }
   $('tpMode').onchange = tpMode;
   function tpLoad() { api('/tips').then(function (d) { var tb = $('tpBody'); tb.innerHTML = '';
@@ -7749,7 +7751,7 @@ async function dutySummary(env, emp, month, days) {
   if (emp.emp_no) try { for (const x of (await DB.prepare("SELECT date, nueip_in, nueip_out FROM nueip_diff WHERE UPPER(emp_no) = UPPER(?) AND date BETWEEN ? AND ?").bind(emp.emp_no, from, end).all()).results) nm.set(x.date + "|" + String(emp.emp_no).toUpperCase(), x); } catch (e) {}
   const lv = new Map(), ex = new Map(), rp = new Set(), np = new Set();
   /* 內勤在外報班（含 LINE 報班）也算有上班（陳軒朋 12/09） */
-  if (D.role === "office" || D.role === "sup") try { for (const r of (await DB.prepare("SELECT ms FROM reports WHERE emp_id IN (SELECT value FROM json_each(?)) AND ms >= ? AND ms < ?").bind(JSON.stringify(ids), d0, d1).all()).results) rp.add(twDate(r.ms)); } catch (e) {}
+  if (D.role === "office" || D.role === "sup") try { for (const r of (await DB.prepare("SELECT ms FROM reports WHERE emp_id IN (SELECT value FROM json_each(?)) AND ms >= ? AND ms < ? AND COALESCE(verdict, 'ok') = 'ok'").bind(JSON.stringify(ids), d0, d1).all()).results) rp.add(twDate(r.ms)); } catch (e) {}
   if (emp.emp_no) try { for (const r of (await DB.prepare("SELECT DISTINCT date FROM nueip_punch_log WHERE UPPER(emp_no) = UPPER(?) AND date BETWEEN ? AND ?").bind(emp.emp_no, from, end).all()).results) np.add(r.date); } catch (e) {}
   /* 請假：事假不給薪、病假（生理假）半薪、其他假給薪（陳軒朋 12/09：請假也算出勤天數，但事假要扣錢） */
   const lvPay = { unpaid: 0, half: 0, paid: 0 };
@@ -8818,8 +8820,9 @@ __name(reverseAddr, "reverseAddr");
    對得上：定位在描述的案場、描述的案場在定位 distKm 公里內、或定位地址的區（例：板橋）出現在描述裡。報班送出後不能修改 */
 async function repRule(DB) {
   try { const r = await DB.prepare("SELECT v FROM settings WHERE k = 'rep_rule'").first(); const x = r && r.v ? JSON.parse(r.v) : {};
-    return { distKm: Number(x.distKm) > 0 ? Math.min(50, +x.distKm) : 3, district: x.district !== false, mismatch: x.mismatch === "check" ? "check" : "reject", noPosDesc: x.noPosDesc === "block" ? "block" : "check", noPosNoDesc: x.noPosNoDesc === "check" ? "check" : "block" };
-  } catch (e) { return { distKm: 3, district: true, mismatch: "reject", noPosDesc: "check", noPosNoDesc: "block" }; }
+    const v3 = (a, dv) => ["reject", "check", "block"].includes(a) ? a : dv;
+    return { distKm: Number(x.distKm) > 0 ? Math.min(50, +x.distKm) : 3, district: x.district !== false, mismatch: v3(x.mismatch, "reject"), misAtSite: v3(x.misAtSite, "reject"), noPosDesc: v3(x.noPosDesc, "reject"), noPosNoDesc: v3(x.noPosNoDesc, "block"), noDesc: v3(x.noDesc, "block") };
+  } catch (e) { return { distKm: 3, district: true, mismatch: "reject", misAtSite: "reject", noPosDesc: "reject", noPosNoDesc: "block", noDesc: "block" }; }
 }
 __name(repRule, "repRule");
 function repDescMatch(place, gpsSite, addr, lat, lng, sites, RR) {
@@ -8851,9 +8854,11 @@ async function apiReport(req, env) {
   const RR = await repRule(DB);
   if (!hasPos && !place && RR.noPosNoDesc === "block") return json({ error: "沒有定位也沒有寫地點，不能報班。請開定位，或寫清楚在哪裡、做什麼" }, 400);
   if (!hasPos && place && RR.noPosDesc === "block") return json({ error: "沒有定位不能報班，請開啟定位再送" }, 400);
-  const dm = hasPos ? repDescMatch(place, okSite ? gpsSite : null, addr, b.lat, b.lng, sites, RR) : { ok: false, why: "沒有定位，待管理處審核" };
-  /* 人在某個案場、只是描述寫別的 → 不算「完全不合」，送審核；不在任何案場又對不上才不通過 */
-  const dist = null, verdict = hasPos ? (dm.ok ? "ok" : RR.mismatch === "reject" && !okSite ? "rejected" : "check") : "check";
+  if (hasPos && !place && RR.noDesc === "block") return json({ error: "請寫原因：在哪裡、做什麼（例：板橋○○社區 管委會例會）" }, 400);
+  const dm = hasPos ? (place ? repDescMatch(place, okSite ? gpsSite : null, addr, b.lat, b.lng, sites, RR) : { ok: false, why: "沒有寫原因" }) : { ok: false, why: "沒有定位" };
+  /* 陳軒朋 12/09：起碼要有原因、定位也對得上才放行；沒定位、定位跟原因不符都不放行（各情況後台可改：不通過／待審核／不能報班） */
+  const pick = (a) => a === "check" ? "check" : "rejected";
+  const dist = null, verdict = !hasPos ? pick(place ? RR.noPosDesc : RR.noPosNoDesc) : !place ? pick(RR.noDesc) : dm.ok ? "ok" : okSite ? pick(RR.misAtSite) : pick(RR.mismatch);
   const vt = (hasPos ? "GPS\uFF1A" + (gpsSite || addr || b.lat.toFixed(5) + ", " + b.lng.toFixed(5)) + (isNum(b.acc) ? "\uFF08\u8AA4\u5DEE\u7D04 " + Math.round(b.acc) + " \u516C\u5C3A\uFF09" : "") : "\u6C92\u6709\u5B9A\u4F4D\uFF08\u624B\u6A5F\u672A\u958B\u5B9A\u4F4D\uFF09") + (okSite ? "" : "\uFF5C\u4E0D\u5728\u6848\u5834\uFF0C\u5F85\u7BA1\u7406\u8655\u5BE9\u6838");
   const vt2 = vt + "｜" + (verdict === "ok" ? "通過：" : verdict === "rejected" ? "不通過：" : "待審核：") + dm.why;
   await DB.prepare(`INSERT INTO reports (emp_id, ms, type, place, note, lat, lng, acc, place_lat, place_lng, gps_site, gps_addr, dist, verdict, verdict_text) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`).bind(emp.id, now, type, place, note, hasPos ? b.lat : null, hasPos ? b.lng : null, isNum(b.acc) ? b.acc : null, geo ? geo.lat : null, geo ? geo.lng : null, gpsSite, addr, dist, verdict, vt2).run();
@@ -11477,7 +11482,8 @@ async function adminRoutes(req, env, url, p, M, DB, b) {
   if (p === "/rep-rule" && M === "GET")
     return json(await repRule(DB));
   if (p === "/rep-rule" && M === "POST") {
-    const v = { distKm: Number(b.distKm) > 0 ? Math.min(50, +b.distKm) : 3, district: b.district !== false, mismatch: b.mismatch === "check" ? "check" : "reject", noPosDesc: b.noPosDesc === "block" ? "block" : "check", noPosNoDesc: b.noPosNoDesc === "check" ? "check" : "block" };
+    const v3 = (a, dv) => ["reject", "check", "block"].includes(a) ? a : dv;
+    const v = { distKm: Number(b.distKm) > 0 ? Math.min(50, +b.distKm) : 3, district: b.district !== false, mismatch: v3(b.mismatch, "reject"), misAtSite: v3(b.misAtSite, "reject"), noPosDesc: v3(b.noPosDesc, "reject"), noPosNoDesc: v3(b.noPosNoDesc, "block"), noDesc: v3(b.noDesc, "block") };
     await DB.prepare("INSERT OR REPLACE INTO settings (k, v) VALUES ('rep_rule', ?)").bind(JSON.stringify(v)).run();
     return json({ ok: true, rule: v });
   }
