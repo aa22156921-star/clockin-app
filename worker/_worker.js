@@ -1547,7 +1547,7 @@ window.ckTips = function (tips, seen) {
   setTimeout(next, Math.max(1200, (window.__newsUntil || 0) - Date.now()));
 };
 </script>
-<div style="text-align:center;font-size:11px;opacity:.45;margin:28px 0 14px;padding:0 16px">© 本系統為洪英制度建構時期，為建構制度系統而開發；系統、程式及資料之所有權、著作權等一切相關權利，完全屬於洪英特勤保全股份有限公司（HYS）所有。開發者：陳軒朋</div>
+<div style="text-align:center;font-size:11px;opacity:.45;margin:28px 0 14px;padding:0 16px">© 本系統為洪英制度建構時期，為建構制度系統而開發；系統、程式及資料之所有權、著作權等一切相關權利，完全屬於洪英特勤保全股份有限公司（HYS）所有。</div>
 </body>
 </html>
 `;
@@ -4731,7 +4731,7 @@ var ADMIN_HTML = `<!DOCTYPE html>
   if (KEY) api('/sites').then(enter).catch(function () {});
 })();
 <\/script>
-<div style="text-align:center;font-size:11px;opacity:.5;margin:28px 0 14px">© 本系統為洪英制度建構時期，為建構制度系統而開發；系統、程式及資料之所有權、著作權等一切相關權利，完全屬於洪英特勤保全股份有限公司（HYS）所有。開發者：陳軒朋</div>
+<div style="text-align:center;font-size:11px;opacity:.5;margin:28px 0 14px">© 本系統為洪英制度建構時期，為建構制度系統而開發；系統、程式及資料之所有權、著作權等一切相關權利，完全屬於洪英特勤保全股份有限公司（HYS）所有。</div>
 </body>
 </html>
 `;
@@ -12876,7 +12876,7 @@ body.night .dayonly{display:none} body.day .nightonly{display:none}
   document.addEventListener('visibilitychange', function () { if (!document.hidden) boot(); });
 })();
 </script>
-<div style="position:fixed;left:0;right:0;bottom:calc(2px + env(safe-area-inset-bottom));text-align:center;font-size:10px;color:rgba(255,255,255,.55);text-shadow:0 1px 2px rgba(0,0,0,.6);pointer-events:none;z-index:1">© 本系統為洪英制度建構時期，為建構制度系統而開發；系統、程式及資料之所有權、著作權等一切相關權利，完全屬於洪英特勤保全股份有限公司（HYS）所有。開發者：陳軒朋</div>
+<div style="position:fixed;left:0;right:0;bottom:calc(2px + env(safe-area-inset-bottom));text-align:center;font-size:10px;color:rgba(255,255,255,.55);text-shadow:0 1px 2px rgba(0,0,0,.6);pointer-events:none;z-index:1">© 本系統為洪英制度建構時期，為建構制度系統而開發；系統、程式及資料之所有權、著作權等一切相關權利，完全屬於洪英特勤保全股份有限公司（HYS）所有。</div>
 </body>
 </html>
 `;
