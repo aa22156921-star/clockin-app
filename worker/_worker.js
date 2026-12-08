@@ -660,9 +660,9 @@ if (/\\bLine\\//i.test(navigator.userAgent) && location.search.indexOf('openExte
   // ---------- \u4E3B\u756B\u9762\uFF1A\u6253\u958B\u5373\u6253\u5361 ----------
   function setStatus(kind, title, detail) { $('status').className = 'card ' + (kind || ''); $('sTitle').textContent = title; $('sDetail').textContent = detail || ''; }
 
-  /* 主頁按鈕排整齊（陳軒朋 12/09）：我的出勤紀錄＋本月薪資試算一排；薪資查詢、報班（能報班的人）、問題反映、假期餘額（主管）依序兩兩一排，大小一致 */
+  /* 主頁按鈕排整齊（陳軒朋 12/09）：我的出勤紀錄＋本月薪資試算一排；薪資查詢、報班（能報班的人）、假期餘額（主管）、問題反映（放最後）依序兩兩一排，大小一致 */
   function rowsTidy() {
-    var seq = ['btnPay', 'btnReport', 'msgBtn', 'btnBal'].map(function (id) { return $(id); }).filter(function (b) { return b && b.style.display !== 'none' && b.style.visibility !== 'hidden'; });
+    var seq = ['btnPay', 'btnReport', 'btnBal', 'msgBtn'].map(function (id) { return $(id); }).filter(function (b) { return b && b.style.display !== 'none' && b.style.visibility !== 'hidden'; });
     var rows = [$('payRow'), $('msgRow')];
     rows.forEach(function (r, k) { var two = seq.slice(k * 2, k * 2 + 2); two.forEach(function (b) { r.appendChild(b); }); r.style.display = two.length ? 'flex' : 'none'; });
   }
@@ -713,7 +713,7 @@ if (/\\bLine\\//i.test(navigator.userAgent) && location.search.indexOf('openExte
         d1.appendChild(bt); box.appendChild(d1); }); }).catch(function () {});
   }
   /* 主頁區塊排列＋通知管理（管理員，左邊鉛筆；陳軒朋 12/07）。打卡區（名字、時間、定位、上班下班）固定不動 */
-  var HB = [['myCard', '我的申請'], ['hbFix', '補卡／請假'], ['hbCheck', '簽到／加班'], ['hbOut', '外出／核准查詢'], ['hbAtt', '我的出勤紀錄／本月薪資試算'], ['payRow', '薪資查詢／報班'], ['msgRow', '問題反映／假期餘額'], ['bossRow', '部門出勤（只有主管看得到）', 1], ['apprCard', '待我核准（只有主管看得到）', 1], ['supCard', '部屬出勤消息（只有主管看得到）', 1], ['depCard', '代理人（有設定才看得到）', 1], ['shiftCard', '我的班']];
+  var HB = [['myCard', '我的申請'], ['hbFix', '補卡／請假'], ['hbCheck', '簽到／加班'], ['hbOut', '外出／核准查詢'], ['hbAtt', '我的出勤紀錄／本月薪資試算'], ['payRow', '薪資查詢／報班'], ['bossRow', '部門出勤（只有主管看得到）', 1], ['msgRow', '問題反映／假期餘額'], ['apprCard', '待我核准（只有主管看得到）', 1], ['supCard', '部屬出勤消息（只有主管看得到）', 1], ['depCard', '代理人（有設定才看得到）', 1], ['shiftCard', '我的班']];
   var HB0 = HB.map(function (x) { return x[0]; }), HBL = null, hbMark = null;
   function hbApply(L) {
     HBL = L || null; var first = $(HB0[0]); if (!first) return;
@@ -816,6 +816,7 @@ if (/\\bLine\\//i.test(navigator.userAgent) && location.search.indexOf('openExte
       var un = items.filter(function (x) { return !x.read; }).length;
       /* 通知收成左上角小鈴鐺（陳軒朋 12/09）：只顯示未讀數字，點了才展開通知欄 */
       $('ntcBell').style.display = items.length ? 'inline-block' : 'none'; $('ntcBellN').textContent = un ? String(un) : ''; $('ntcBell').style.opacity = un ? '1' : '.6'; if (!items.length) $('ntcCard').style.display = 'none'; $('ntcN').textContent = '\u672A\u8B80 ' + un; $('ntcR').textContent = '\uFF5C\u5DF2\u8B80 ' + (items.length - un); var pk = $('ntcPeek'); pk.innerHTML = ''; items.filter(function (x) { return !x.read; }).slice(0, 4).forEach(function (x) { var r = el('div', '\u25CF ' + x.title + '\u3000' + x.when); r.style.cssText = 'margin-top:4px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;color:var(--text)'; pk.appendChild(r); });
+      if (un) { var ra = el('button', '全部已讀', 'sm'); ra.style.cssText = 'width:auto;margin:6px 0;padding:4px 12px;font-size:13px'; ra.onclick = function () { api('/api/notices', { method: 'POST', body: JSON.stringify({ all: true }) }).then(function () { loadNotices(); }); }; box.appendChild(ra); }
       items.slice(0, 20).forEach(function (x) {
         var d1 = el('div', '', 'shift'); d1.style.cssText = 'display:block;cursor:pointer';
         var t = el('div'); var dot = el('span', x.read ? '' : '\u25CF '); dot.style.color = 'var(--bad)'; t.appendChild(dot);
@@ -2005,6 +2006,7 @@ var ADMIN_HTML = `<!DOCTYPE html>
         <div class="row"><label>遲到／早退：幾分鐘內只提醒<input type="number" id="rgWm" style="width:64px"></label><label>每月前幾次只提醒<input type="number" id="rgWt" style="width:64px"></label><label>從哪天開始算<input type="date" id="rgRf"></label></div>
         <div class="row"><label>補卡每月幾次<input type="number" id="rgFl" style="width:64px"></label><label>補卡次數從哪天的卡開始算<input type="date" id="rgFf"></label></div>
         <div class="row"><label>打卡後幾秒內不能改成另一種卡<input type="number" id="rgPl" style="width:70px"></label><label>請假（非整天）最小單位<input type="number" step="0.5" id="rgLu" style="width:60px"> 小時（1＝只能請整數小時，0＝不限）</label></div>
+        <div class="row"><label style="flex:1">只收「有人找我」的通知（員編，逗號分開；系統提醒如綁定錯誤、人員資料、自動出編不顯示）<input id="rgNq" style="width:100%"></label></div>
         <div class="row"><label style="flex:1">幹部判定：職稱含<input id="rgSt" style="width:100%"></label></div>
         <div class="row"><label style="flex:1">幹部判定：部門含<input id="rgSd" style="width:100%"></label></div>
         <div class="row" style="align-items:flex-start"><label style="flex:1">員編規則（一行一條：字首=職稱關鍵字，由上往下比對）<textarea id="rgNr" rows="6" style="width:100%"></textarea></label></div>
@@ -3822,7 +3824,7 @@ var ADMIN_HTML = `<!DOCTYPE html>
     this.value = '';
   };
   /* 工時規則編輯（陳軒朋 12/08：規則寫在後台，可以修改編輯） */
-  var RGF = [['rgWm', 'warnMin', 1], ['rgWt', 'warnTimes', 1], ['rgRf', 'ruleFrom'], ['rgFl', 'fixLimit', 1], ['rgFf', 'fixFrom'], ['rgPl', 'punchLockSec', 1], ['rgLu', 'leaveUnitH', 1], ['rgSt', 'supTitles'], ['rgSd', 'supDepts'], ['rgNr', 'noRules']];
+  var RGF = [['rgWm', 'warnMin', 1], ['rgWt', 'warnTimes', 1], ['rgRf', 'ruleFrom'], ['rgFl', 'fixLimit', 1], ['rgFf', 'fixFrom'], ['rgPl', 'punchLockSec', 1], ['rgLu', 'leaveUnitH', 1], ['rgNq', 'ntcQuiet'], ['rgSt', 'supTitles'], ['rgSd', 'supDepts'], ['rgNr', 'noRules']];
   function rgFill(c) { RGF.forEach(function (f) { $(f[0]).value = c[f[1]] == null ? '' : c[f[1]]; }); }
   function rgLoad() { api('/rules-cfg').then(function (d) { RG_DEF = d.def; rgFill(d.cfg); }).catch(err('rgMsg')); }
   var RG_DEF = null;
@@ -6621,7 +6623,7 @@ async function lawCheck(env, month) {
 __name(lawCheck, "lawCheck");
 var RULE_FROM = "2026-12-07", WARN_MIN = 15, WARN_TIMES = 3, PUNCH_LOCK_SEC = 20;
 /* 其他規則（陳軒朋 12/08「所有規則後台可編輯」）：settings.rules_cfg，後台「出勤月結 → 其他規則（可編輯）」改；每次請求讀一次（60 秒快取） */
-var RULES_DEF = { leaveUnitH: 1, ruleFrom: "2026-12-07", warnMin: 15, warnTimes: 3, fixLimit: 3, fixFrom: "2026-12-08", punchLockSec: 20, supTitles: "副總|經理|協理|襄理|督導|副理|幹部|主任|主管|處長|總經理|營運長|技術長|管理長", supDepts: "幹部|內勤|後勤|總管理處|財務|稽核|行政|人資|董事長", noRules: "ccx=秘書|財秘|行秘\ncct=總幹事|社區經理\nw=機動\nt=夜班|安管\nq=總公司|內勤|協理|幹部|經理|副理|襄理|行政|督導|會計|人資|助理|專員|主任|處長|副總|課長|組長|主管\nx=日班|保全|管理員|特勤|警衛|門禁" };
+var RULES_DEF = { ntcQuiet: "Q103", leaveUnitH: 1, ruleFrom: "2026-12-07", warnMin: 15, warnTimes: 3, fixLimit: 3, fixFrom: "2026-12-08", punchLockSec: 20, supTitles: "副總|經理|協理|襄理|督導|副理|幹部|主任|主管|處長|總經理|營運長|技術長|管理長", supDepts: "幹部|內勤|後勤|總管理處|財務|稽核|行政|人資|董事長", noRules: "ccx=秘書|財秘|行秘\ncct=總幹事|社區經理\nw=機動\nt=夜班|安管\nq=總公司|內勤|協理|幹部|經理|副理|襄理|行政|督導|會計|人資|助理|專員|主任|處長|副總|課長|組長|主管\nx=日班|保全|管理員|特勤|警衛|門禁" };
 var rulesCache = { ms: 0, v: null };
 async function loadRules(DB, force) {
   if (!force && rulesCache.v && Date.now() - rulesCache.ms < 6e4) return rulesCache.v;
@@ -6657,9 +6659,10 @@ async function attParams(env) {
 }
 __name(attParams, "attParams");
 async function monthlyPay(env, emp) {
-  const ps = await env.DB.prepare("SELECT base, daily, period FROM pay_struct WHERE name = ? ORDER BY period DESC LIMIT 1").bind(baseName(emp.name)).first();
+  const ps = await env.DB.prepare("SELECT base, daily, duty, other, period FROM pay_struct WHERE name = ? ORDER BY period DESC LIMIT 1").bind(baseName(emp.name)).first();
+  /* 月薪＝本薪＋職務加給＋其他固定加給（陳軒朋 12/09：我是三萬八＝本薪 34,000＋職務加給 4,000）；全勤、績效不算（會變動） */
   if (ps && ps.base)
-    return { month: ps.base, src: "\u85AA\u8CC7\u7D50\u69CB " + ps.period + " \u6708\u85AA" };
+    return { month: (+ps.base || 0) + (+ps.duty || 0) + (+ps.other || 0), src: "薪資結構 " + ps.period + "：本薪 " + ps.base + (ps.duty ? "＋職務加給 " + ps.duty : "") + (ps.other ? "＋其他 " + ps.other : "") };
   if (ps && ps.daily)
     return { month: ps.daily * 30, src: "\u85AA\u8CC7\u7D50\u69CB " + ps.period + " \u65E5\u85AA \xD7 30" };
   const pp = emp.emp_no ? await env.DB.prepare("SELECT pay_type, base, daily, hourly FROM pay_profile WHERE UPPER(emp_no) = UPPER(?)").bind(emp.emp_no).first() : null;
@@ -7626,6 +7629,13 @@ async function apiMsg(req, env, url) {
   return json({ admin: isMsgAdmin(emp), items: rows.map((r) => ({ id: r.id, when: twDate(r.ms).slice(5) + " " + twClock(r.ms), body: r.body, to: r.to_names, reply: r.reply, replyWhen: r.reply_ms ? twDate(r.reply_ms).slice(5) + " " + twClock(r.reply_ms) : null })) });
 }
 __name(apiMsg, "apiMsg");
+/* 只收「有人找我」的通知（陳軒朋 12/09，rules_cfg.ntcQuiet 員編清單）：只留員工反映、後台訊息、回覆，系統提醒不顯示 */
+async function ntcKeep(env, no) {
+  const q = String((await loadRules(env.DB)).ntcQuiet || "").toUpperCase().split(/[,，\s]+/).filter(Boolean);
+  if (!q.includes(String(no).toUpperCase())) return () => true;
+  return (r) => /^(員工反映|後台訊息|訊息|回覆)/.test(String(r.source || ""));
+}
+__name(ntcKeep, "ntcKeep");
 async function apiNotices(req, env) {
   const emp = await currentEmployee(req, env);
   if (!emp || !emp.active)
@@ -7633,7 +7643,10 @@ async function apiNotices(req, env) {
   const no = String(emp.emp_no || "").trim().toUpperCase() || "#" + emp.id, keys = [no, "#" + emp.id];
   const mine = /* @__PURE__ */ __name((r) => String(r.to_emp_nos || "").split(/[,，\s]+/).map((x) => x.trim().toUpperCase()).some((x) => keys.includes(x)), "mine");
   if (req.method === "POST") {
-    const b = await body(req) || {}, r = await env.DB.prepare("SELECT id, to_emp_nos, read_json FROM admin_notices WHERE id = ?").bind(Number(b.id) || 0).first();
+    const b0 = await body(req) || {};
+    /* 全部已讀（陳軒朋 12/09） */
+    if (b0.all) { const rs = (await env.DB.prepare("SELECT id, to_emp_nos, read_json FROM admin_notices WHERE ms >= ?").bind(twMs(addDays(twDate(Date.now()), -1), "00:00")).all()).results.filter(mine); for (const r of rs) { let rd = {}; try { rd = JSON.parse(r.read_json || "{}") || {}; } catch (e) {} if (!rd[no]) { rd[no] = Date.now(); await env.DB.prepare("UPDATE admin_notices SET read_json = ? WHERE id = ?").bind(JSON.stringify(rd), r.id).run(); } } return json({ ok: true, n: rs.length }); }
+    const b = b0, r = await env.DB.prepare("SELECT id, to_emp_nos, read_json FROM admin_notices WHERE id = ?").bind(Number(b.id) || 0).first();
     if (!r || !mine(r))
       return json({ error: "\u627E\u4E0D\u5230\u9019\u5247\u901A\u77E5" }, 404);
     let rd = {};
@@ -7648,7 +7661,7 @@ async function apiNotices(req, env) {
     }
     return json({ ok: true });
   }
-  const rows = (await env.DB.prepare("SELECT id, ms, title, body, to_emp_nos, source, read_json FROM admin_notices WHERE ms >= ? ORDER BY ms DESC LIMIT 100").bind(twMs(addDays(twDate(Date.now()), -1), "00:00")).all()).results.filter(mine); /* 只顯示昨天和今天的通知，舊的不顯示以免畫面混亂（陳軒朋 12/05） */
+  const rows = (await env.DB.prepare("SELECT id, ms, title, body, to_emp_nos, source, read_json FROM admin_notices WHERE ms >= ? ORDER BY ms DESC LIMIT 100").bind(twMs(addDays(twDate(Date.now()), -1), "00:00")).all()).results.filter(mine).filter(await ntcKeep(env, no)); /* 只顯示昨天和今天的通知，舊的不顯示以免畫面混亂（陳軒朋 12/05） */
   /* 有待我核准時，通知最上面放一則（陳軒朋 12/04），點了跳到「待我核准」 */
   const top = [];
   if (emp.nueip_uid) {
