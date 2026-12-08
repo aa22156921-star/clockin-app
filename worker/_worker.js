@@ -8284,7 +8284,7 @@ __name(profileForm, "profileForm");
    號碼計數放在人事資料後台的 hr-database.no_seq（綁定 NOS），兩邊不會撞號；另外也比對打卡系統與人易名冊已用的最大號。 */
 var NO_RULES = [
   ["ccx", /秘書|財秘|行秘/], ["cct", /總幹事|社區經理/], ["w", /機動/], ["t", /夜班|安管/],
-  ["q", /總公司|內勤|協理|幹部|經理|襄理|行政|督導|會計|人資|助理|專員|主任|處長|副總/], ["x", /日班|保全|管理員|特勤|警衛|門禁/]
+  ["q", /總公司|內勤|協理|幹部|經理|副理|襄理|行政|督導|會計|人資|助理|專員|主任|處長|副總|課長|組長|主管/], ["x", /日班|保全|管理員|特勤|警衛|門禁/]
 ];
 function noPrefix(title) { for (const r of NO_RULES) if (r[1].test(String(title || ""))) return r[0]; return ""; }
 __name(noPrefix, "noPrefix");
@@ -8338,6 +8338,20 @@ async function autoEmpNo(env, empId, title, by) {
   return no;
 }
 __name(autoEmpNo, "autoEmpNo");
+/* 已填人員資料、還沒員編的人：每 10 分鐘照員編規則補出編（陳軒朋 12/08：例 涂鈞旭 副理 當時規則沒有「副理」沒出到號）；職稱對不到規則的照舊留給管理處 */
+async function autoEmpNosPending(env) {
+  const done = [];
+  const list = (await env.DB.prepare("SELECT e.id, e.name, p.title, p.site, p.dept FROM employees e JOIN profiles p ON p.emp_id = e.id WHERE e.active = 1 AND (e.emp_no IS NULL OR e.emp_no = '') AND COALESCE(e.need_profile, 0) = 0 AND p.title IS NOT NULL AND p.title <> ''").all()).results;
+  for (const r of list) {
+    if (!noPrefix(r.title)) continue;
+    const no = await autoEmpNo(env, r.id, r.title, "系統排程（補出編）");
+    if (!no) continue;
+    done.push(r.name + " " + no);
+    await env.DB.prepare("INSERT INTO admin_notices (ms, title, body, to_emp_nos, source, read_json) VALUES (?, ?, ?, 'Q103', ?, '{}')").bind(Date.now(), "自動出編：" + r.name + " " + no, r.name + "　" + (r.dept || "") + "／" + r.title + "／" + (r.site || "") + "\\n已依員編規則給號 " + no + "；NUEIP 尚未建帳號，請到人易建立。\\n若此人其實已有人易員編（例如名字打錯字），請在後台改回原員編。", "自動出編#" + r.id).run().catch(() => {});
+  }
+  return done;
+}
+__name(autoEmpNosPending, "autoEmpNosPending");
 /* 每週五：打卡系統 ↔ 人事資料後台（hr-database，綁定 NOS）互補空白（陳軒朋 12/04）
    - 兩邊都有的人：一邊空白、另一邊有，就補過去；兩邊都有但不一樣 → 不改，寫進 hr-database 的 sync_diff 比對清單
    - 打卡系統有員編、database 沒有的員工 → 新增到 database；有登入過打卡系統才寫在職，沒登入過寫離職（只留檔，陳軒朋 12/04）
@@ -10817,6 +10831,7 @@ var worker_default = {
     /* 沒員編的人，先看人事資料後台有沒有同名的號碼（每 10 分鐘檢查，只處理沒員編的人） */
     await fillEmpNosFromHr(env).then((d) => d.length && audit(env, "系統排程", "從人事資料後台帶入員編", d.join("、"))).catch(() => {
     });
+    await autoEmpNosPending(env).catch(() => {});
     /* 立即同步旗標（管理員按「立即同步」或首次上線用） */
     const nowFlag = await env.DB.prepare("SELECT v FROM settings WHERE k = 'hr_sync_now'").first().catch(() => null);
     if (nowFlag && nowFlag.v === "1") {
