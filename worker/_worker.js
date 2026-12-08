@@ -920,6 +920,7 @@ if (/\\bLine\\//i.test(navigator.userAgent) && location.search.indexOf('openExte
     api('/api/my-attendance?month=' + m).then(function (d) {
       if (d.error) { $('aList').textContent = d.error; return; }
       $('aSum').textContent = d.month.replace('-', ' \u5E74 ') + ' \u6708\uFF1A\u6709\u6253\u5361 ' + d.summary.punchDays + ' \u5929' + (d.summary.leaveDays ? '\u3001\u8ACB\u5047 ' + d.summary.leaveDays + ' \u5929' : '');
+      var u = d.duty; if (u) { var st = u.need != null ? '上班天數 ' + u.worked + '／應上班 ' + u.need + ' 天' : '上班天數 ' + u.worked + ' 天'; st += '｜請假 ' + u.leave + '｜未打卡（曠職）' + u.absent + '｜早退 ' + u.early + (u.earlyMin ? '（' + u.earlyMin + ' 分）' : '') + '｜缺下班卡 ' + u.noout; $('aSum').textContent = d.month.replace('-', ' 年 ') + ' 月出勤情況：' + st; var sn = el('div', (u.rule || u.note || '') + (u.from ? '；' + u.from.slice(5).replace('-', '/') + ' 起列計，算到昨天' : '') + '。系統計算僅供參考，有疑問請按「問題反映」', 'muted'); sn.style.cssText = 'font-size:13px;margin-top:4px'; $('aSum').appendChild(sn); }
       var box = $('aList'); box.innerHTML = '';
       if (!d.days.length) { box.appendChild(el('div', '\u9019\u500B\u6708\u9084\u6C92\u6709\u7D00\u9304', 'muted')); return; }
       d.days.forEach(function (x) {
@@ -929,6 +930,7 @@ if (/\\bLine\\//i.test(navigator.userAgent) && location.search.indexOf('openExte
         row.appendChild(top);
         var line = function (t) { var e = el('div', t); e.style.cssText = 'font-size:15px;margin-top:3px'; row.appendChild(e); };
         line('\u4E0A\u73ED ' + (x.in ? x.in.time + '\u3000' + x.in.at : '\u2014') + '\u3000\uFF5C\u3000\u4E0B\u73ED ' + (x.out ? x.out.time + '\u3000' + x.out.at : '\u2014'));
+        if (x.flag) line('⚠️ ' + x.flag);
         if (x.leave) line('\u{1F3D6} \u8ACB\u5047\uFF1A' + x.leave);
         if (x.fix.length) line('\u270D\uFE0F ' + x.fix.join('\u3001'));
         x.outs.forEach(function (o) { line('\u{1F697} \u5916\u51FA ' + o); });
@@ -1516,7 +1518,7 @@ if (/\\bLine\\//i.test(navigator.userAgent) && location.search.indexOf('openExte
 <div id="news" role="status" aria-live="polite"></div>
 <script>
 (function () {
-  var NEWS = { id: "2026-12-08p", times: 3, lines: ["出勤規則說明（12/8 起）", "按「上班」或「下班」後會跳出確認，看一下時間沒錯再按「確定」，才會打卡；按「取消」就不會打卡", "薪資是照打卡的出勤天數來算，上班、下班記得都打卡，每天的出勤才會完整記到；萬一忘了，可以用「補卡」補上", "保全每班 12 小時：例如早上 9 點上班，晚上 9 點下班；差 20 分鐘內不算早退（8 點 40 分以後下班都可以）", "物業（總幹事、秘書）每班 9 小時：例如早上 9 點上班，下午 6 點下班；差 15 分鐘內不算早退（5 點 45 分以後下班都可以）", "有任何疑問，請按「問題反映」"] };
+  var NEWS = { id: "2026-12-09a", times: 3, lines: ["出勤規則說明（12/9 更新）", "「我的出勤紀錄」最上面會顯示本月出勤情況：上班天數、請假、未打卡、早退、缺下班卡，每天有狀況的也會標出來（算到昨天）", "按「上班」或「下班」後會跳出確認，看一下時間沒錯再按「確定」，才會打卡；按「取消」就不會打卡", "上班、下班記得都打卡，每天的出勤才會完整記到；萬一忘了，可以用「補卡」補上", "保全每班 12 小時：前後合計差 40 分鐘內不算早退（例如早上 9 點上班，晚上 8 點 20 分以後下班都可以）", "物業（總幹事、秘書）每班 9 小時：前後合計差 30 分鐘內不算早退（例如早上 9 點上班，下午 5 點 30 分以後下班都可以）", "統計是系統計算，僅供參考；覺得不對請按「問題反映」"] };
   function get(k) { try { return localStorage.getItem(k); } catch (e) { return null; } }
   function set(k, v) { try { localStorage.setItem(k, v); } catch (e) {} }
   var seen = (get('news_seen') || '').split('|'), cnt = seen[0] === NEWS.id ? (+seen[1] || 0) : 0;
@@ -1951,7 +1953,7 @@ var ADMIN_HTML = `<!DOCTYPE html>
       </details>
       <details class="card" id="duCard"><summary style="font-weight:700;font-size:16px;cursor:pointer">工時規則（可編輯）</summary>
         <p class="muted" style="margin:6px 0">從上班卡算起要做滿幾小時；差在容許分鐘內不算，做不滿記早退（差幾分記幾分）。不看排班時段、不算遲到。督導、高層、部門架構裡的主管不適用。改完按儲存，今日異常、出勤月結、員工下班卡提示都照新規則算。</p>
-        <div class="scroll"><table><thead><tr><th>類別</th><th>啟用</th><th>名稱</th><th>每班小時</th><th>容許分鐘</th><th>含休息（小時）</th><th>加班幾小時換 1 天補休</th><th>判斷方式</th><th>其他</th></tr></thead><tbody>
+        <div class="scroll"><table><thead><tr><th>類別</th><th>啟用</th><th>名稱</th><th>每班小時</th><th>容許分鐘（前後合計，±20＝40）</th><th>含休息（小時）</th><th>加班幾小時換 1 天補休</th><th>判斷方式</th><th>其他</th></tr></thead><tbody>
           <tr><td>保全</td><td><input type="checkbox" id="duGOn"></td><td><input id="duGL" size="5"></td><td><input type="number" id="duGH" style="width:64px"></td><td><input type="number" id="duGT" style="width:64px"></td><td><input type="number" step="0.5" id="duGR" style="width:56px"></td><td><input type="number" step="0.5" id="duGC" style="width:56px"></td><td>職稱含<input id="duGTi" size="18"></td><td>上班時段<input id="duGS" size="20" title="例：05:00-09:20,17:00-21:20；超出請本人說明"></td></tr>
           <tr><td>物業</td><td><input type="checkbox" id="duPOn"></td><td><input id="duPL" size="5"></td><td><input type="number" id="duPH" style="width:64px"></td><td><input type="number" id="duPT" style="width:64px"></td><td><input type="number" step="0.5" id="duPR" style="width:56px"></td><td><input type="number" step="0.5" id="duPC" style="width:56px"></td><td>職稱含<input id="duPTi" size="18"></td><td></td></tr>
           <tr><td>內勤<div class="muted" style="font-size:12px">正常 9 小時（含午休），彈性：做滿下面小時就可以離開</div></td><td><input type="checkbox" id="duOOn"></td><td><input id="duOL" size="5"></td><td><input type="number" id="duOH" style="width:64px"></td><td><input type="number" id="duOT" style="width:64px"></td><td><input type="number" step="0.5" id="duOR" style="width:56px"></td><td class="muted">同物業</td><td>打卡案場含<input id="duOS" size="8">（不含幹部）</td><td><label style="flex-direction:row;gap:4px"><input type="checkbox" id="duOW"> 只算週一到五</label><label style="flex-direction:row;gap:4px">超過<input type="number" id="duOA" style="width:56px">小時才算加班（9 小時含午休 1 小時，實際工時 8 小時，不算加班）</label></td></tr>
@@ -7598,6 +7600,55 @@ async function apiMyAttendance(req, env, url) {
   return json(await attendanceFor(env, emp, url.searchParams.get("month")));
 }
 __name(apiMyAttendance, "apiMyAttendance");
+/* 個人出勤統計（陳軒朋 12/09）：員工 App「我的出勤紀錄」上方顯示。物業、內勤＝週一到五（國定假日除外）算應上班天數；保全＝有出勤才算天數。
+   做不滿（每班小時 − 容許分鐘）記早退；物業／內勤平日整天沒打卡記未打卡（曠職）；有上班沒下班記缺下班卡。請假、免打卡註記、補休抵缺勤不算。
+   只從工時規則生效日（duty_rules.from）起列計，且只算到昨天；系統計算僅供參考，不帶進薪資。 */
+async function dutySummary(env, emp, month, days) {
+  const DB = env.DB, R = await dutyRules(DB), D = await dutyOf(DB, emp), today = twDate(Date.now());
+  const from = month + "-01", last = addDays(addDays(from, 32).slice(0, 8) + "01", -1), end = last < today ? last : today;
+  if (end < from) return null;
+  const supX = D && D.role === "office" && await supReason(DB, emp);
+  if (!D || supX) return { rule: "", note: "你的職務不列計上下班時數（只記錄）", need: null, worked: days.filter((x) => (x.in || x.out) && x.date >= from).length, leave: 0, absent: 0, early: 0, earlyMin: 0, noout: 0, flags: {} };
+  const wk = D.role !== "guard", tolM = D.tol || 0, needM = D.hours * 60;
+  const pf = await DB.prepare("SELECT hire_date FROM profiles WHERE emp_id = ?").bind(emp.id).first().catch(() => null);
+  const start = [from, R.from || from, pf && /^\d{4}-\d{2}-\d{2}$/.test(pf.hire_date || "") ? pf.hire_date : from].sort().pop();
+  /* 打卡：App（含同員編其他帳號）＋人易；夜班下班卡可能在隔天，上班後 16 小時內的第一張下班卡算同一班 */
+  const sib = await empSiblings(env), ids = (sib.get(emp.id) || { ids: [emp.id] }).ids;
+  const d0 = twMs(from, "00:00"), d1 = twMs(end, "00:00") + 2 * 864e5;
+  const pg = (await DB.prepare("SELECT ms, kind FROM pings WHERE emp_id IN (SELECT value FROM json_each(?)) AND kind IN ('in', 'out') AND ms >= ? AND ms < ? ORDER BY ms").bind(JSON.stringify(ids), d0, d1).all()).results;
+  const nm = emp.emp_no ? await nueipPunches(env, from, end) : new Map();
+  const lv = new Map(), ex = new Map(), rp = new Set(), np = new Set();
+  /* 內勤在外報班（含 LINE 報班）也算有上班（陳軒朋 12/09） */
+  if (D.role === "office") try { for (const r of (await DB.prepare("SELECT ms FROM reports WHERE emp_id IN (SELECT value FROM json_each(?)) AND ms >= ? AND ms < ?").bind(JSON.stringify(ids), d0, d1).all()).results) rp.add(twDate(r.ms)); } catch (e) {}
+  if (emp.emp_no) try { for (const r of (await DB.prepare("SELECT DISTINCT date FROM nueip_punch_log WHERE UPPER(emp_no) = UPPER(?) AND date BETWEEN ? AND ?").bind(emp.emp_no, from, end).all()).results) np.add(r.date); } catch (e) {}
+  for (const r of (await DB.prepare("SELECT date, date_to, time, time_to FROM requests WHERE emp_id IN (SELECT value FROM json_each(?)) AND kind = 'leave' AND status = 'approved' AND date <= ? AND COALESCE(date_to, date) >= ?").bind(JSON.stringify(ids), end, from).all()).results)
+    for (let d = r.date; d <= (r.date_to || r.date); d = addDays(d, 1)) { let m = needM; if (r.time && r.time_to) { const a = hm(r.time); let b = hm(r.time_to); if (b <= a) b += 1440; m = Math.min(needM, b - a); } lv.set(d, (lv.get(d) || 0) + m); }
+  try { await DB.prepare(ATT_EXEMPT_SQL).run(); for (const r of (await DB.prepare("SELECT date, part FROM att_exempt WHERE emp_id = ? AND date BETWEEN ? AND ?").bind(emp.id, from, end).all()).results) ex.set(r.date, (ex.get(r.date) || 0) + (r.part === "all" || r.part === "整天" ? 1 : 0.5)); } catch (e) {}
+  try { for (const r of (await DB.prepare("SELECT date, days FROM comp_leave WHERE emp_id = ? AND date BETWEEN ? AND ? AND days < 0").bind(emp.id, from, end).all()).results) ex.set(r.date, (ex.get(r.date) || 0) + Math.abs(r.days)); } catch (e) {}
+  const out = { rule: D.role === "office" ? "" : D.label + "：每班 " + D.hours + " 小時，容許 " + tolM + " 分鐘" + (wk ? "，週一到週五" : "，有出勤才算天數"), need: wk ? 0 : null, worked: 0, leave: 0, absent: 0, early: 0, earlyMin: 0, noout: 0, flags: {}, from: start };
+  for (let d = from; d <= end; d = addDays(d, 1)) {
+    const w = new Date(d + "T00:00:00Z").getUTCDay(), workday = w !== 0 && w !== 6 && !LEAVE_HOLIDAYS.has(d);
+    if (wk && workday) out.need++;
+    const a0 = twMs(d, "00:00"), a1 = a0 + 864e5;
+    let inMs = (pg.find((p) => p.kind === "in" && p.ms >= a0 && p.ms < a1) || {}).ms || null, outMs = null;
+    if (inMs) outMs = (pg.find((p) => p.kind === "out" && p.ms > inMs && p.ms <= inMs + 16 * 36e5) || {}).ms || null;
+    else { const o = pg.filter((p) => p.kind === "out" && p.ms >= a0 && p.ms < a1).pop(); if (o && !pg.some((p) => p.kind === "in" && p.ms < o.ms && p.ms >= o.ms - 16 * 36e5)) outMs = o.ms; }
+    const nr = emp.emp_no ? nm.get(d + "|" + String(emp.emp_no).toUpperCase()) : null;
+    if (nr) { if (!inMs && nr.nueip_in) inMs = twMs(d, String(nr.nueip_in).slice(0, 5)); if (!outMs && nr.nueip_out) { let o = twMs(d, String(nr.nueip_out).slice(0, 5)); if (inMs && o <= inMs) o += 864e5; outMs = o; } }
+    const has = !!(inMs || outMs || rp.has(d) || np.has(d)), lvM = lv.get(d) || 0, exD = ex.get(d) || 0;
+    if (has) out.worked++;
+    if (rp.has(d) && !inMs) continue;
+    if (lvM >= needM || exD >= 1) { if (!has) out.leave++; continue; }
+    if (d < start || d >= today) continue;
+    if (!has) { if (wk && workday && !lvM) { out.absent++; out.flags[d] = "未打卡（曠職）"; } continue; }
+    if (inMs && !outMs) { out.noout++; out.flags[d] = "缺下班卡"; continue; }
+    if (!inMs) continue;
+    const need = needM - lvM - (exD >= 0.5 ? needM / 2 : 0), workM = Math.round((outMs - inMs) / 6e4), short = need - workM;
+    if (short > tolM) { out.early++; out.earlyMin += short; out.flags[d] = "早退 " + short + " 分（做了 " + Math.floor(workM / 60) + " 小時 " + (workM % 60) + " 分）"; }
+  }
+  return out;
+}
+__name(dutySummary, "dutySummary");
 async function attendanceFor(env, emp, m) {
   const DB = env.DB, today = twDate(Date.now());
   const month = /^\d{4}-\d{2}$/.test(m || "") ? m : today.slice(0, 7);
@@ -7630,8 +7681,10 @@ async function attendanceFor(env, emp, m) {
   }
   for (const r of (await DB.prepare("SELECT ms, place, gps_site, gps_addr, lat FROM reports WHERE emp_id = ? AND ms >= ? AND ms < ? ORDER BY ms").bind(emp.id, d0, d1).all()).results)
     day(twDate(r.ms)).reports.push({ time: twClock(r.ms), place: r.place || "", at: r.gps_site || r.gps_addr || (r.lat != null ? "\u6709\u5B9A\u4F4D" : "\u6C92\u6709\u5B9A\u4F4D") });
+  let duty = null; try { duty = await dutySummary(env, emp, month, Object.values(days)); } catch (e) {}
+  if (duty) for (const d of Object.keys(duty.flags)) { const x = day(d); x.flag = duty.flags[d]; }
   const list = Object.values(days).filter((x) => x.date <= today).sort((a, b) => a.date < b.date ? 1 : -1);
-  return { month, name: emp.name, days: list, summary: { punchDays: list.filter((x) => x.in || x.out).length, leaveDays: list.filter((x) => x.leave).length } };
+  return { month, name: emp.name, days: list, duty, summary: { punchDays: list.filter((x) => x.in || x.out).length, leaveDays: list.filter((x) => x.leave).length } };
 }
 __name(attendanceFor, "attendanceFor");
 async function apiMyBalance(req, env) {
@@ -9275,9 +9328,9 @@ __name(apiPing, "apiPing");
    督導、高層、部門架構內的主管不適用；其他幹部照舊。只看出勤紀錄（打卡）本身。 */
 var DUTY_DEF = {
   from: "2026-12-08", handover: 30,
-  guard: { on: true, label: "保全", hours: 12, tol: 20, titles: "保全|安管|機動|特勤|警衛", starts: "05:00-09:20,17:00-21:20", rest: 0, comp: 10 },
-  prop: { on: true, label: "物業", hours: 9, tol: 15, titles: "總幹事|秘|祕|物業", rest: 1, comp: 8, weekDays: 5, weekRest: 2, monthDays: 22, payDiv: 30, dayWork: 8, halfOn: false, halfFrom: 4, halfTo: 4.5 },
-  office: { on: true, label: "內勤", hours: 7, tol: 10, site: "汐科", weekdays: true, otAfter: 9, rest: 1, comp: 8 }
+  guard: { on: true, label: "保全", hours: 12, tol: 40, titles: "保全|安管|機動|特勤|警衛", starts: "05:00-09:20,17:00-21:20", rest: 0, comp: 10 },
+  prop: { on: true, label: "物業", hours: 9, tol: 30, titles: "總幹事|秘|祕|物業", rest: 1, comp: 8, weekDays: 5, weekRest: 2, monthDays: 22, payDiv: 30, dayWork: 8, halfOn: false, halfFrom: 4, halfTo: 4.5 },
+  office: { on: true, label: "內勤", hours: 8, tol: 180, site: "汐科", weekdays: true, otAfter: 9, rest: 1, comp: 8 }
 };
 var DUTY_FROM = DUTY_DEF.from, dutyCache = { ms: 0, v: null };
 async function dutyRules(DB) {
