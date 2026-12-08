@@ -658,6 +658,7 @@ if (/\\bLine\\//i.test(navigator.userAgent) && location.search.indexOf('openExte
 
   function enterMain() {
     hbApply(me.layout);
+    if (!window.__tipsDone && me.tips && me.tips.length && window.ckTips) { window.__tipsDone = 1; window.ckTips(me.tips, function (id) { api('/api/tip-seen', { method: 'POST', body: JSON.stringify({ id: id }) }); }); } /* 後台發的個人顯示提醒 */
     show('vMain'); $('bossRow').style.display = me.viewer ? 'flex' : 'none'; $('btnReport').style.visibility = me.canReport ? 'visible' : 'hidden'; if (!me.canReport) { $('btnReport').style.display = 'none'; $('payRow').appendChild($('msgBtn')); $('msgRow').style.display = 'none'; } if (!me.viewer && !me.isSup) { ['btnCheck', 'btnOut'].forEach(function (id) { $(id).parentNode.style.display = 'none'; }); $('btnBal').style.display = 'none'; $('btnBal').parentNode.appendChild($('btnPay')); } /* \u4E0D\u80FD\u5831\u73ED\u7684\u4EBA\uFF1A\u554F\u984C\u53CD\u6620\u653E\u5230\u85AA\u8CC7\u55AE\u65C1\u908A\u7684\u7A7A\u4F4D */ $('who').textContent = icon() + ' ' + greet() + '\uFF0C' + given(me.name); $('greet').textContent = subline(); if (me.empNo) { var sn = document.createElement('small'); sn.textContent = me.name + '\u3000' + me.empNo; /* 員編旁邊放全名 */ sn.style.cssText = 'display:block;font-size:.55em;margin-top:4px;opacity:.7;font-weight:normal;letter-spacing:.5px'; $('who').appendChild(sn); }
     var box = $('shifts'); box.innerHTML = '';
     $('shiftCard').style.display = me.upcoming.length ? '' : 'none';
@@ -1513,6 +1514,7 @@ if (/\\bLine\\//i.test(navigator.userAgent) && location.search.indexOf('openExte
   var seen = (get('news_seen') || '').split('|'), cnt = seen[0] === NEWS.id ? (+seen[1] || 0) : 0;
   if (!NEWS.id || cnt >= NEWS.times) return;
   set('news_seen', NEWS.id + '|' + (cnt + 1));
+  window.__newsUntil = Date.now() + 13500;
   setTimeout(function () {
     var n = document.getElementById('news'); if (!n) return;
     n.innerHTML = '';
@@ -1523,6 +1525,19 @@ if (/\\bLine\\//i.test(navigator.userAgent) && location.search.indexOf('openExte
     n.onclick = hide; setTimeout(hide, 12100);
   }, 900);
 })();
+/* 個人顯示提醒（後台發的，跟介面更新同樣式，一次顯示一則） */
+window.ckTips = function (tips, seen) {
+  var q = (tips || []).slice(); if (!q.length) return;
+  function next() {
+    var t = q.shift(); if (!t) return; var n = document.getElementById('news'); if (!n) return;
+    n.innerHTML = ''; (t.lines || []).forEach(function (s, i) { var d = document.createElement(i ? 'div' : 'b'); d.textContent = (i ? '• ' : '') + s; if (!i) d.style.cssText = 'display:block;font-size:16px;margin-bottom:4px'; else d.style.cssText = 'text-align:left;font-weight:500'; n.appendChild(d); });
+    var sm = document.createElement('small'); sm.textContent = '點一下關閉'; n.appendChild(sm);
+    n.style.display = ''; n.classList.remove('on'); void n.offsetWidth; n.classList.add('on'); if (seen) seen(t.id);
+    var done = false, hide = function () { if (done) return; done = true; n.classList.remove('on'); n.style.display = 'none'; setTimeout(next, 600); };
+    n.onclick = hide; setTimeout(hide, 12100);
+  }
+  setTimeout(next, Math.max(1200, (window.__newsUntil || 0) - Date.now()));
+};
 </script>
 </body>
 </html>
@@ -2029,6 +2044,14 @@ var ADMIN_HTML = `<!DOCTYPE html>
         <div class="row" style="margin-top:10px"><button class="primary" id="pfcSave">儲存</button><span class="muted" id="pfcMsg"></span></div>
       </div>
       <div class="card">
+        <h2>顯示提醒（發給個人）</h2>
+        <p class="muted" style="margin-top:0">同仁打開 App 時，上方跳出提醒（跟「介面更新」一樣的樣子，不是訊息）。可以一次填多位，用逗號分開。</p>
+        <div class="row"><label>同仁<input id="tpNames" list="clNames" size="18" placeholder="例：邱偉倫、陳治平"></label><label>顯示幾次<input type="number" id="tpTimes" value="3" style="width:56px"></label><label>顯示到<input type="date" id="tpUntil"></label></div>
+        <textarea id="tpLines" rows="4" style="width:100%;margin-top:6px" placeholder="第一行是標題，下面每行一點"></textarea>
+        <div class="row" style="margin-top:6px"><button class="primary" id="tpSend">發送提醒</button><span class="muted" id="tpMsg"></span></div>
+        <div class="scroll" style="margin-top:6px"><table><thead><tr><th>發送時間</th><th>同仁</th><th>內容</th><th>已顯示</th><th></th></tr></thead><tbody id="tpBody"></tbody></table></div>
+      </div>
+      <div class="card">
         <h2>出編人員</h2>
         <p class="muted" style="margin-top:0">系統自動出編、從人事資料後台帶入員編的所有人，含出編時間、職稱、案場、人易是否已建檔。</p>
         <div class="row"><button class="primary" id="enLoad">所有出編人員</button><button id="enXls">下載 Excel</button><span class="muted" id="enMsg"></span></div>
@@ -2058,7 +2081,8 @@ var ADMIN_HTML = `<!DOCTYPE html>
           <label><select id="exPart"><option value="am">上午免打</option><option value="pm">下午免打</option><option value="all">整天免打</option></select></label>
           <label>原因<input id="exReason" size="16" placeholder="例：前一天夜勤 24:00 下班"></label>
           <button class="primary" id="exGo">註記</button><span class="muted" id="exMsg"></span></div>
-        <div class="row" style="margin-top:6px"><b>幹部規則</b><label style="flex-direction:row;align-items:center;gap:4px"><input type="checkbox" id="srNight"> 前一天下班卡在半夜（00:00 到 <input id="srTo" size="5" style="width:56px">），當天上午自動免打卡</label><span class="muted" id="srMsg"></span></div>
+        <div class="row" style="margin-top:6px"><b>規則</b><label style="flex-direction:row;align-items:center;gap:4px"><input type="checkbox" id="srNight"> 前一天夜間加班（半夜 00:00 到 <input id="srTo" size="5" style="width:56px"> 有打卡），當天上午自動免打卡（幹部、內勤、物業；保全不套）</label></div>
+        <div class="row"><label style="flex-direction:row;align-items:center;gap:4px"><input type="checkbox" id="srAuto"> 有補休額度的人，平日整天沒打卡自動抵一天、只上半天自動抵半天（保全不套；每小時檢查前 7 天）</label><button id="srRun" class="sm">立即執行一次</button><span class="muted" id="srMsg"></span></div>
         <div class="scroll" style="margin-top:6px"><table><thead><tr><th>日期</th><th>姓名</th><th>免打</th><th>原因</th><th></th></tr></thead><tbody id="exBody"></tbody></table></div>
         <h3 style="margin:14px 0 4px">人員規則</h3>
         <p class="muted" style="margin:0 0 6px">現場保全＝保全；非保全（含幹部、內勤）＝物業。沒指定就依職稱自動判斷，這裡可逐人改。指定後工時規則（做滿幾小時、早退）和補休換算都照這個；督導、高層、部門主管仍不算早退。</p>
@@ -3566,6 +3590,11 @@ var ADMIN_HTML = `<!DOCTYPE html>
       d.rows.forEach(function (r) { var tr = el('tr'); [r.name, r.emp_no || '', r.cat === 'guard' ? '保全' : '物業', r.ms ? new Date(r.ms + 8 * 36e5).toISOString().slice(0, 16).replace('T', ' ') : ''].forEach(function (x) { tr.appendChild(el('td', x)); }); tb.appendChild(tr); });
     }).catch(err('erMsg')); }
   $('erSave').onclick = function () { api('/emp-rule', { name: $('erName').value, cat: $('erCat').value }).then(function (d) { msg('erMsg', d.name + '：' + (d.cat === 'guard' ? '保全' : '物業') + (d.auto ? '（自動）' : ''), 'ok'); erLoad(); clLoad(); }).catch(err('erMsg')); };
+  function tpLoad() { api('/tips').then(function (d) { var tb = $('tpBody'); tb.innerHTML = '';
+      if (!d.rows.length) { var tr0 = el('tr'); var c0 = el('td', '還沒有發過', 'muted'); c0.colSpan = 5; tr0.appendChild(c0); tb.appendChild(tr0); }
+      d.rows.forEach(function (r) { var tr = el('tr'); [r.at, r.name, r.lines.join('／'), r.shown + '／' + r.times + (r.until ? '（到 ' + r.until + '）' : '')].forEach(function (x) { tr.appendChild(el('td', x)); });
+        var del = el('button', '刪除', 'sm'), tdd = el('td'); del.onclick = function () { api('/tips/delete', { id: r.id }).then(tpLoad).catch(err('tpMsg')); }; tdd.appendChild(del); tr.appendChild(tdd); tb.appendChild(tr); }); }).catch(err('tpMsg')); }
+  $('tpSend').onclick = function () { api('/tips', { names: $('tpNames').value, lines: $('tpLines').value.split('\\n'), times: +$('tpTimes').value, until: $('tpUntil').value }).then(function (d) { msg('tpMsg', '已發給：' + (d.sent.join('、') || '無') + (d.bad.length ? '；找不到或同名：' + d.bad.join('、') : ''), d.bad.length ? 'err' : 'ok'); tpLoad(); }).catch(err('tpMsg')); };
   var EN = null;
   function enHead() { return ['出編時間', '姓名', '員編', '方式', '職稱', '案場／部處', '手機', '人易', '狀態']; }
   function enRow(r) { return [r.at, r.name, r.no, r.how, r.title, r.site, r.phone, r.nueip, r.active]; }
@@ -3576,14 +3605,15 @@ var ADMIN_HTML = `<!DOCTYPE html>
   $('enXls').onclick = function () { (EN ? Promise.resolve(EN) : enLoad()).then(function (rows) { if (!rows) return; return loadXLSX().then(function () {
       var ws = XLSX.utils.aoa_to_sheet([enHead()].concat(rows.map(enRow))), wb = XLSX.utils.book_new(); ws['!cols'] = [18, 10, 10, 14, 12, 16, 13, 8, 8].map(function (w) { return { wch: w }; });
       XLSX.utils.book_append_sheet(wb, ws, '出編人員'); XLSX.writeFile(wb, '出編人員_' + today() + '.xlsx'); }); }).catch(err('enMsg')); };
-  function exLoad() { api('/att-exempt').then(function (d) { $('srNight').checked = !!d.rule.nightAm; $('srTo').value = d.rule.nightTo; var tb = $('exBody'); tb.innerHTML = '';
+  function exLoad() { api('/att-exempt').then(function (d) { $('srNight').checked = !!d.rule.nightAm; $('srTo').value = d.rule.nightTo; $('srAuto').checked = d.rule.autoComp !== false; var tb = $('exBody'); tb.innerHTML = '';
       if (!d.rows.length) { var tr0 = el('tr'); var c0 = el('td', '還沒有註記', 'muted'); c0.colSpan = 5; tr0.appendChild(c0); tb.appendChild(tr0); }
       d.rows.forEach(function (r) { var tr = el('tr'); [r.date, r.name, ({ am: '上午', pm: '下午', all: '整天' })[r.part], r.reason || ''].forEach(function (x) { tr.appendChild(el('td', x)); });
         var del = el('button', '刪除', 'sm'), tdd = el('td'); del.onclick = function () { if (!confirm('刪除這筆免打卡註記？')) return; api('/att-exempt/delete', { id: r.id }).then(exLoad).catch(err('exMsg')); }; tdd.appendChild(del); tr.appendChild(tdd); tb.appendChild(tr); });
     }).catch(err('exMsg')); }
   $('exGo').onclick = function () { api('/att-exempt', { name: $('exName').value, date: $('exDate').value, part: $('exPart').value, reason: $('exReason').value }).then(function (d) { msg('exMsg', d.name + '：' + d.date + ' 已註記', 'ok'); $('exReason').value = ''; exLoad(); }).catch(err('exMsg')); };
-  function srSave() { api('/sup-rule', { nightAm: $('srNight').checked, nightTo: $('srTo').value }).then(function (d) { msg('srMsg', d.rule.nightAm ? '已開啟（到 ' + d.rule.nightTo + '）' : '已關閉', 'ok'); }).catch(err('srMsg')); }
-  $('srNight').onchange = srSave; $('srTo').onchange = srSave;
+  function srSave() { api('/sup-rule', { nightAm: $('srNight').checked, nightTo: $('srTo').value, autoComp: $('srAuto').checked }).then(function (d) { msg('srMsg', '已儲存', 'ok'); }).catch(err('srMsg')); }
+  $('srNight').onchange = srSave; $('srTo').onchange = srSave; $('srAuto').onchange = srSave;
+  $('srRun').onclick = function () { api('/comp-auto-run', {}).then(function (d) { msg('srMsg', d.done.length ? '自動抵 ' + d.done.length + ' 筆：' + d.done.join('、') : '沒有要抵的', 'ok'); clLoad(); }).catch(err('srMsg')); };
   $('cuGo').onclick = function () { api('/comp-leave/use', { name: $('cuName').value, date: $('cuDate').value, days: +$('cuDays').value, note: $('cuNote').value })
     .then(function (d) { msg('cuMsg', d.name + '：' + d.date + ' 抵 ' + (d.days === 1 ? '一天' : '半天') + '，補休剩 ' + d.balance + ' 天', 'ok'); $('cuNote').value = ''; clLoad(); }).catch(err('cuMsg')); };
   $('clAdd').onclick = function () { api('/comp-leave', { name: $('clName').value, days: $('clDays').value === '' ? 0 : +$('clDays').value, hours: $('clHrs').value === '' ? 0 : +$('clHrs').value, cat: $('clCat').value, note: $('clNote').value })
@@ -3593,7 +3623,7 @@ var ADMIN_HTML = `<!DOCTYPE html>
   loaders.emp = function () {
     bcLoad();
     api('/punch-confirm').then(function (d) { $('pcOn').checked = !!d.on; }).catch(function () {});
-    clLoad(); erLoad(); exLoad();
+    clLoad(); erLoad(); exLoad(); tpLoad();
     api('/profile-cfg').then(function (d) { [].forEach.call(document.querySelectorAll('input[name=pfMode]'), function (x) { x.checked = x.value === d.mode; }); $('pfFields').value = (d.fields || []).join('\\n'); }).catch(function () {});
     idvCount();
     apkStatus();
@@ -6405,9 +6435,11 @@ async function attMonth(env, month, scope) {
       const HRd = HR && d.date >= DUTY_FROM && !dutyWeekend(DR, d.date) ? HR : 0;
       const lv = leaves.find((l) => l.date <= d.date && (l.date_to || l.date) >= d.date);
       let co = coMap.get(d.date) || 0, note0 = "";
-      if (sup && SR.nightAm && co < 1) {
-        const z0 = twMs(d.date, "00:00"), z1 = twMs(d.date, SR.nightTo);
-        if (outs.concat(nOuts).some((ms) => ms >= z0 && ms <= z1)) { co = Math.min(1, co + 0.5); note0 = "前一天夜勤下班 " + twClock(outs.concat(nOuts).filter((ms) => ms >= z0 && ms <= z1).sort((a, b) => b - a)[0]) + "，上午免打卡；"; }
+      if (SR.nightAm && co < 1 && (sup || !(DR && DR.role === "guard"))) {
+        const z0 = twMs(d.date, "00:00"), z1 = twMs(d.date, SR.nightTo), nz = outs.concat(nOuts, nIns.map((x) => x.ms)).filter((ms) => ms >= z0 && ms <= z1);
+        const nr = await DB.prepare("SELECT MAX(ms) AS m FROM pings WHERE emp_id IN (SELECT value FROM json_each(?)) AND kind IN ('in', 'out') AND ms BETWEEN ? AND ?").bind(idsJ, z0, z1).first();
+        if (nr && nr.m) nz.push(nr.m);
+        if (nz.length) { co = Math.min(1, co + 0.5); note0 = "前一天夜間加班，" + twClock(Math.max(...nz)) + " 打卡，上午免打卡；"; }
       }
       if (co >= 1) {
         sum.ok++;
@@ -7611,7 +7643,8 @@ async function apiMe(req, env) {
     poll,
     locate,
     layout: await homeLayout(env.DB),
-    punchConfirm: await punchConfirmOn(env.DB)
+    punchConfirm: await punchConfirmOn(env.DB),
+    tips: await empTips(env.DB, emp.id)
   });
 }
 __name(apiMe, "apiMe");
@@ -8901,11 +8934,61 @@ async function compUseMap(DB, empId, from, to) {
   return m;
 }
 __name(compUseMap, "compUseMap");
+async function autoComp(env) {
+  const DB = env.DB, SR = await supRule(DB);
+  if (!SR.autoComp) return [];
+  await compTable(DB); await DB.prepare(ATT_EXEMPT_SQL).run();
+  const today = twDate(Date.now()), done = [];
+  const hold = (await DB.prepare("SELECT c.emp_id, SUM(c.days) AS bal, MIN(CASE WHEN c.days > 0 THEN c.ms END) AS since FROM comp_leave c GROUP BY c.emp_id HAVING bal > 0").all()).results;
+  for (const h of hold) {
+    const e = await DB.prepare("SELECT id, name, emp_no, nueip_uid, supervisor, site_id, active FROM employees WHERE id = ?").bind(h.emp_id).first();
+    if (!e || !e.active) continue;
+    const DR = await dutyOf(DB, e).catch(() => null), sup = await supReason(DB, e);
+    if (!sup && DR && DR.role === "guard") continue; /* 保全輪班、休假日不固定，不自動抵 */
+    const H = DR && DR.role !== "office" ? +DR.hours || 9 : 9;
+    let bal = h.bal;
+    for (let d = addDays(today, -7); d < today && bal >= 0.5; d = addDays(d, 1)) {
+      if (d < twDate(h.since)) continue;
+      const wd = new Date(d + "T00:00:00Z").getUTCDay();
+      if (wd === 0 || wd === 6 || LEAVE_HOLIDAYS.has(d)) continue;
+      if (await DB.prepare("SELECT 1 FROM comp_leave WHERE emp_id = ? AND date = ? UNION SELECT 1 FROM att_exempt WHERE emp_id = ? AND date = ? AND part = 'all'").bind(e.id, d, e.id, d).first()) continue;
+      if (await DB.prepare("SELECT 1 FROM requests WHERE emp_id = ? AND kind = 'leave' AND status = 'approved' AND date <= ? AND COALESCE(date_to, date) >= ?").bind(e.id, d, d).first()) continue;
+      const t0 = twMs(d, "00:00");
+      const ps = (await DB.prepare("SELECT ms FROM pings WHERE emp_id = ? AND kind IN ('in', 'out') AND ms >= ? AND ms < ? ORDER BY ms").bind(e.id, t0 + 6 * 36e5, t0 + 864e5).all()).results.map((r) => r.ms);
+      if (e.emp_no) for (const r of (await DB.prepare("SELECT t FROM nueip_punch_log WHERE date = ? AND UPPER(emp_no) = UPPER(?)").bind(d, e.emp_no).all()).results) { const ms = twMs(d, r.t); if (ms >= t0 + 6 * 36e5) ps.push(ms); }
+      ps.sort((a, b) => a - b);
+      const night = (await DB.prepare("SELECT 1 FROM pings WHERE emp_id = ? AND kind IN ('in', 'out') AND ms >= ? AND ms <= ?").bind(e.id, t0, twMs(d, SR.nightTo)).first()) || (await DB.prepare("SELECT 1 FROM att_exempt WHERE emp_id = ? AND date = ?").bind(e.id, d).first());
+      let need = 0, why = "";
+      if (!ps.length) { need = night ? 0.5 : 1; why = night ? "上午免打（前一天夜間加班／註記），下午沒有打卡" : "整天沒有打卡"; }
+      else if (ps.length >= 2 && (ps[ps.length - 1] - ps[0]) / 36e5 <= H / 2 + 0.5 && !night) { need = 0.5; why = "只上半天（" + twClock(ps[0]) + "–" + twClock(ps[ps.length - 1]) + "）"; }
+      if (!need) continue;
+      const use = Math.min(need, Math.floor(bal * 2) / 2);
+      if (use <= 0) continue;
+      await DB.prepare("INSERT INTO comp_leave (emp_id, ms, days, hours, cat, note, by_name, date) VALUES (?, ?, ?, NULL, NULL, ?, ?, ?)").bind(e.id, Date.now(), -use, "自動抵 " + d + " " + (use === 1 ? "一天" : "半天") + "：" + why, "系統自動", d).run();
+      bal -= use;
+      done.push(e.name + " " + d + " " + use + " 天（" + why + "）");
+    }
+  }
+  if (done.length) {
+    await audit(env, "系統排程", "補休自動抵缺勤", done.join("、"));
+    await DB.prepare("INSERT INTO admin_notices (ms, title, body, to_emp_nos, source, read_json) VALUES (?, ?, ?, 'Q103', ?, '{}')").bind(Date.now(), "補休自動抵缺勤 " + done.length + " 筆", done.join("\n") + "\n抵錯了到後台「員工 → 補休 → 明細」刪掉那筆，額度就還原。", "補休自動#" + Date.now()).run().catch(() => {});
+  }
+  return done;
+}
+__name(autoComp, "autoComp");
+/* 個人顯示提醒（陳軒朋 12/08：後台發給指定同仁，App 上方跳出提醒，不是訊息） */
+var EMP_TIP_SQL = "CREATE TABLE IF NOT EXISTS emp_tips (id INTEGER PRIMARY KEY AUTOINCREMENT, emp_id INTEGER NOT NULL, lines TEXT NOT NULL, times INTEGER NOT NULL DEFAULT 3, shown INTEGER NOT NULL DEFAULT 0, ms INTEGER, until TEXT)";
+async function empTips(DB, empId) {
+  try { return (await DB.prepare("SELECT id, lines FROM emp_tips WHERE emp_id = ? AND shown < times AND (until IS NULL OR until >= ?) ORDER BY id").bind(empId, twDate(Date.now())).all()).results.map((r) => ({ id: r.id, lines: JSON.parse(r.lines) })); } catch (e) { return []; }
+}
+__name(empTips, "empTips");
 /* 免打卡註記（陳軒朋 12/08）：例如前一天夜勤到半夜，隔天上午不用打；不扣補休，只註記原因 */
 var ATT_EXEMPT_SQL = "CREATE TABLE IF NOT EXISTS att_exempt (id INTEGER PRIMARY KEY AUTOINCREMENT, emp_id INTEGER NOT NULL, date TEXT NOT NULL, part TEXT NOT NULL, reason TEXT, ms INTEGER)";
 /* 幹部規則（陳軒朋 12/08，後台可改 settings.sup_rule）：前一天下班卡在半夜（隔天 00:00 到 nightTo 之間），當天上午免打卡 */
+/* 陳軒朋 12/08 補充：幹部也照內勤規則；夜間加班（半夜打卡）隔天上午免打，幹部、內勤、物業都適用（保全本來就有夜班，不套）。
+   autoComp：有補休額度的人，平日沒打卡（整天）或只上半天，排程自動用補休抵（1 天／半天），其餘照常打卡 */
 async function supRule(DB) {
-  try { const r = await DB.prepare("SELECT v FROM settings WHERE k = 'sup_rule'").first(); const x = r && r.v ? JSON.parse(r.v) : {}; return { nightAm: x.nightAm !== false, nightTo: /^\d{2}:\d{2}$/.test(x.nightTo || "") ? x.nightTo : "06:00" }; } catch (e) { return { nightAm: true, nightTo: "06:00" }; }
+  try { const r = await DB.prepare("SELECT v FROM settings WHERE k = 'sup_rule'").first(); const x = r && r.v ? JSON.parse(r.v) : {}; return { nightAm: x.nightAm !== false, nightTo: /^\d{2}:\d{2}$/.test(x.nightTo || "") ? x.nightTo : "06:00", autoComp: x.autoComp !== false, supOffice: x.supOffice !== false }; } catch (e) { return { nightAm: true, nightTo: "06:00", autoComp: true, supOffice: true }; }
 }
 __name(supRule, "supRule");
 async function empRuleSet(DB, empId) {
@@ -9305,6 +9388,9 @@ var ADMIN_ACTION = {
   "/comp-leave/delete": "補休刪除",
   "/comp-leave/use": "補休抵缺勤",
   "/att-exempt": "免打卡註記",
+  "/tips": "發顯示提醒",
+  "/tips/delete": "刪除顯示提醒",
+  "/comp-auto-run": "補休自動抵（立即執行）",
   "/emp-no-log": "查看出編人員",
   "/att-exempt/delete": "刪除免打卡註記",
   "/sup-rule": "修改幹部規則",
@@ -10330,6 +10416,32 @@ async function adminRoutes(req, env, url, p, M, DB, b) {
     }
     return json({ rows });
   }
+  if (p === "/tips" && M === "GET") {
+    await DB.prepare(EMP_TIP_SQL).run();
+    return json({ rows: (await DB.prepare("SELECT t.id, t.lines, t.times, t.shown, t.ms, t.until, e.name FROM emp_tips t JOIN employees e ON e.id = t.emp_id ORDER BY t.id DESC LIMIT 100").all()).results.map((r) => ({ ...r, lines: JSON.parse(r.lines), at: twDate(r.ms) + " " + twClock(r.ms) })) });
+  }
+  if (p === "/tips" && M === "POST") {
+    await DB.prepare(EMP_TIP_SQL).run();
+    const names = String(b.names || "").split(/[,，、\s]+/).map((x) => x.trim()).filter(Boolean);
+    const lines = (Array.isArray(b.lines) ? b.lines : String(b.lines || "").split("\n")).map((x) => String(x).trim().slice(0, 200)).filter(Boolean).slice(0, 8);
+    if (!names.length || !lines.length) return json({ error: "要填同仁姓名和提醒內容" }, 400);
+    const times = Math.max(1, Math.min(10, Number(b.times) || 3)), until = DATE_RE.test(b.until || "") ? b.until : null, ok = [], bad = [];
+    for (const nm of names) {
+      const es = (await DB.prepare("SELECT id, name FROM employees WHERE active = 1 AND (name = ? OR UPPER(emp_no) = UPPER(?))").bind(nm, nm).all()).results;
+      if (es.length !== 1) { bad.push(nm); continue; }
+      await DB.prepare("INSERT INTO emp_tips (emp_id, lines, times, shown, ms, until) VALUES (?, ?, ?, 0, ?, ?)").bind(es[0].id, JSON.stringify(lines), times, Date.now(), until).run();
+      ok.push(es[0].name);
+    }
+    await audit(env, "管理員", "發顯示提醒", ok.join("、") + "｜" + lines[0]);
+    return json({ ok: true, sent: ok, bad });
+  }
+  if (p === "/tips/delete" && M === "POST") {
+    await DB.prepare(EMP_TIP_SQL).run();
+    await DB.prepare("DELETE FROM emp_tips WHERE id = ?").bind(Number(b.id) || 0).run();
+    return json({ ok: true });
+  }
+  if (p === "/comp-auto-run" && M === "POST")
+    return json({ ok: true, done: await autoComp(env) });
   if (p === "/att-exempt" && M === "GET") {
     await DB.prepare(ATT_EXEMPT_SQL).run();
     return json({ rows: (await DB.prepare("SELECT x.id, x.date, x.part, x.reason, e.name, e.emp_no FROM att_exempt x JOIN employees e ON e.id = x.emp_id ORDER BY x.date DESC, x.id DESC LIMIT 60").all()).results, rule: await supRule(DB) });
@@ -10354,7 +10466,7 @@ async function adminRoutes(req, env, url, p, M, DB, b) {
     return json({ ok: true });
   }
   if (p === "/sup-rule" && M === "POST") {
-    const v = { nightAm: !!b.nightAm, nightTo: /^\d{2}:\d{2}$/.test(b.nightTo || "") ? b.nightTo : "06:00" };
+    const v = { nightAm: !!b.nightAm, nightTo: /^\d{2}:\d{2}$/.test(b.nightTo || "") ? b.nightTo : "06:00", autoComp: b.autoComp !== false, supOffice: b.supOffice !== false };
     await DB.prepare("INSERT OR REPLACE INTO settings (k, v) VALUES ('sup_rule', ?)").bind(JSON.stringify(v)).run();
     return json({ ok: true, rule: v });
   }
@@ -10873,6 +10985,7 @@ var worker_default = {
     await fillEmpNosFromHr(env).then((d) => d.length && audit(env, "系統排程", "從人事資料後台帶入員編", d.join("、"))).catch(() => {
     });
     await autoEmpNosPending(env).catch(() => {});
+    if (new Date(Date.now() + 8 * 36e5).getUTCMinutes() < 10) await autoComp(env).catch((e) => audit(env, "系統排程", "補休自動抵失敗", String(e && e.message || e)));
     /* 立即同步旗標（管理員按「立即同步」或首次上線用） */
     const nowFlag = await env.DB.prepare("SELECT v FROM settings WHERE k = 'hr_sync_now'").first().catch(() => null);
     if (nowFlag && nowFlag.v === "1") {
@@ -10953,6 +11066,11 @@ var worker_default = {
         return apiLogout(req, env);
       if (p === "/api/profile" && M === "POST")
         return apiProfile(req, env);
+      if (p === "/api/tip-seen" && M === "POST") {
+        const emp = await currentEmployee(req, env), b = await body(req);
+        if (emp && b) await env.DB.prepare("UPDATE emp_tips SET shown = shown + 1 WHERE id = ? AND emp_id = ?").bind(Number(b.id) || 0, emp.id).run().catch(() => {});
+        return json({ ok: true });
+      }
       if (p === "/api/report" && M === "POST")
         return apiReport(req, env);
       if (p === "/api/request/msg" && M === "POST")
