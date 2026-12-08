@@ -1814,7 +1814,7 @@ var ADMIN_HTML = `<!DOCTYPE html>
     </section>
 
     <section class="sec" id="s-pf">
-      <div class="card"><div class="row"><button class="primary" id="pfLoad">\u91CD\u65B0\u6574\u7406</button><label><input type="checkbox" id="pfOnlyMiss"> \u53EA\u770B\u9084\u6C92\u586B</label><label><input type="checkbox" id="pfOnlyDiff"> \u53EA\u770B\u8207\u7CFB\u7D71\u4E0D\u7B26</label><input id="pfQ" placeholder="\u641C\u5C0B\u59D3\u540D\u3001\u90E8\u9580\u3001\u6848\u5834"><button id="pfCsv">\u532F\u51FA Excel\uFF08CSV\uFF09</button><select id="pfScope"><option value="active">在職</option><option value="inactive">不在職</option><option value="all">全部</option></select><button id="pfXlsAll">匯出完整資料</button><button id="pfImpBtn">匯入</button><input type="file" id="pfImp" accept=".xlsx,.xls,.csv" style="display:none"><button id="pfZip">\u5168\u90E8\u8CC7\u6599\u8868 PDF\uFF08ZIP\uFF09</button><button id="pfUp" class="primary">\u4E0A\u50B3\u5230 Google \u96F2\u7AEF\u786C\u789F</button><button id="pfGset">\u96F2\u7AEF\u8A2D\u5B9A</button><span class="muted" id="pfMsg"></span></div>
+      <div class="card"><div class="row"><button class="primary" id="pfLoad">\u91CD\u65B0\u6574\u7406</button><label><input type="checkbox" id="pfOnlyMiss"> \u53EA\u770B\u9084\u6C92\u586B</label><label><input type="checkbox" id="pfOnlyDiff"> \u53EA\u770B\u8207\u7CFB\u7D71\u4E0D\u7B26</label><input id="pfQ" placeholder="\u641C\u5C0B\u59D3\u540D\u3001\u90E8\u9580\u3001\u6848\u5834"><button id="pfCsv">\u532F\u51FA Excel\uFF08CSV\uFF09</button><select id="pfScope"><option value="active">在職</option><option value="inactive">不在職</option><option value="all">全部</option></select><button id="pfXlsAll">匯出完整資料</button><input id="hdQ" placeholder="人事後台：姓名／員編（空白＝全部）" style="width:190px"><button id="hdXls" title="從人事資料後台（database）下載人員資訊 Excel，照左邊在職／不在職／全部">人事後台人員資訊</button><button id="pfImpBtn">匯入</button><input type="file" id="pfImp" accept=".xlsx,.xls,.csv" style="display:none"><button id="pfZip">\u5168\u90E8\u8CC7\u6599\u8868 PDF\uFF08ZIP\uFF09</button><button id="pfUp" class="primary">\u4E0A\u50B3\u5230 Google \u96F2\u7AEF\u786C\u789F</button><button id="pfGset">\u96F2\u7AEF\u8A2D\u5B9A</button><span class="muted" id="pfMsg"></span></div>
         <p class="muted" style="margin:8px 0 0">\u5DF2\u7D93\u7559\u6A94\u7684\u4EBA\u4E0D\u7528\u518D\u586B\uFF1B\u9084\u6C92\u7559\u6A94\u7684\u4EBA\uFF08\u542B\u820A\u5E33\u865F\u3001\u7BA1\u7406\u54E1\u672C\u4EBA\uFF09\u4E00\u6253\u958B\u5C31\u8981\u5148\u586B\u5B8C\u6574\uFF0C\u6C92\u586B\u5B8C\u4E0D\u80FD\u6253\u5361\u3001\u88DC\u5361\u3001\u8ACB\u5047\u3001\u5916\u51FA\u3001\u5831\u73ED\u3002\u6BCF\u6B21\u586B\u5BEB\u90FD\u7559\u5E95\u3002\u300C\u8207\u7CFB\u7D71\u8CC7\u6599\u6BD4\u5C0D\u300D\u81EA\u52D5\u5C0D\u7167\u4EBA\u4E8B\u540D\u518A\uFF08NUEIP\uFF09\u3001\u85AA\u8CC7\u7D50\u69CB\uFF0F\u85AA\u8CC7\u6A94\u3001\u4ECA\u5E74\u6838\u51C6\u7684\u7279\u4F11\uFF1B\u7279\u4F11\u61C9\u6709\u5929\u6578\u4F9D\u52DE\u57FA\u6CD5\u9031\u5E74\u5236\u3001\u4EE5\u4ECA\u5929\u7684\u5E74\u8CC7\u4F30\u7B97\u3002\u9084\u6C92\u7528\u5B8C\u6574\u8EAB\u5206\u8B49\u5B57\u865F\u9A57\u8B49\u904E\u7684\u4EBA\u6703\u4E00\u4F75\u88DC\u586B\uFF08\u53EA\u5B58\u96DC\u6E4A\uFF0C\u4E0D\u5B58\u865F\u78BC\uFF09\uFF1B\u9A57\u8B49\u904E\u4E4B\u5F8C\u6253\u5361\u4E0D\u7528\u518D\u8F38\u5165\u3002</p></div>
       <div class="card" id="pcCard">
         <h2>匯入資料不一樣（兩份並列，人工比對）</h2>
@@ -2614,6 +2614,11 @@ var ADMIN_HTML = `<!DOCTYPE html>
         n += rows.length; var nm = (PD_TAB[t.table] || t.table).slice(0, 28); if (used[nm]) nm = (nm + '_' + t.table).slice(0, 31); used[nm] = 1;
         var ws = XLSX.utils.aoa_to_sheet([head].concat(rows)); ws['!cols'] = head.map(function (h) { return { wch: Math.min(40, Math.max(10, String(h).length * 2)) }; }); XLSX.utils.book_append_sheet(wb, ws, nm); });
       XLSX.writeFile(wb, '個人資料_' + d.name + (d.emp_no ? '_' + d.emp_no : '') + '_' + today() + '.xlsx'); msg('pfMsg', '已下載 ' + d.name + '：' + d.tables.length + ' 張表、' + n + ' 筆', 'ok'); }).catch(err('pfMsg')); }
+  /* 人事資料後台（database）人員資訊下載（陳軒朋 12/08） */
+  $('hdXls').onclick = function () { var sc = $('pfScope').value, q = $('hdQ').value.trim(); msg('pfMsg', '下載中…'); Promise.all([loadXLSX(), api('/hrdb-emps?scope=' + sc + '&q=' + encodeURIComponent(q))]).then(function (res) { var rows = res[1].rows; if (!rows.length) throw new Error('人事後台找不到' + (q ? '「' + q + '」' : '資料'));
+      var H = [['員編', 'no'], ['姓名', 'name'], ['身分證', 'idno'], ['生日', 'birth'], ['電話', 'phone'], ['Email', 'email'], ['地址', 'addr'], ['到職日', 'start'], ['案場', 'site'], ['薪資', 'salary'], ['投保', 'ins'], ['帳戶', 'bank'], ['狀態', 'status'], ['備註', 'memo'], ['更新時間', 'updated_at']];
+      var ws = XLSX.utils.aoa_to_sheet([H.map(function (h) { return h[0]; })].concat(rows.map(function (r) { return H.map(function (h) { return r[h[1]] == null ? '' : String(r[h[1]]); }); }))); ws['!cols'] = H.map(function (h) { return { wch: h[1] === 'addr' || h[1] === 'memo' ? 36 : 14 }; });
+      var wb = XLSX.utils.book_new(); XLSX.utils.book_append_sheet(wb, ws, '人事後台人員'); XLSX.writeFile(wb, '人事後台人員資訊_' + (q || ({ active: '在職', inactive: '不在職', all: '全部' })[sc]) + '_' + today() + '.xlsx'); msg('pfMsg', '已下載 ' + rows.length + ' 人', 'ok'); }).catch(err('pfMsg')); };
   /* 匯出完整資料／匯入（陳軒朋 12/08） */
   var PF_COLS = [['員編', 'emp_no'], ['姓名', 'name'], ['部門', function (r) { return r.dept || r.st_dept || ''; }], ['職稱', function (r) { return r.title || r.st_title || ''; }], ['案場', 'site'], ['手機', 'phone'], ['通訊地址', 'address'], ['Email', function (r) { return r.email || r.st_email || ''; }], ['入職日', function (r) { return r.hire_date || (r.sys && r.sys.hire) || ''; }],
     ['今年已休特休（自填）', 'al_used'], ['剩餘特休（估）', 'alLeft'], ['薪資方式', 'pay_type'], ['薪資金額', 'pay_amount'], ['勞保投保薪資', 'labor_ins'], ['健保投保薪資', 'health_ins'], ['填寫時間', 'updated'], ['狀態', function (r) { return r.active === 0 ? '不在職' : '在職'; }]];
@@ -10900,6 +10905,16 @@ async function adminRoutes(req, env, url, p, M, DB, b) {
   if (p === "/law-check" && M === "GET") {
     const mo = /^\d{4}-\d{2}$/.test(url.searchParams.get("month") || "") ? url.searchParams.get("month") : twDate(Date.now()).slice(0, 7);
     return json(await lawCheck(env, mo));
+  }
+  if (p === "/hrdb-emps" && M === "GET") {
+    /* 人事資料後台（database.aa22156921.workers.dev，D1 hr-database）人員資訊下載（陳軒朋 12/08） */
+    if (!env.NOS) return json({ error: "沒有綁定人事資料後台資料庫" }, 500);
+    const sc = url.searchParams.get("scope") || "all", q = (url.searchParams.get("q") || "").trim();
+    let rows = (await env.NOS.prepare("SELECT no, name, idno, birth, phone, email, addr, start, site, salary, ins, bank, status, memo, updated_at FROM emps ORDER BY no, name").all()).results;
+    if (sc === "active") rows = rows.filter((r) => (r.status || "在職") === "在職"); else if (sc === "inactive") rows = rows.filter((r) => (r.status || "在職") !== "在職");
+    if (q) rows = rows.filter((r) => [r.name, r.no, r.site, r.phone].join(" ").indexOf(q) >= 0);
+    await audit(env, "管理員", "下載人事資料後台人員資訊", ({ active: "在職", inactive: "不在職", all: "全部" })[sc] + (q ? "｜" + q : "") + "｜" + rows.length + " 人");
+    return json({ rows });
   }
   if (p === "/person-dump" && M === "GET") {
     /* 每個人 D1 完整資料下載（陳軒朋 12/08）：掃所有資料表，依 emp_id／員編／姓名找出這個人的資料；密碼、裝置雜湊、token 不匯出 */
