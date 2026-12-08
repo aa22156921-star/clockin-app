@@ -1812,12 +1812,17 @@ var ADMIN_HTML = `<!DOCTYPE html>
     </section>
 
     <section class="sec" id="s-pf">
-      <div class="card"><div class="row"><button class="primary" id="pfLoad">\u91CD\u65B0\u6574\u7406</button><label><input type="checkbox" id="pfOnlyMiss"> \u53EA\u770B\u9084\u6C92\u586B</label><label><input type="checkbox" id="pfOnlyDiff"> \u53EA\u770B\u8207\u7CFB\u7D71\u4E0D\u7B26</label><input id="pfQ" placeholder="\u641C\u5C0B\u59D3\u540D\u3001\u90E8\u9580\u3001\u6848\u5834"><button id="pfCsv">\u532F\u51FA Excel\uFF08CSV\uFF09</button><button id="pfZip">\u5168\u90E8\u8CC7\u6599\u8868 PDF\uFF08ZIP\uFF09</button><button id="pfUp" class="primary">\u4E0A\u50B3\u5230 Google \u96F2\u7AEF\u786C\u789F</button><button id="pfGset">\u96F2\u7AEF\u8A2D\u5B9A</button><span class="muted" id="pfMsg"></span></div>
+      <div class="card"><div class="row"><button class="primary" id="pfLoad">\u91CD\u65B0\u6574\u7406</button><label><input type="checkbox" id="pfOnlyMiss"> \u53EA\u770B\u9084\u6C92\u586B</label><label><input type="checkbox" id="pfOnlyDiff"> \u53EA\u770B\u8207\u7CFB\u7D71\u4E0D\u7B26</label><input id="pfQ" placeholder="\u641C\u5C0B\u59D3\u540D\u3001\u90E8\u9580\u3001\u6848\u5834"><button id="pfCsv">\u532F\u51FA Excel\uFF08CSV\uFF09</button><select id="pfScope"><option value="active">在職</option><option value="inactive">不在職</option><option value="all">全部</option></select><button id="pfXlsAll">匯出完整資料</button><button id="pfImpBtn">匯入</button><input type="file" id="pfImp" accept=".xlsx,.xls,.csv" style="display:none"><button id="pfZip">\u5168\u90E8\u8CC7\u6599\u8868 PDF\uFF08ZIP\uFF09</button><button id="pfUp" class="primary">\u4E0A\u50B3\u5230 Google \u96F2\u7AEF\u786C\u789F</button><button id="pfGset">\u96F2\u7AEF\u8A2D\u5B9A</button><span class="muted" id="pfMsg"></span></div>
         <p class="muted" style="margin:8px 0 0">\u5DF2\u7D93\u7559\u6A94\u7684\u4EBA\u4E0D\u7528\u518D\u586B\uFF1B\u9084\u6C92\u7559\u6A94\u7684\u4EBA\uFF08\u542B\u820A\u5E33\u865F\u3001\u7BA1\u7406\u54E1\u672C\u4EBA\uFF09\u4E00\u6253\u958B\u5C31\u8981\u5148\u586B\u5B8C\u6574\uFF0C\u6C92\u586B\u5B8C\u4E0D\u80FD\u6253\u5361\u3001\u88DC\u5361\u3001\u8ACB\u5047\u3001\u5916\u51FA\u3001\u5831\u73ED\u3002\u6BCF\u6B21\u586B\u5BEB\u90FD\u7559\u5E95\u3002\u300C\u8207\u7CFB\u7D71\u8CC7\u6599\u6BD4\u5C0D\u300D\u81EA\u52D5\u5C0D\u7167\u4EBA\u4E8B\u540D\u518A\uFF08NUEIP\uFF09\u3001\u85AA\u8CC7\u7D50\u69CB\uFF0F\u85AA\u8CC7\u6A94\u3001\u4ECA\u5E74\u6838\u51C6\u7684\u7279\u4F11\uFF1B\u7279\u4F11\u61C9\u6709\u5929\u6578\u4F9D\u52DE\u57FA\u6CD5\u9031\u5E74\u5236\u3001\u4EE5\u4ECA\u5929\u7684\u5E74\u8CC7\u4F30\u7B97\u3002\u9084\u6C92\u7528\u5B8C\u6574\u8EAB\u5206\u8B49\u5B57\u865F\u9A57\u8B49\u904E\u7684\u4EBA\u6703\u4E00\u4F75\u88DC\u586B\uFF08\u53EA\u5B58\u96DC\u6E4A\uFF0C\u4E0D\u5B58\u865F\u78BC\uFF09\uFF1B\u9A57\u8B49\u904E\u4E4B\u5F8C\u6253\u5361\u4E0D\u7528\u518D\u8F38\u5165\u3002</p></div>
+      <div class="card" id="pcCard">
+        <h2>匯入資料不一樣（兩份並列，人工比對）</h2>
+        <p class="muted" style="margin-top:0">匯入不覆寫。跟原本不一樣的欄位列在這裡：選「用目前」「用匯入」，或在框裡自己改好按「存」。處理過的就不再顯示，紀錄留在填寫紀錄。</p>
+        <div class="scroll"><table><thead><tr><th>姓名</th><th>員編</th><th>欄位</th><th>目前資料</th><th>匯入資料</th><th>處理</th></tr></thead><tbody id="pcBody"></tbody></table></div><span class="muted" id="pcMsg"></span>
+      </div>
       <div class="card">
         <h2>自動出編人員</h2>
         <p class="muted" style="margin-top:0">系統自動出編（依員編規則）、從人事資料後台帶入員編的所有人，含出編時間、職稱、案場、人易是否已建檔。</p>
-        <div class="row"><button class="primary" id="enLoad">所有出編人員</button><button id="enXls">下載 Excel</button><span class="muted" id="enMsg"></span></div>
+        <div class="row"><button class="primary" id="enLoad">所有出編人員</button><button id="enXls">下載 Excel</button><span class="muted">加欄位：</span><label style="flex-direction:row;gap:4px"><input type="checkbox" class="enCol" value="phone"> 手機</label><label style="flex-direction:row;gap:4px"><input type="checkbox" class="enCol" value="address"> 地址</label><label style="flex-direction:row;gap:4px"><input type="checkbox" class="enCol" value="email"> Email</label><label style="flex-direction:row;gap:4px"><input type="checkbox" class="enCol" value="hire"> 到職日</label><span class="muted" id="enMsg"></span></div>
         <div class="scroll" style="margin-top:6px"><table><thead><tr><th>部門</th><th>職稱</th><th>案場</th><th>姓名</th><th>員編</th><th>出編時間</th><th>方式</th><th>人易</th><th>狀態</th></tr></thead><tbody id="enBody"></tbody></table></div>
       </div>
       <div class="card" id="alqCard">
@@ -2538,8 +2543,25 @@ var ADMIN_HTML = `<!DOCTYPE html>
     AL.done.forEach(function (x) { rows.push([x.at, x.name, x.emp_no || '', x.period_start, x.period_end, x.entitled, x.used, x.unused, x.action === 'defer' ? '\u905E\u5EF6' : '\u6298\u767C\u4EE3\u91D1', x.days, x.carry_start ? x.carry_start + '\uFF5E' + x.carry_end : '', x.note || '', x.by || '']); });
     loadXLSX().then(function () { var ws = XLSX.utils.aoa_to_sheet(rows), wb = XLSX.utils.book_new(); XLSX.utils.book_append_sheet(wb, ws, '\u7279\u4F11\u7D50\u7B97'); XLSX.writeFile(wb, '\u7279\u4F11\u5E74\u5EA6\u7D50\u7B97\u7D00\u9304_' + today() + '.xlsx'); });
   };
-  loaders.pf = function () { alLoad(); if (typeof enLoad === 'function') enLoad(); $('pfMsg').textContent = '\u8F09\u5165\u4E2D\u2026'; api('/profiles').then(function (d) { PF = d.rows; pfDraw(); }).catch(err('pfMsg')); };
+  loaders.pf = function () { alLoad(); if (typeof enLoad === 'function') enLoad(); pcLoad(); $('pfMsg').textContent = '\u8F09\u5165\u4E2D\u2026'; api('/profiles').then(function (d) { PF = d.rows; pfDraw(); }).catch(err('pfMsg')); };
   $('pfLoad').onclick = loaders.pf; $('pfQ').oninput = pfDraw; $('pfOnlyMiss').onchange = pfDraw; $('pfOnlyDiff').onchange = pfDraw;
+  function pcLoad() { api('/profiles/conflicts').then(function (d) { var tb = $('pcBody'); tb.innerHTML = '';
+      if (!d.rows.length) { var tr0 = el('tr'); var c0 = el('td', '沒有不一樣的資料', 'muted'); c0.colSpan = 6; tr0.appendChild(c0); tb.appendChild(tr0); }
+      d.rows.forEach(function (r) { var tr = el('tr'); [r.name, r.emp_no || '', r.field, r.cur, r.imp].forEach(function (x) { tr.appendChild(el('td', x)); });
+        var td = el('td'), go = function (pick, v) { api('/profiles/conflicts/resolve', { id: r.id, pick: pick, value: v }).then(function (x) { msg('pcMsg', r.name + ' ' + r.field + '：' + x.value, 'ok'); pcLoad(); }).catch(err('pcMsg')); };
+        var b1 = el('button', '用目前', 'sm'), b2 = el('button', '用匯入', 'sm'), ip = el('input'), b3 = el('button', '存', 'sm'); ip.value = r.cur; ip.size = 14;
+        b1.onclick = function () { go('cur'); }; b2.onclick = function () { go('imp'); }; b3.onclick = function () { go('edit', ip.value); };
+        [b1, b2, ip, b3].forEach(function (x) { x.style.marginRight = '4px'; td.appendChild(x); }); tr.appendChild(td); tb.appendChild(tr); }); }).catch(err('pcMsg')); }
+  /* 匯出完整資料／匯入（陳軒朋 12/08） */
+  var PF_COLS = [['員編', 'emp_no'], ['姓名', 'name'], ['部門', function (r) { return r.dept || r.st_dept || ''; }], ['職稱', function (r) { return r.title || r.st_title || ''; }], ['案場', 'site'], ['手機', 'phone'], ['通訊地址', 'address'], ['Email', function (r) { return r.email || r.st_email || ''; }], ['入職日', function (r) { return r.hire_date || (r.sys && r.sys.hire) || ''; }],
+    ['今年已休特休（自填）', 'al_used'], ['剩餘特休（估）', 'alLeft'], ['薪資方式', 'pay_type'], ['薪資金額', 'pay_amount'], ['勞保投保薪資', 'labor_ins'], ['健保投保薪資', 'health_ins'], ['填寫時間', 'updated'], ['狀態', function (r) { return r.active === 0 ? '不在職' : '在職'; }]];
+  $('pfXlsAll').onclick = function () { var sc = $('pfScope').value; msg('pfMsg', '匯出中…'); Promise.all([loadXLSX(), api('/profiles?scope=' + sc)]).then(function (res) { var d = res[1], ex = d.extraFields || [];
+      var head = PF_COLS.map(function (c) { return c[0]; }).concat(ex), rows = d.rows.map(function (r) { return PF_COLS.map(function (c) { var v = typeof c[1] === 'function' ? c[1](r) : r[c[1]]; return v == null ? '' : v; }).concat(ex.map(function (l) { return (r.extra || {})[l] || ''; })); });
+      var ws = XLSX.utils.aoa_to_sheet([head].concat(rows)), wb = XLSX.utils.book_new(); XLSX.utils.book_append_sheet(wb, ws, '人員資料'); XLSX.writeFile(wb, '人員資料_' + ({ active: '在職', inactive: '不在職', all: '全部' })[sc] + '_' + today() + '.xlsx'); msg('pfMsg', '已匯出 ' + rows.length + ' 人', 'ok'); }).catch(err('pfMsg')); };
+  $('pfImpBtn').onclick = function () { if (confirm('匯入 Excel 更新人員資料？\\n第一列要是欄位名稱（跟「匯出完整資料」一樣），依「員編」對人，沒有員編用「姓名」。\\n不會覆寫：原本空白才補上；跟原本不一樣的，兩份並列在下面「匯入資料不一樣」，人工比對後選一份或自己改。')) $('pfImp').click(); };
+  $('pfImp').onchange = function () { var f = this.files[0]; this.value = ''; if (!f) return; msg('pfMsg', '讀取中…'); loadXLSX().then(function () { return f.arrayBuffer(); }).then(function (buf) {
+      var wb = XLSX.read(buf, { type: 'array', cellDates: false }), rows = XLSX.utils.sheet_to_json(wb.Sheets[wb.SheetNames[0]], { raw: false, defval: '' });
+      if (!rows.length) throw new Error('檔案裡沒有資料'); return api('/profiles/import', { rows: rows }); }).then(function (d) { msg('pfMsg', '匯入完成：補上空白 ' + d.fill + ' 欄、相同 ' + d.same + ' 欄、不一樣 ' + d.conf + ' 欄（兩份並列，請比對）' + (d.miss.length ? '；對不到 ' + d.miss.length + ' 筆：' + d.miss.slice(0, 10).join('、') : ''), d.miss.length || d.conf ? 'err' : 'ok'); loaders.pf(); }).catch(err('pfMsg')); };
   $('pfCsv').onclick = function () {
     var head = ['\u586B\u5BEB\u6642\u9593', '\u59D3\u540D', '\u54E1\u7DE8', '\u90E8\u9580', '\u8077\u7A31', '\u6848\u5834', '\u5165\u8077\u65E5', '\u61C9\u6709\u7279\u4F11\uFF08\u4F30\uFF09', '\u4ECA\u5E74\u5DF2\u4F11\u7279\u4F11\uFF08\u81EA\u586B\uFF09', '\u4ECA\u5E74\u5DF2\u4F11\u7279\u4F11\uFF08\u7CFB\u7D71\u6838\u51C6\uFF09', '\u5269\u9918\u7279\u4F11\uFF08\u4F30\uFF09', '\u624B\u6A5F', '\u901A\u8A0A\u5730\u5740', 'Email', '\u85AA\u8CC7\u65B9\u5F0F', '\u85AA\u8CC7\u91D1\u984D', '\u52DE\u4FDD\u6295\u4FDD\u85AA\u8CC7', '\u5065\u4FDD\u6295\u4FDD\u85AA\u8CC7', '\u8EAB\u5206\u8B49\u9A57\u8B49', '\u624B\u6A5F\u7D81\u5B9A', '\u8207\u7CFB\u7D71\u8CC7\u6599\u6BD4\u5C0D'];
     var lines = [head].concat(PF.map(function (r) { return [r.updated || '\u9084\u6C92\u586B', r.name, r.emp_no || '', r.dept || r.st_dept || '', r.title || r.st_title || '', r.site || '', r.hire_date || '', r.alEntitled == null ? '' : r.alEntitled, r.al_used == null ? '' : r.al_used, r.sys.alUsed == null ? '' : r.sys.alUsed, r.alLeft == null ? '' : r.alLeft, r.phone || '', r.address || '', r.email || '', r.pay_type || '', r.pay_amount || '', r.labor_ins || '', r.health_ins || '', r.hasId ? '\u6709' : '\u7121', r.dev ? '\u5DF2\u7D81\u5B9A' : '\u672A\u7D81\u5B9A', r.updated ? (r.diffs.length ? r.diffs.join('\uFF1B') : '\u4E00\u81F4') : '']; }))
@@ -3625,14 +3647,18 @@ var ADMIN_HTML = `<!DOCTYPE html>
         var del = el('button', '刪除', 'sm'), tdd = el('td'); del.onclick = function () { api('/tips/delete', { id: r.id }).then(tpLoad).catch(err('tpMsg')); }; tdd.appendChild(del); tr.appendChild(tdd); tb.appendChild(tr); }); }).catch(err('tpMsg')); }
   $('tpSend').onclick = function () { api('/tips', { names: $('tpNames').value, lines: $('tpLines').value.split('\\n'), times: +$('tpTimes').value, until: $('tpUntil').value }).then(function (d) { msg('tpMsg', '已發給：' + (d.sent.join('、') || '無') + (d.bad.length ? '；找不到或同名：' + d.bad.join('、') : ''), d.bad.length ? 'err' : 'ok'); tpLoad(); }).catch(err('tpMsg')); };
   var EN = null;
-  function enHead() { return ['部門', '職稱', '案場', '姓名', '員編', '出編時間', '方式', '手機', '人易', '狀態']; }
-  function enRow(r) { return [r.dept, r.title, r.site, r.name, r.no, r.at, r.how, r.phone, r.nueip, r.active]; }
-  function enLoad() { msg('enMsg', '載入中…'); return api('/emp-no-log').then(function (d) { EN = d.rows; msg('enMsg', '共 ' + EN.length + ' 人', 'ok'); var tb = $('enBody'); tb.innerHTML = '';
-      if (!EN.length) { var tr0 = el('tr'); var c0 = el('td', '還沒有出編紀錄', 'muted'); c0.colSpan = 9; tr0.appendChild(c0); tb.appendChild(tr0); }
-      EN.forEach(function (r) { var tr = el('tr'); [r.dept, r.title, r.site, r.name, r.no, r.at, r.how, r.nueip, r.active].forEach(function (x) { tr.appendChild(el('td', x)); }); tb.appendChild(tr); }); return EN; }).catch(err('enMsg')); }
+  var EN_X = { phone: '手機', address: '地址', email: 'Email', hire: '到職日' };
+  function enCols() { var a = []; [].forEach.call(document.querySelectorAll('.enCol'), function (c) { if (c.checked) a.push(c.value); }); return a; }
+  (function () { var sv = ''; try { sv = localStorage.getItem('enCols') || ''; } catch (e) {} [].forEach.call(document.querySelectorAll('.enCol'), function (c) { c.checked = sv.split(',').indexOf(c.value) >= 0; c.onchange = function () { try { localStorage.setItem('enCols', enCols().join(',')); } catch (e) {} if (EN) enDraw(); }; }); })();
+  function enHead() { return ['部門', '職稱', '案場', '姓名', '員編'].concat(enCols().map(function (k) { return EN_X[k]; })).concat(['出編時間', '方式', '人易', '狀態']); }
+  function enRow(r) { return [r.dept, r.title, r.site, r.name, r.no].concat(enCols().map(function (k) { return r[k] || ''; })).concat([r.at, r.how, r.nueip, r.active]); }
+  function enDraw() { var tb = $('enBody'); tb.innerHTML = ''; var th = tb.parentNode.querySelector('thead tr'); th.innerHTML = ''; enHead().forEach(function (h) { th.appendChild(el('th', h)); });
+    if (!EN.length) { var tr0 = el('tr'); var c0 = el('td', '還沒有出編紀錄', 'muted'); c0.colSpan = enHead().length; tr0.appendChild(c0); tb.appendChild(tr0); }
+    EN.forEach(function (r) { var tr = el('tr'); enRow(r).forEach(function (x) { tr.appendChild(el('td', String(x == null ? '' : x))); }); tb.appendChild(tr); }); }
+  function enLoad() { msg('enMsg', '載入中…'); return api('/emp-no-log').then(function (d) { EN = d.rows; msg('enMsg', '共 ' + EN.length + ' 人', 'ok'); enDraw(); return EN; }).catch(err('enMsg')); }
   $('enLoad').onclick = enLoad;
   $('enXls').onclick = function () { (EN ? Promise.resolve(EN) : enLoad()).then(function (rows) { if (!rows) return; return loadXLSX().then(function () {
-      var ws = XLSX.utils.aoa_to_sheet([enHead()].concat(rows.map(enRow))), wb = XLSX.utils.book_new(); ws['!cols'] = [12, 12, 16, 10, 10, 18, 14, 13, 8, 8].map(function (w) { return { wch: w }; });
+      var ws = XLSX.utils.aoa_to_sheet([enHead()].concat(rows.map(enRow))), wb = XLSX.utils.book_new(); ws['!cols'] = enHead().map(function (h) { return { wch: h === '地址' ? 30 : h === 'Email' ? 22 : h === '出編時間' ? 18 : 12 }; });
       XLSX.utils.book_append_sheet(wb, ws, '出編人員'); XLSX.writeFile(wb, '出編人員_' + today() + '.xlsx'); }); }).catch(err('enMsg')); };
   function exLoad() { api('/att-exempt').then(function (d) { $('srNight').checked = !!d.rule.nightAm; $('srTo').value = d.rule.nightTo; $('srAuto').checked = d.rule.autoComp !== false; $('srAsk').checked = d.rule.supAsk !== false; $('srEve').value = d.rule.eveAfter || '18:30'; $('srAskF').value = d.rule.askFrom || '21:00'; $('srFree').value = d.rule.nightFree || 'all'; $('srCredit').checked = d.rule.autoCredit === true; $('srKwF').value = d.rule.kwFrom || '19:30'; $('srFull').value = d.rule.fullFrom || '22:00'; $('srExp').value = d.rule.compExpire || 45; $('srOtB').value = d.rule.otBase || 'in9'; $('srOtF').value = d.rule.otFrom || '18:00'; $('srKw').value = d.rule.nightKw || ''; var tb = $('exBody'); tb.innerHTML = '';
       if (!d.rows.length) { var tr0 = el('tr'); var c0 = el('td', '還沒有註記', 'muted'); c0.colSpan = 5; tr0.appendChild(c0); tb.appendChild(tr0); }
@@ -8992,6 +9018,7 @@ async function dutyRoleMap(DB, emps) {
 }
 __name(dutyRoleMap, "dutyRoleMap");
 /* 人員規則（陳軒朋 12/08）：現場保全＝保全；非保全（含幹部、內勤）＝物業。後台可逐人指定（emp_rule.cat：guard／prop），沒指定就依職稱自動判斷 */
+var PF_CONFLICT_SQL = "CREATE TABLE IF NOT EXISTS profile_conflict (id INTEGER PRIMARY KEY AUTOINCREMENT, emp_id INTEGER NOT NULL, field TEXT NOT NULL, col TEXT, cur TEXT, imp TEXT, src TEXT, ms INTEGER, resolved_ms INTEGER, result TEXT)";
 var EMP_RULE_SQL = "CREATE TABLE IF NOT EXISTS emp_rule (emp_id INTEGER PRIMARY KEY, cat TEXT NOT NULL, ms INTEGER)";
 /* 補休表（comp_leave）：date 有值＝那天用補休抵缺勤（days 為負，0.5 半天／1 一天；陳軒朋 12/08） */
 async function compTable(DB) {
@@ -9578,6 +9605,8 @@ var ADMIN_ACTION = {
   "/bind-cfg": "修改員工登入方式",
   "/punch-confirm": "修改打卡前確認",
   "/profile-cfg": "修改人員資料填寫",
+  "/profiles/import": "匯入人員資料",
+  "/profiles/conflicts/resolve": "人員資料比對",
   "/comp-leave": "補休編輯",
   "/emp-rule": "修改人員規則",
   "/comp-leave/delete": "補休刪除",
@@ -9821,9 +9850,11 @@ async function adminRoutes(req, env, url, p, M, DB, b) {
     return json({ rows });
   }
   if (p === "/profiles" && M === "GET") {
+    /* 匯出範圍（陳軒朋 12/08）：在職／不在職／全部；附自訂欄位 */
+    var PF_SCOPE = { active: "e.active = 1", inactive: "e.active = 0", all: "1 = 1" };
     const rows = (await DB.prepare(`SELECT e.id, e.name, e.emp_no, s.title AS st_title, s.dept_name AS st_dept, s.arrive AS st_arrive, s.email AS st_email, pf.dept, pf.title, pf.site, pf.phone, pf.email, pf.address, pf.hire_date, pf.al_used, pf.gdrive_ms, pf.pay_type, pf.pay_amount, pf.labor_ins, pf.health_ins, pf.updated_ms,
         (SELECT COUNT(*) FROM devices d WHERE d.emp_id = e.id) AS dev, (SELECT COUNT(*) FROM profile_log l WHERE l.emp_id = e.id) AS times
-      FROM employees e LEFT JOIN profiles pf ON pf.emp_id = e.id LEFT JOIN staff s ON s.uid = e.nueip_uid WHERE e.active = 1 ORDER BY pf.updated_ms IS NULL, pf.updated_ms DESC, e.name`).all()).results;
+      FROM employees e LEFT JOIN profiles pf ON pf.emp_id = e.id LEFT JOIN staff s ON s.uid = e.nueip_uid WHERE ${PF_SCOPE[url.searchParams.get("scope")] || PF_SCOPE.active} ORDER BY pf.updated_ms IS NULL, pf.updated_ms DESC, e.name`).all()).results;
     const ids = new Set((await DB.prepare("SELECT DISTINCT name FROM idv WHERE full = 1").all()).results.map((r) => r.name));
     const ps = /* @__PURE__ */ new Map(), pp = /* @__PURE__ */ new Map(), al = /* @__PURE__ */ new Map(), year = twDate(Date.now()).slice(0, 4);
     for (const r of (await DB.prepare("SELECT name, period, base, daily, grade FROM pay_struct ORDER BY period").all().catch(() => ({ results: [] }))).results)
@@ -9861,7 +9892,67 @@ async function adminRoutes(req, env, url, p, M, DB, b) {
         diffs: r.updated_ms ? profileDiffs(r, sys) : []
       };
     }));
-    return json({ rows: out });
+    let exAll = []; try { exAll = (await DB.prepare("SELECT emp_id, label, v FROM profile_extra").all()).results; } catch (x) {}
+    const exBy = new Map(); for (const x of exAll) { if (!exBy.has(x.emp_id)) exBy.set(x.emp_id, {}); exBy.get(x.emp_id)[x.label] = x.v || ""; }
+    for (const r of out) r.extra = exBy.get(r.id) || {};
+    return json({ rows: out, extraFields: (await profileCfg(DB)).fields });
+  }
+  /* 人員資料匯入（陳軒朋 12/08）：不覆寫。原本空白才補上；跟原本不一樣 → 兩份並列（profile_conflict），人工比對後選一份或自己改 */
+  if (p === "/profiles/import" && M === "POST") {
+    await DB.prepare(PF_CONFLICT_SQL).run();
+    const rows = Array.isArray(b.rows) ? b.rows.slice(0, 3000) : [];
+    const F = { "部門": "dept", "職稱": "title", "案場": "site", "手機": "phone", "通訊地址": "address", "地址": "address", "Email": "email", "入職日": "hire_date", "到職日": "hire_date" };
+    let fill = 0, same = 0, conf = 0, add = 0; const miss = [], now = Date.now(), exf = (await profileCfg(DB)).fields;
+    const norm = (c, x) => { x = String(x == null ? "" : x).trim(); if (c === "hire_date") { const m = x.replace(/[./年月]/g, "-").replace(/日/, "").match(/^(\d{4})-(\d{1,2})-(\d{1,2})/); return m ? m[1] + "-" + m[2].padStart(2, "0") + "-" + m[3].padStart(2, "0") : x; } if (c === "phone") return x.replace(/[\s()-]/g, ""); return x.slice(0, 120); };
+    for (const r of rows) {
+      const no = String(r["員編"] || "").trim(), nm = String(r["姓名"] || "").replace(/\s+/g, "");
+      let es = no ? (await DB.prepare("SELECT id, name FROM employees WHERE UPPER(emp_no) = UPPER(?)").bind(no).all()).results : [];
+      if (!es.length && nm) es = (await DB.prepare("SELECT id, name FROM employees WHERE name = ?").bind(nm).all()).results;
+      if (es.length !== 1) { miss.push(no || nm || "（空白列）"); continue; }
+      const eid = es[0].id;
+      let prev = await DB.prepare("SELECT dept, title, phone, email, site, address, hire_date FROM profiles WHERE emp_id = ?").bind(eid).first();
+      if (!prev) { await DB.prepare("INSERT INTO profiles (emp_id, updated_ms) VALUES (?, ?)").bind(eid, now).run(); add++; prev = {}; }
+      const setv = {};
+      for (const [k, c] of Object.entries(F)) {
+        const x = norm(c, r[k]); if (!x || c in setv) continue;
+        const cur = prev[c] == null ? "" : String(prev[c]).trim();
+        if (!cur) { setv[c] = x; fill++; }
+        else if (norm(c, cur) === x) same++;
+        else if (!(await DB.prepare("SELECT 1 FROM profile_conflict WHERE emp_id = ? AND field = ? AND imp = ? AND resolved_ms IS NULL").bind(eid, k, x).first())) { await DB.prepare("INSERT INTO profile_conflict (emp_id, field, col, cur, imp, src, ms) VALUES (?, ?, ?, ?, ?, '後台匯入', ?)").bind(eid, k, c, cur, x, now).run(); conf++; }
+      }
+      if (Object.keys(setv).length) await DB.prepare("UPDATE profiles SET " + Object.keys(setv).map((k) => k + " = ?").join(", ") + " WHERE emp_id = ?").bind(...Object.values(setv), eid).run();
+      if (exf.length) {
+        await DB.prepare("CREATE TABLE IF NOT EXISTS profile_extra (emp_id INTEGER NOT NULL, label TEXT NOT NULL, v TEXT, updated_ms INTEGER, PRIMARY KEY (emp_id, label))").run();
+        for (const l of exf) {
+          const x = String(r[l] == null ? "" : r[l]).trim().slice(0, 200); if (!x) continue;
+          const o = await DB.prepare("SELECT v FROM profile_extra WHERE emp_id = ? AND label = ?").bind(eid, l).first(), cur = o && o.v ? String(o.v).trim() : "";
+          if (!cur) { await DB.prepare("INSERT INTO profile_extra (emp_id, label, v, updated_ms) VALUES (?, ?, ?, ?) ON CONFLICT(emp_id, label) DO UPDATE SET v = excluded.v, updated_ms = excluded.updated_ms").bind(eid, l, x, now).run(); fill++; }
+          else if (cur === x) same++;
+          else if (!(await DB.prepare("SELECT 1 FROM profile_conflict WHERE emp_id = ? AND field = ? AND imp = ? AND resolved_ms IS NULL").bind(eid, l, x).first())) { await DB.prepare("INSERT INTO profile_conflict (emp_id, field, col, cur, imp, src, ms) VALUES (?, ?, ?, ?, ?, '後台匯入', ?)").bind(eid, l, "extra:" + l, cur, x, now).run(); conf++; }
+        }
+      }
+      await DB.prepare("INSERT INTO profile_log (emp_id, ms, data) VALUES (?, ?, ?)").bind(eid, now, JSON.stringify({ src: "後台匯入", row: r })).run();
+    }
+    await audit(env, "管理員", "匯入人員資料", "補上空白 " + fill + " 欄、相同 " + same + " 欄、不一樣 " + conf + " 欄（兩份並列待比對）" + (miss.length ? "、對不到 " + miss.length + " 筆" : ""));
+    return json({ ok: true, fill, same, conf, add, miss });
+  }
+  if (p === "/profiles/conflicts" && M === "GET") {
+    await DB.prepare(PF_CONFLICT_SQL).run();
+    return json({ rows: (await DB.prepare("SELECT c.id, c.field, c.col, c.cur, c.imp, c.src, c.ms, e.name, e.emp_no FROM profile_conflict c JOIN employees e ON e.id = c.emp_id WHERE c.resolved_ms IS NULL ORDER BY e.name, c.field").all()).results.map((r) => ({ ...r, at: twDate(r.ms) })) });
+  }
+  if (p === "/profiles/conflicts/resolve" && M === "POST") {
+    await DB.prepare(PF_CONFLICT_SQL).run();
+    const c = await DB.prepare("SELECT * FROM profile_conflict WHERE id = ? AND resolved_ms IS NULL").bind(Number(b.id) || 0).first();
+    if (!c) return json({ error: "這筆已經處理過" }, 409);
+    const val = b.pick === "imp" ? c.imp : b.pick === "edit" ? String(b.value == null ? "" : b.value).trim().slice(0, 200) : c.cur;
+    if (b.pick !== "cur") {
+      if (String(c.col).startsWith("extra:")) await DB.prepare("INSERT INTO profile_extra (emp_id, label, v, updated_ms) VALUES (?, ?, ?, ?) ON CONFLICT(emp_id, label) DO UPDATE SET v = excluded.v, updated_ms = excluded.updated_ms").bind(c.emp_id, c.col.slice(6), val, Date.now()).run();
+      else if (["dept", "title", "phone", "email", "site", "address", "hire_date"].includes(c.col)) await DB.prepare("UPDATE profiles SET " + c.col + " = ? WHERE emp_id = ?").bind(val || null, c.emp_id).run();
+      await DB.prepare("INSERT INTO profile_log (emp_id, ms, data) VALUES (?, ?, ?)").bind(c.emp_id, Date.now(), JSON.stringify({ src: "後台比對", field: c.field, from: c.cur, to: val, other: c.imp })).run();
+    }
+    await DB.prepare("UPDATE profile_conflict SET resolved_ms = ?, result = ? WHERE id = ?").bind(Date.now(), val, c.id).run();
+    await audit(env, "管理員", "人員資料比對", "#" + c.emp_id + " " + c.field + "：" + c.cur + " ／ " + c.imp + " → " + val);
+    return json({ ok: true, value: val });
   }
   if (p === "/supervisors" && M === "GET") {
     const es = (await DB.prepare(`SELECT e.id, e.name, e.emp_no, e.nueip_uid, e.viewer, e.supervisor, s.title, s.dept_name,
@@ -10613,9 +10704,9 @@ async function adminRoutes(req, env, url, p, M, DB, b) {
         const name = m[1].trim(), no = m[2];
         if (seen.has(no.toLowerCase())) continue;
         seen.add(no.toLowerCase());
-        const e = await DB.prepare("SELECT e.id, e.name, e.active, e.site_id, p.title, p.site, p.dept, p.phone, (SELECT dept_name FROM staff WHERE uid = e.nueip_uid) AS sdept FROM employees e LEFT JOIN profiles p ON p.emp_id = e.id WHERE LOWER(e.emp_no) = LOWER(?) LIMIT 1").bind(no).first();
+        const e = await DB.prepare("SELECT e.id, e.name, e.active, e.site_id, p.title, p.site, p.dept, p.phone, p.address, p.email, p.hire_date, (SELECT dept_name FROM staff WHERE uid = e.nueip_uid) AS sdept FROM employees e LEFT JOIN profiles p ON p.emp_id = e.id WHERE LOWER(e.emp_no) = LOWER(?) LIMIT 1").bind(no).first();
         const st = await DB.prepare("SELECT 1 FROM staff WHERE LOWER(emp_no) = LOWER(?) LIMIT 1").bind(no).first();
-        rows.push({ dept: e ? deptOfSite(e.site_id, e.site) || (e.dept && e.dept !== e.site ? e.dept : "") || e.sdept || "" : "", at: twDate(l.ms) + " " + twClock(l.ms), name: e ? e.name : name, no, how: l.action === "自動出編" ? "依員編規則" : "人事資料後台帶入", title: e && e.title || "", site: e && e.site || "", phone: e && e.phone || "", nueip: st ? "已建" : "尚未建", active: e ? (e.active ? "在職" : "停用") : "—", stillNo: !!e });
+        rows.push({ dept: e ? deptOfSite(e.site_id, e.site) || (e.dept && e.dept !== e.site ? e.dept : "") || e.sdept || "" : "", at: twDate(l.ms) + " " + twClock(l.ms), name: e ? e.name : name, no, how: l.action === "自動出編" ? "依員編規則" : "人事資料後台帶入", title: e && e.title || "", site: e && e.site || "", phone: e && e.phone || "", address: e && e.address || "", email: e && e.email || "", hire: e && e.hire_date || "", nueip: st ? "已建" : "尚未建", active: e ? (e.active ? "在職" : "停用") : "—", stillNo: !!e });
       }
     }
     return json({ rows });
