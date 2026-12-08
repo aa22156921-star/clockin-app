@@ -3,7 +3,7 @@ name: 部署人事資料後台（database Worker）
 on:
   push:
     branches: [ main ]
-    paths: [ 'database/**' ]
+    paths: [ 'database/**', 'database-demo/**' ]
   workflow_dispatch:
 
 jobs:
@@ -19,3 +19,8 @@ jobs:
         env:
           CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
         run: npx --yes wrangler@3 deploy --keep-vars
+      - name: 部署示範版（database-demo）
+        working-directory: database-demo
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+        run: npx --yes wrangler@3 deploy

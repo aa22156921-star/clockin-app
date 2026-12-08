@@ -1,0 +1,15 @@
+# 人事資料後台 示範版（database-demo.aa22156921.workers.dev）— 陳軒朋 12/08，備審作品集用
+# 程式跟正式版同一份（../database/worker.js），資料庫是另外的 database-demo-db，資料全部虛構；DEMO=1 只能瀏覽。
+name = "database-demo"
+account_id = "8f4428c7b0554ba455b7aaf6007cd4fc"
+main = "../database/worker.js"
+compatibility_date = "2025-01-01"
+workers_dev = true
+
+[vars]
+DEMO = "1"
+
+[[d1_databases]]
+binding = "DB"
+database_name = "database-demo-db"
+database_id = "f6e3a4fd-c69a-4bf6-a495-395246e4eb7b"

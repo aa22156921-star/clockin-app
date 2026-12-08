@@ -87,3 +87,4 @@
 - 程式在 database/worker.js（從線上版原始碼取回），推到 main 且改到 database/ 會自動部署（.github/workflows/deploy-database.yml），D1 綁 hr-database（DB）。
 - 頁面最下面放同樣的產權聲明小字（不放個人名字）。
 - 12/08 加伺服器端密碼：所有 /api/* 要帶 x-pass，密碼只存雜湊在 hr-database 的 hr_auth（k='pass'，v='鹽:sha256(鹽+密碼)'），沒設定就全部擋下；網頁上「改密碼」「登出」。密碼不要寫進程式或 repo。
+- 示範版 database-demo（陳軒朋 12/08，備審作品集用）：database-demo/wrangler.toml，程式同 database/worker.js，D1 是 database-demo-db（20 筆虛構人員），env.DEMO=1 只能瀏覽（非 GET 一律 403）、頁面上方顯示「示範版｜資料皆為虛構｜示範密碼：demo2026」。跟正式資料完全分開，不可接正式資料庫。

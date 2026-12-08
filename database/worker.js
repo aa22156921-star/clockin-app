@@ -100,6 +100,8 @@ export default {
     const db = env.DB;
     await init(db);
     const m = req.method;
+    /* 示範版（database-demo，env.DEMO=1）：資料全部虛構、只能瀏覽，不能新增、修改、刪除或改密碼 */
+    if (env.DEMO === '1' && m !== 'GET' && p !== '/api/ping') return j({ error: '示範版僅供瀏覽，不能修改資料' }, 403);
     if (!(await passOk(db, req.headers.get('x-pass') || ''))) { await new Promise((r) => setTimeout(r, 400)); return j({ error: '密碼錯誤' }, 401); }
     try {
       if (p === '/api/ping') return j({ ok: true });
@@ -455,5 +457,6 @@ async function upload(fs){if(!fs||!fs.length)return;var emp=$('uemp').value;if(!
     try{var data=await readB64(f);await api('/api/files',{method:'POST',body:{emp:emp,type:$('utype').value,name:f.name,size:f.size,mime:f.type||'application/octet-stream',data:data}});n++}
     catch(x){toast(f.name+' 失敗：'+x.message,5000)}}
   $('ustat').textContent='已上傳 '+n+' 個';load()}
+if(location.hostname.indexOf('database-demo')===0){var dm=document.createElement('div');dm.textContent='示範版｜資料皆為虛構，僅供瀏覽｜示範密碼：demo2026';dm.style.cssText='background:#f59e0b;color:#111;text-align:center;font-size:13px;padding:6px;font-weight:700';document.body.insertBefore(dm,document.body.firstChild);}
 if(pass()){$('app').classList.remove('hide');load()}else showLogin();
 </script></body></html>`;
