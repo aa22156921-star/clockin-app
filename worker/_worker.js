@@ -1870,6 +1870,13 @@ var ADMIN_HTML = `<!DOCTYPE html>
 
     <!-- \u52A0\u9000\u4FDD\u7D00\u9304 -->
     <section class="sec" id="s-ins">
+      <div class="card">
+        <h2>人員加退保（在離職判斷）</h2>
+        <div class="row"><label style="flex-direction:row;gap:4px"><input type="checkbox" id="irHire"> 加保日當入職日（人員資料入職日空白才補；不一樣兩份並列到「人員資料」頁比對，不覆寫）</label></div>
+        <div class="row"><label style="flex-direction:row;gap:4px"><input type="checkbox" id="irSt"> 依加退保判斷在離職：退保日到了＝離職（離職日＝退保日）；有加保＝在職（入職＝加保日）。口頭告知等人工紀錄不蓋掉，只標「不一致」</label></div>
+        <div class="row"><button class="primary" id="irRun">依規則重算</button><span class="muted">（每天早上也會自動算一次）</span><span class="muted" id="irMsg"></span></div>
+        <div class="scroll" style="margin-top:6px"><table><thead><tr><th>姓名</th><th>員編</th><th>案場</th><th>加保（入職）</th><th>退保（離職）</th><th>規則判斷</th><th>目前狀態</th><th>人員資料入職日</th><th>備註</th></tr></thead><tbody id="irBody"></tbody></table></div>
+      </div>
       <div class="card"><div class="row">
         <label>\u5F9E<input type="date" id="inFrom"></label><label>\u5230<input type="date" id="inTo"></label>
         <label>\u6848\u5834<input id="inSite" list="inSites" placeholder="\u5168\u90E8" size="12"><datalist id="inSites"></datalist></label>
@@ -2806,7 +2813,14 @@ var ADMIN_HTML = `<!DOCTYPE html>
 
   // ---------- \u64CD\u4F5C\u7D00\u9304 ----------
   // ---------- \u52A0\u9000\u4FDD\u7D00\u9304 ----------
-  loaders.ins = function () {
+  function irLoad() { api('/ins-people').then(function (d) { $('irHire').checked = d.rule.hire !== false; $('irSt').checked = d.rule.status !== false; var tb = $('irBody'); tb.innerHTML = '';
+      if (!d.rows.length) { var tr0 = el('tr'); var c0 = el('td', '還沒有加退保紀錄', 'muted'); c0.colSpan = 9; tr0.appendChild(c0); tb.appendChild(tr0); }
+      d.rows.forEach(function (r) { var tr = el('tr'); var bad = r.cur && r.judge && r.cur !== r.judge;
+        [r.name, r.emp_no || '', r.site || '', r.add || '', r.quit || '', r.judge || '', (r.cur || '—') + (bad ? '（不一致' + (r.manual ? '，' + r.curSrc : '') + '）' : ''), r.hire || '', r.note + (r.emp_id ? '' : (r.note ? '；' : '') + '打卡系統對不到這個人')].forEach(function (x, i) { var c = el('td', x); if (i === 6 && bad) c.style.color = '#b42318'; tr.appendChild(c); }); tb.appendChild(tr); }); }).catch(err('irMsg')); }
+  function irSave() { api('/ins-rule', { hire: $('irHire').checked, status: $('irSt').checked }).then(function (d) { msg('irMsg', '已儲存並重算：在離職更新 ' + d.done.st + '、入職日補上 ' + d.done.hire + '、入職日不一樣 ' + d.done.conf, 'ok'); irLoad(); }).catch(err('irMsg')); }
+  $('irHire').onchange = irSave; $('irSt').onchange = irSave;
+  $('irRun').onclick = function () { api('/ins-apply', {}).then(function (d) { msg('irMsg', '重算完成：在離職更新 ' + d.done.st + '、入職日補上 ' + d.done.hire + '、入職日不一樣 ' + d.done.conf, 'ok'); irLoad(); }).catch(err('irMsg')); };
+  loaders.ins = function () { irLoad();
     msg('inMsg', '\u8F09\u5165\u4E2D\u2026');
     var qs = '?from=' + ($('inFrom').value || '') + '&to=' + ($('inTo').value || '') + '&kind=' + encodeURIComponent($('inKind').value) + '&site=' + encodeURIComponent($('inSite').value.trim());
     api('/ins-events' + qs).then(function (d) {
@@ -7869,6 +7883,62 @@ var resignedOn = /* @__PURE__ */ __name((em, empId, date) => {
   const x = em.get(empId);
   return !!(x && x.status === "\u96E2\u8077" && x.since && x.since < date);
 }, "resignedOn");
+/* 加退保規則（陳軒朋 12/08，後台「加退保紀錄」頁可改 settings.ins_rule）：
+   hire＝加保日當入職日（人員資料入職日空白才補；不一樣兩份並列待比對，不覆寫）；status＝依加退保判斷在離職：
+   最後一筆退保日 ≥ 最後一筆加保日且已到 → 離職（離職日＝退保日）；否則有加保 → 在職（加保日）。口頭告知等人工紀錄不蓋掉，只列「不一致」 */
+async function insRule(DB) {
+  try { const r = await DB.prepare("SELECT v FROM settings WHERE k = 'ins_rule'").first(); const x = r && r.v ? JSON.parse(r.v) : {}; return { hire: x.hire !== false, status: x.status !== false }; } catch (e) { return { hire: true, status: true }; }
+}
+__name(insRule, "insRule");
+async function insPeople(DB) {
+  const ev = (await DB.prepare("SELECT kind, eff_date, name, site, title, emp_no, emp_id FROM ins_events WHERE eff_date IS NOT NULL ORDER BY eff_date, id").all()).results;
+  const today = twDate(Date.now()), P = new Map();
+  for (const x of ev) {
+    let eid = x.emp_id;
+    if (!eid && x.emp_no) { const e = await DB.prepare("SELECT id FROM employees WHERE UPPER(emp_no) = UPPER(?)").bind(x.emp_no).first(); eid = e ? e.id : null; }
+    if (!eid) { const es = (await DB.prepare("SELECT id FROM employees WHERE name = ?").bind(x.name).all()).results; if (es.length === 1) eid = es[0].id; }
+    const k = eid ? "e" + eid : "n" + x.name + "|" + (x.emp_no || "");
+    const o = P.get(k) || { emp_id: eid, name: x.name, emp_no: x.emp_no || "", site: "", title: "", add: "", quit: "" };
+    if (x.kind === "加保") o.add = x.eff_date; else if (x.kind === "退保") o.quit = x.eff_date;
+    o.site = x.site || o.site; o.title = x.title || o.title; o.emp_no = o.emp_no || x.emp_no || ""; P.set(k, o);
+  }
+  const em = await DB.prepare("SELECT name, emp_no, emp_id, status, since, source FROM emp_employment").all().then((r) => r.results).catch(() => []);
+  const out = [];
+  for (const o of P.values()) {
+    if (o.emp_id) { const e = await DB.prepare("SELECT e.name, e.emp_no, e.active, p.hire_date FROM employees e LEFT JOIN profiles p ON p.emp_id = e.id WHERE e.id = ?").bind(o.emp_id).first(); if (e) { o.name = e.name; o.emp_no = e.emp_no || o.emp_no; o.hire = e.hire_date || ""; } }
+    const quitDone = o.quit && (!o.add || o.quit >= o.add) && o.quit <= today;
+    o.judge = quitDone ? "離職" : o.add || o.quit ? "在職" : "";
+    o.since = quitDone ? o.quit : o.add;
+    o.note = o.quit && o.quit > today && (!o.add || o.quit >= o.add) ? o.quit + " 退保（到時轉離職）" : "";
+    const cur = em.filter((x) => (o.emp_id && x.emp_id === o.emp_id) || (x.name === o.name && (!x.emp_no || x.emp_no === o.emp_no))).sort((a, b) => String(a.since || "").localeCompare(String(b.since || ""))).pop();
+    o.cur = cur ? cur.status : ""; o.curSrc = cur ? cur.source : ""; o.manual = !!(cur && !/加退保群組|加退保規則/.test(cur.source || ""));
+    out.push(o);
+  }
+  return out.sort((a, b) => String(b.quit || b.add).localeCompare(String(a.quit || a.add)));
+}
+__name(insPeople, "insPeople");
+async function insApply(env) {
+  const DB = env.DB, R = await insRule(DB), ppl = await insPeople(DB), now = Date.now();
+  let st = 0, hire = 0, conf = 0;
+  for (const o of ppl) {
+    if (R.status && o.judge && o.judge !== o.cur && !o.manual) {
+      await DB.prepare("INSERT INTO emp_employment (name, emp_no, emp_id, status, since, site, title, source, updated_ms) VALUES (?, ?, ?, ?, ?, ?, ?, '加退保規則', ?) ON CONFLICT(name, emp_no) DO UPDATE SET emp_id = excluded.emp_id, status = excluded.status, since = excluded.since, site = excluded.site, title = excluded.title, source = excluded.source, updated_ms = excluded.updated_ms").bind(o.name, o.emp_no || "", o.emp_id, o.judge, o.since, o.site, o.title, now).run();
+      st++;
+    }
+    if (R.hire && o.emp_id && o.add) {
+      const pf = await DB.prepare("SELECT hire_date FROM profiles WHERE emp_id = ?").bind(o.emp_id).first();
+      if (!pf) { await DB.prepare("INSERT INTO profiles (emp_id, hire_date, updated_ms) VALUES (?, ?, ?)").bind(o.emp_id, o.add, now).run(); hire++; }
+      else if (!pf.hire_date) { await DB.prepare("UPDATE profiles SET hire_date = ? WHERE emp_id = ?").bind(o.add, o.emp_id).run(); hire++; }
+      else if (pf.hire_date !== o.add && !(o.quit && o.quit >= o.add)) {
+        await DB.prepare(PF_CONFLICT_SQL).run();
+        if (!(await DB.prepare("SELECT 1 FROM profile_conflict WHERE emp_id = ? AND col = 'hire_date' AND imp = ?").bind(o.emp_id, o.add).first())) { await DB.prepare("INSERT INTO profile_conflict (emp_id, field, col, cur, imp, src, ms) VALUES (?, '入職日', 'hire_date', ?, ?, '加保日', ?)").bind(o.emp_id, pf.hire_date, o.add, now).run(); conf++; }
+      }
+    }
+  }
+  if (st || hire || conf) await audit(env, "系統排程", "加退保規則", "在離職更新 " + st + "、入職日補上 " + hire + "、入職日不一樣待比對 " + conf);
+  return { st, hire, conf };
+}
+__name(insApply, "insApply");
 async function processLineQueue(env) {
   const DB = env.DB;
   try {
@@ -9606,6 +9676,8 @@ var ADMIN_ACTION = {
   "/punch-confirm": "修改打卡前確認",
   "/profile-cfg": "修改人員資料填寫",
   "/profiles/import": "匯入人員資料",
+  "/ins-rule": "修改加退保規則",
+  "/ins-apply": "加退保規則重算",
   "/profiles/conflicts/resolve": "人員資料比對",
   "/comp-leave": "補休編輯",
   "/emp-rule": "修改人員規則",
@@ -10586,6 +10658,15 @@ async function adminRoutes(req, env, url, p, M, DB, b) {
     await audit(env, "\u7CFB\u7D71\u81EA\u52D5\u8A08\u7B97", "\u51FA\u52E4\u6708\u7D50\u5BEB\u5165\u85AA\u8CC7\u8A66\u7B97", month + "\uFF5C\u5BEB\u5165 " + done.length + " \u4EBA" + (skip.length ? "\uFF5C\u7565\u904E\uFF1A" + skip.join("\u3001") : ""));
     return json({ ok: true, done: done.length, skip });
   }
+  if (p === "/ins-people" && M === "GET")
+    return json({ rows: await insPeople(DB), rule: await insRule(DB) });
+  if (p === "/ins-rule" && M === "POST") {
+    const v = { hire: b.hire !== false, status: b.status !== false };
+    await DB.prepare("INSERT OR REPLACE INTO settings (k, v) VALUES ('ins_rule', ?)").bind(JSON.stringify(v)).run();
+    return json({ ok: true, rule: v, done: await insApply(env) });
+  }
+  if (p === "/ins-apply" && M === "POST")
+    return json({ ok: true, done: await insApply(env) });
   if (p === "/ins-events" && M === "GET") {
     const q = url.searchParams, from = DATE_RE.test(q.get("from") || "") ? q.get("from") : "2000-01-01", to = DATE_RE.test(q.get("to") || "") ? q.get("to") : "2999-12-31";
     const kind = ["\u52A0\u4FDD", "\u9000\u4FDD"].includes(q.get("kind")) ? q.get("kind") : null, site = String(q.get("site") || "").trim();
@@ -11342,6 +11423,7 @@ var worker_default = {
     if (event && event.cron && event.cron !== "0 22 * * *")
       return;
     await compExpireNotice(env).catch(() => {});
+    await insApply(env).catch((e) => audit(env, "系統排程", "加退保規則失敗", String(e && e.message || e)));
     /* 每週五台灣時間 06:00 */
     if (new Date(Date.now() + 8 * 3600e3).getUTCDay() === 5)
       await hrSync(env, "週五排程：").catch((e) => audit(env, "系統排程", "人事資料同步失敗", String(e && e.message || e)));
