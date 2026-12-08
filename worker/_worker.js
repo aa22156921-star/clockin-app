@@ -2029,6 +2029,12 @@ var ADMIN_HTML = `<!DOCTYPE html>
         <div class="row" style="margin-top:10px"><button class="primary" id="pfcSave">儲存</button><span class="muted" id="pfcMsg"></span></div>
       </div>
       <div class="card">
+        <h2>出編人員</h2>
+        <p class="muted" style="margin-top:0">系統自動出編、從人事資料後台帶入員編的所有人，含出編時間、職稱、案場、人易是否已建檔。</p>
+        <div class="row"><button class="primary" id="enLoad">所有出編人員</button><button id="enXls">下載 Excel</button><span class="muted" id="enMsg"></span></div>
+        <div class="scroll" style="margin-top:6px"><table><thead><tr><th>出編時間</th><th>姓名</th><th>員編</th><th>方式</th><th>職稱</th><th>案場／部處</th><th>人易</th><th>狀態</th></tr></thead><tbody id="enBody"></tbody></table></div>
+      </div>
+      <div class="card">
         <h2>補休（可編輯天數）</h2>
         <p class="muted" style="margin-top:0">直接填天數（扣掉填負數，例 -1），或填加班時數＋類別自動換算：照「出勤月結 → 工時規則」的「加班幾小時換 1 天補休」：現場保全 10 小時；非保全（物業、幹部、內勤）都照物業 8 小時。類別選「自動」會看職稱判斷。每筆都留紀錄，只記錄，不自動算進薪資。</p>
         <div class="row"><label>姓名或員編<input id="clName" list="clNames" size="10"></label><datalist id="clNames"></datalist>
@@ -3560,6 +3566,16 @@ var ADMIN_HTML = `<!DOCTYPE html>
       d.rows.forEach(function (r) { var tr = el('tr'); [r.name, r.emp_no || '', r.cat === 'guard' ? '保全' : '物業', r.ms ? new Date(r.ms + 8 * 36e5).toISOString().slice(0, 16).replace('T', ' ') : ''].forEach(function (x) { tr.appendChild(el('td', x)); }); tb.appendChild(tr); });
     }).catch(err('erMsg')); }
   $('erSave').onclick = function () { api('/emp-rule', { name: $('erName').value, cat: $('erCat').value }).then(function (d) { msg('erMsg', d.name + '：' + (d.cat === 'guard' ? '保全' : '物業') + (d.auto ? '（自動）' : ''), 'ok'); erLoad(); clLoad(); }).catch(err('erMsg')); };
+  var EN = null;
+  function enHead() { return ['出編時間', '姓名', '員編', '方式', '職稱', '案場／部處', '手機', '人易', '狀態']; }
+  function enRow(r) { return [r.at, r.name, r.no, r.how, r.title, r.site, r.phone, r.nueip, r.active]; }
+  function enLoad() { msg('enMsg', '載入中…'); return api('/emp-no-log').then(function (d) { EN = d.rows; msg('enMsg', '共 ' + EN.length + ' 人', 'ok'); var tb = $('enBody'); tb.innerHTML = '';
+      if (!EN.length) { var tr0 = el('tr'); var c0 = el('td', '還沒有出編紀錄', 'muted'); c0.colSpan = 8; tr0.appendChild(c0); tb.appendChild(tr0); }
+      EN.forEach(function (r) { var tr = el('tr'); [r.at, r.name, r.no, r.how, r.title, r.site, r.nueip, r.active].forEach(function (x) { tr.appendChild(el('td', x)); }); tb.appendChild(tr); }); return EN; }).catch(err('enMsg')); }
+  $('enLoad').onclick = enLoad;
+  $('enXls').onclick = function () { (EN ? Promise.resolve(EN) : enLoad()).then(function (rows) { if (!rows) return; return loadXLSX().then(function () {
+      var ws = XLSX.utils.aoa_to_sheet([enHead()].concat(rows.map(enRow))), wb = XLSX.utils.book_new(); ws['!cols'] = [18, 10, 10, 14, 12, 16, 13, 8, 8].map(function (w) { return { wch: w }; });
+      XLSX.utils.book_append_sheet(wb, ws, '出編人員'); XLSX.writeFile(wb, '出編人員_' + today() + '.xlsx'); }); }).catch(err('enMsg')); };
   function exLoad() { api('/att-exempt').then(function (d) { $('srNight').checked = !!d.rule.nightAm; $('srTo').value = d.rule.nightTo; var tb = $('exBody'); tb.innerHTML = '';
       if (!d.rows.length) { var tr0 = el('tr'); var c0 = el('td', '還沒有註記', 'muted'); c0.colSpan = 5; tr0.appendChild(c0); tb.appendChild(tr0); }
       d.rows.forEach(function (r) { var tr = el('tr'); [r.date, r.name, ({ am: '上午', pm: '下午', all: '整天' })[r.part], r.reason || ''].forEach(function (x) { tr.appendChild(el('td', x)); });
@@ -9289,6 +9305,7 @@ var ADMIN_ACTION = {
   "/comp-leave/delete": "補休刪除",
   "/comp-leave/use": "補休抵缺勤",
   "/att-exempt": "免打卡註記",
+  "/emp-no-log": "查看出編人員",
   "/att-exempt/delete": "刪除免打卡註記",
   "/sup-rule": "修改幹部規則",
   "/duty-rules": "修改工時規則",
@@ -10294,6 +10311,24 @@ async function adminRoutes(req, env, url, p, M, DB, b) {
     dutyCache = { ms: 0, v: null };
     await audit(env, "管理員", "人員規則", es[0].name + "：" + (b.cat === "guard" ? "保全" : b.cat === "prop" ? "物業" : "自動（依職稱）→ " + (c.cat === "guard" ? "保全" : "物業")));
     return json({ ok: true, name: es[0].name, cat: c.cat, auto: c.auto });
+  }
+  /* 所有出編人員（陳軒朋 12/08）：系統自動出編／從人事資料後台帶入的紀錄，可下載 Excel */
+  if (p === "/emp-no-log" && M === "GET") {
+    const logs = (await DB.prepare("SELECT ms, action, detail FROM audit WHERE action IN ('自動出編', '從人事資料後台帶入員編') ORDER BY ms DESC LIMIT 2000").all()).results;
+    const seen = new Set(), rows = [];
+    for (const l of logs) {
+      for (const part of String(l.detail || "").split("、")) {
+        const m = part.match(/^\s*(.+?)[：\s]+([A-Za-z]+\d+)/);
+        if (!m) continue;
+        const name = m[1].trim(), no = m[2];
+        if (seen.has(no.toLowerCase())) continue;
+        seen.add(no.toLowerCase());
+        const e = await DB.prepare("SELECT e.id, e.name, e.active, p.title, p.site, p.dept, p.phone FROM employees e LEFT JOIN profiles p ON p.emp_id = e.id WHERE LOWER(e.emp_no) = LOWER(?) LIMIT 1").bind(no).first();
+        const st = await DB.prepare("SELECT 1 FROM staff WHERE LOWER(emp_no) = LOWER(?) LIMIT 1").bind(no).first();
+        rows.push({ at: twDate(l.ms) + " " + twClock(l.ms), name: e ? e.name : name, no, how: l.action === "自動出編" ? "依員編規則" : "人事資料後台帶入", title: e && e.title || "", site: e && (e.site || e.dept) || "", phone: e && e.phone || "", nueip: st ? "已建" : "尚未建", active: e ? (e.active ? "在職" : "停用") : "—", stillNo: !!e });
+      }
+    }
+    return json({ rows });
   }
   if (p === "/att-exempt" && M === "GET") {
     await DB.prepare(ATT_EXEMPT_SQL).run();
