@@ -516,7 +516,7 @@ if (/\\bLine\\//i.test(navigator.userAgent) && location.search.indexOf('openExte
   function pad(n) { return (n < 10 ? '0' : '') + n; }
   function tw(ms) { var t = new Date(ms + 8 * 3600e3); return { d: t.getUTCFullYear() + '/' + pad(t.getUTCMonth() + 1) + '/' + pad(t.getUTCDate()),
     md: (t.getUTCMonth() + 1) + '/' + t.getUTCDate(), w: '\u65E5\u4E00\u4E8C\u4E09\u56DB\u4E94\u516D'.charAt(t.getUTCDay()), hm: pad(t.getUTCHours()) + ':' + pad(t.getUTCMinutes()), s: pad(t.getUTCSeconds()) }; }
-  function show(v) { if (window.__payBtn) window.__payBtn.style.display = v === 'vMain' ? '' : 'none'; ['vMsg', 'vHome', 'vStart', 'vProfile', 'vReport', 'vMain', 'vDisabled', 'vFix', 'vLeave', 'vOt', 'vOut', 'vBoss', 'vPay', 'vMine', 'vAtt', 'vBal'].forEach(function (id) { $(id).style.display = id === v ? 'block' : 'none'; }); }
+  function show(v) { var ol = $('ownLine'); if (ol) ol.style.display = v === 'vMain' ? '' : 'none'; if (window.__payBtn) window.__payBtn.style.display = v === 'vMain' ? '' : 'none'; ['vMsg', 'vHome', 'vStart', 'vProfile', 'vReport', 'vMain', 'vDisabled', 'vFix', 'vLeave', 'vOt', 'vOut', 'vBoss', 'vPay', 'vMine', 'vAtt', 'vBal'].forEach(function (id) { $(id).style.display = id === v ? 'block' : 'none'; }); }
 
 
   function api(path, opt) {
@@ -1610,7 +1610,7 @@ window.ckTips = function (tips, seen) {
   setTimeout(next, Math.max(1200, (window.__newsUntil || 0) - Date.now()));
 };
 </script>
-<div style="text-align:center;font-size:11px;opacity:.45;margin:28px 0 14px;padding:0 16px">© 所有權屬於洪英特勤保全股份有限公司（HYS）</div>
+<div id="ownLine" style="display:none;text-align:center;font-size:11px;opacity:.45;margin:28px 0 14px;padding:0 16px">© 所有權屬於洪英特勤保全股份有限公司（HYS）</div>
 </body>
 </html>
 `;
