@@ -262,6 +262,7 @@ var EMPLOYEE_HTML = `<!DOCTYPE html>
     <header style="position:relative;padding-top:30px">
       <a id="toClock" href="/clock" aria-label="\u5207\u63DB\u5230\u6253\u5361\u9418" style="position:absolute;left:0;top:0;width:50px;padding:6px 0 4px;border-radius:12px;background:#1F2A44;color:#F3EBD8;text-decoration:none;display:flex;flex-direction:column;align-items:center;gap:2px;box-shadow:0 1px 3px rgba(0,0,0,.25)"><svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="#F3EBD8" stroke-width="2" stroke-linecap="round"><rect x="4" y="3" width="16" height="18" rx="3"/><circle cx="12" cy="12" r="5"/><path d="M12 9.5V12l1.8 1.2"/></svg><span style="font-size:11px;font-weight:700;letter-spacing:1px">\u6253\u5361\u9418</span></a>
       <a id="scanBtn" href="#" aria-label="掃案場 QR 打卡" style="position:absolute;right:0;top:0;width:50px;padding:6px 0 4px;border-radius:12px;background:#0f766e;color:#fff;text-decoration:none;display:flex;flex-direction:column;align-items:center;gap:2px;box-shadow:0 1px 3px rgba(0,0,0,.25)"><svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="2" stroke-linecap="round"><path d="M4 8V5a1 1 0 0 1 1-1h3M16 4h3a1 1 0 0 1 1 1v3M20 16v3a1 1 0 0 1-1 1h-3M8 20H5a1 1 0 0 1-1-1v-3M4 12h16"/></svg><span style="font-size:11px;font-weight:700;letter-spacing:1px">掃碼</span></a>
+      <a id="ntcBell" href="#" aria-label="通知" style="display:none;position:absolute;left:58px;top:2px;padding:3px 9px;border-radius:999px;background:var(--card, #fff);border:1px solid var(--line, #cfd8d5);color:var(--text);text-decoration:none;font-size:14px;line-height:20px;box-shadow:0 1px 3px rgba(0,0,0,.15)">\uD83D\uDD14<b id="ntcBellN" style="color:var(--bad);margin-left:3px"></b></a>
       <div id="fbTip" style="position:absolute;left:16px;top:60px;writing-mode:vertical-rl;letter-spacing:2px;font-size:12px;line-height:1.3;color:var(--muted);cursor:pointer;border-left:2px solid var(--brand);padding:4px 2px;white-space:nowrap">\u554F\u984C\u53CD\u6620\u5728\u4E0B\u65B9</div>
       <div id="hbEdit" title="調整主頁區塊、通知（管理員）" style="display:none;position:absolute;left:10px;top:176px;width:34px;height:34px;border-radius:50%;background:#fff;box-shadow:0 1px 3px rgba(0,0,0,.25);font-size:17px;line-height:34px;text-align:center;cursor:pointer">✏️</div>
       <div id="who" style="font-size:30px;font-weight:700;letter-spacing:.5px"></div>
@@ -288,7 +289,7 @@ var EMPLOYEE_HTML = `<!DOCTYPE html>
     <div class="row2" id="hbAtt"><button id="btnAtt">\u6211\u7684\u51FA\u52E4\u7D00\u9304</button><button id="btnBal">\u5047\u671F\u9918\u984D</button></div>
     <div class="row2" id="payRow"><button id="btnPay">\u85AA\u8CC7\u67E5\u8A62</button><button id="btnReport" class="main" style="color:#fff;visibility:hidden">\u5831\u73ED<small style="display:block;font-size:12px;font-weight:normal;opacity:.85;margin-top:2px">\uFF08\u8A18\u9304\u73FE\u5728\u4F4D\u7F6E\uFF09</small></button></div>
     <div class="row2" id="bossRow" style="display:none"><button id="btnBoss">\u90E8\u9580\u51FA\u52E4</button><button style="visibility:hidden" tabindex="-1" aria-hidden="true">\u3000</button></div>
-    <div class="row2" id="msgRow"><button id="msgBtn" type="button">\u554F\u984C\u53CD\u6620<small style="display:block;font-size:12px;font-weight:normal;opacity:.75;margin-top:2px">\uFF08\u8A0A\u606F\u30FB\u56DE\u8986\uFF09</small><span id="msgDot" style="display:none;margin-left:5px;font-size:11px;color:#fff;background:var(--bad);border-radius:8px;padding:0 5px;vertical-align:top"></span></button><button style="visibility:hidden" tabindex="-1" aria-hidden="true">\u3000</button></div>
+    <div class="row2" id="msgRow"><button id="msgBtn" type="button">\u554F\u984C\u53CD\u6620<small style="display:block;font-size:12px;font-weight:normal;opacity:.75;margin-top:2px">\uFF08\u8A0A\u606F\u30FB\u56DE\u8986\uFF09</small><span id="msgDot" style="display:none;margin-left:5px;font-size:11px;color:#fff;background:var(--bad);border-radius:8px;padding:0 5px;vertical-align:top"></span></button><button id="btnTrial" type="button">本月薪資試算<small style="display:block;font-size:12px;font-weight:normal;opacity:.75;margin-top:2px">（出勤天數・缺卡）</small></button></div>
     <div class="card" id="apprCard" style="display:none"><h2>\u5F85\u6211\u6838\u51C6 <span id="apprN"></span><a href="/sign" style="float:right;font-size:13px;font-weight:400">簽核後台 ›</a></h2><div id="apprList"></div></div>
     <details class="card" id="supCard" style="display:none"><summary style="font-weight:700;font-size:17px;cursor:pointer">\u90E8\u5C6C\u51FA\u52E4\u6D88\u606F <span id="supN" class="muted"></span></summary>
       <div id="supToday" data-off="1" style="display:none;margin:8px 0;font-size:15px"></div>
@@ -300,7 +301,7 @@ var EMPLOYEE_HTML = `<!DOCTYPE html>
       <h2>\u6211\u7684\u73ED</h2>
       <div id="shifts"></div>
     </div>
-    <details class="card" id="gCard" style="display:none">
+    <details class="card" id="gCard" style="display:none" hidden>
       <summary><span>\u{1F3AE} \u4F11\u606F\u4E00\u4E0B\uFF1A2048</span><span class="gHint">\u9EDE\u958B\u73A9 \u203A</span></summary>
       <div class="gBar"><div class="gStat"><small>\u5206\u6578</small><b id="gScore">0</b></div><div class="gStat"><small>\u6700\u9AD8</small><b id="gBest">0</b></div><button id="gNew">\u91CD\u65B0\u958B\u59CB</button></div>
       <div id="gBoard"><div id="gOver"><div id="gOverMsg">\u6C92\u6709\u6B65\u53EF\u4EE5\u8D70\u4E86</div><button id="gAgain" class="main" style="color:#fff">\u518D\u4F86\u4E00\u5C40</button></div></div>
@@ -661,7 +662,7 @@ if (/\\bLine\\//i.test(navigator.userAgent) && location.search.indexOf('openExte
     hbApply(me.layout); payBtnInit();
     if (!window.__tipsDone && me.tips && me.tips.length && window.ckTips) { window.__tipsDone = 1; window.ckTips(me.tips, function (id) { api('/api/tip-seen', { method: 'POST', body: JSON.stringify({ id: id }) }); }); } /* 後台發的個人顯示提醒 */
     if (!window.__offerDone && me.compOffers && me.compOffers.length) { window.__offerDone = 1; setTimeout(function () { me.compOffers.forEach(function (o) { var ok = confirm(o.date.slice(5).replace('-', '/') + ' ' + o.why + '。\\n要用補休 ' + (o.days >= 1 ? '1 天' : '半天') + ' 抵嗎？\\n按「確定」用補休抵；按「取消」不用，照原本記錄。'); api('/api/comp-offer', { method: 'POST', body: JSON.stringify({ id: o.id, ok: ok }) }); }); }, 1500); } /* 補休抵缺勤：本人同意才扣 */
-    show('vMain'); $('bossRow').style.display = me.viewer ? 'flex' : 'none'; $('btnReport').style.visibility = me.canReport ? 'visible' : 'hidden'; if (!me.canReport) { $('btnReport').style.display = 'none'; $('payRow').appendChild($('msgBtn')); $('msgRow').style.display = 'none'; } if (!me.viewer && !me.isSup) { ['btnCheck', 'btnOut'].forEach(function (id) { $(id).parentNode.style.display = 'none'; }); $('btnBal').style.display = 'none'; $('btnBal').parentNode.appendChild($('btnPay')); } /* \u4E0D\u80FD\u5831\u73ED\u7684\u4EBA\uFF1A\u554F\u984C\u53CD\u6620\u653E\u5230\u85AA\u8CC7\u55AE\u65C1\u908A\u7684\u7A7A\u4F4D */ $('who').textContent = icon() + ' ' + greet() + '\uFF0C' + given(me.name); $('greet').textContent = subline(); if (me.empNo) { var sn = document.createElement('small'); sn.textContent = me.name + '\u3000' + me.empNo; /* 員編旁邊放全名 */ sn.style.cssText = 'display:block;font-size:.55em;margin-top:4px;opacity:.7;font-weight:normal;letter-spacing:.5px'; $('who').appendChild(sn); }
+    show('vMain'); $('bossRow').style.display = me.viewer ? 'flex' : 'none'; $('btnReport').style.visibility = me.canReport ? 'visible' : 'hidden'; if (!me.canReport) { $('btnReport').style.display = 'none'; $('payRow').appendChild($('msgBtn')); var ph = document.createElement('button'); ph.style.visibility = 'hidden'; ph.tabIndex = -1; ph.textContent = '\u3000'; $('msgRow').appendChild(ph); } if (!me.viewer && !me.isSup) { ['btnCheck', 'btnOut'].forEach(function (id) { $(id).parentNode.style.display = 'none'; }); $('btnBal').style.display = 'none'; $('btnBal').parentNode.appendChild($('btnPay')); } /* \u4E0D\u80FD\u5831\u73ED\u7684\u4EBA\uFF1A\u554F\u984C\u53CD\u6620\u653E\u5230\u85AA\u8CC7\u55AE\u65C1\u908A\u7684\u7A7A\u4F4D */ $('who').textContent = icon() + ' ' + greet() + '\uFF0C' + given(me.name); $('greet').textContent = subline(); if (me.empNo) { var sn = document.createElement('small'); sn.textContent = me.name + '\u3000' + me.empNo; /* 員編旁邊放全名 */ sn.style.cssText = 'display:block;font-size:.55em;margin-top:4px;opacity:.7;font-weight:normal;letter-spacing:.5px'; $('who').appendChild(sn); }
     var box = $('shifts'); box.innerHTML = '';
     $('shiftCard').style.display = me.upcoming.length ? '' : 'none';
     me.upcoming.forEach(function (s) {
@@ -704,7 +705,7 @@ if (/\\bLine\\//i.test(navigator.userAgent) && location.search.indexOf('openExte
         d1.appendChild(bt); box.appendChild(d1); }); }).catch(function () {});
   }
   /* 主頁區塊排列＋通知管理（管理員，左邊鉛筆；陳軒朋 12/07）。打卡區（名字、時間、定位、上班下班）固定不動 */
-  var HB = [['ntcCard', '通知'], ['myCard', '我的申請'], ['hbFix', '補卡／請假'], ['hbCheck', '簽到／加班'], ['hbOut', '外出／核准查詢'], ['hbAtt', '我的出勤紀錄／假期餘額'], ['payRow', '薪資查詢／報班'], ['bossRow', '部門出勤（只有主管看得到）', 1], ['msgRow', '問題反映'], ['apprCard', '待我核准（只有主管看得到）', 1], ['supCard', '部屬出勤消息（只有主管看得到）', 1], ['depCard', '代理人（有設定才看得到）', 1], ['shiftCard', '我的班'], ['gCard', '休息一下 2048']];
+  var HB = [['myCard', '我的申請'], ['hbFix', '補卡／請假'], ['hbCheck', '簽到／加班'], ['hbOut', '外出／核准查詢'], ['hbAtt', '我的出勤紀錄／假期餘額'], ['payRow', '薪資查詢／報班'], ['bossRow', '部門出勤（只有主管看得到）', 1], ['msgRow', '問題反映／本月薪資試算'], ['apprCard', '待我核准（只有主管看得到）', 1], ['supCard', '部屬出勤消息（只有主管看得到）', 1], ['depCard', '代理人（有設定才看得到）', 1], ['shiftCard', '我的班']];
   var HB0 = HB.map(function (x) { return x[0]; }), HBL = null, hbMark = null;
   function hbApply(L) {
     HBL = L || null; var first = $(HB0[0]); if (!first) return;
@@ -800,11 +801,13 @@ if (/\\bLine\\//i.test(navigator.userAgent) && location.search.indexOf('openExte
     }).catch(function () { $('msgSend').disabled = false; $('msgInfo').textContent = '\u9001\u51FA\u5931\u6557\uFF0C\u8ACB\u518D\u8A66\u4E00\u6B21'; });
   };
   // \u7BA1\u7406\u8655\u901A\u77E5\uFF1A\u672A\u8B80\u9192\u76EE\u6A19\u793A\uFF0C\u9EDE\u958B\u8A18\u70BA\u5DF2\u8B80
+  $('ntcBell').onclick = function (e) { e.preventDefault(); var c = $('ntcCard'), on = c.style.display === 'none'; c.style.display = on ? '' : 'none'; c.open = on; if (on) c.scrollIntoView({ behavior: 'smooth', block: 'start' }); };
   function loadNotices() {
     api('/api/notices').then(function (d) {
       var items = (d && d.items) || [], box = $('ntcList'); box.innerHTML = '';
       var un = items.filter(function (x) { return !x.read; }).length;
-      $('ntcCard').style.display = items.length ? '' : 'none'; $('ntcN').textContent = '\u672A\u8B80 ' + un; $('ntcR').textContent = '\uFF5C\u5DF2\u8B80 ' + (items.length - un); var pk = $('ntcPeek'); pk.innerHTML = ''; items.filter(function (x) { return !x.read; }).slice(0, 4).forEach(function (x) { var r = el('div', '\u25CF ' + x.title + '\u3000' + x.when); r.style.cssText = 'margin-top:4px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;color:var(--text)'; pk.appendChild(r); });
+      /* 通知收成左上角小鈴鐺（陳軒朋 12/09）：只顯示未讀數字，點了才展開通知欄 */
+      $('ntcBell').style.display = items.length ? 'inline-block' : 'none'; $('ntcBellN').textContent = un ? String(un) : ''; $('ntcBell').style.opacity = un ? '1' : '.6'; if (!items.length) $('ntcCard').style.display = 'none'; $('ntcN').textContent = '\u672A\u8B80 ' + un; $('ntcR').textContent = '\uFF5C\u5DF2\u8B80 ' + (items.length - un); var pk = $('ntcPeek'); pk.innerHTML = ''; items.filter(function (x) { return !x.read; }).slice(0, 4).forEach(function (x) { var r = el('div', '\u25CF ' + x.title + '\u3000' + x.when); r.style.cssText = 'margin-top:4px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;color:var(--text)'; pk.appendChild(r); });
       items.slice(0, 20).forEach(function (x) {
         var d1 = el('div', '', 'shift'); d1.style.cssText = 'display:block;cursor:pointer';
         var t = el('div'); var dot = el('span', x.read ? '' : '\u25CF '); dot.style.color = 'var(--bad)'; t.appendChild(dot);
@@ -812,6 +815,7 @@ if (/\\bLine\\//i.test(navigator.userAgent) && location.search.indexOf('openExte
         var bd = MF.fill(el('div'), x.body); bd.style.cssText = 'display:none;white-space:pre-wrap;margin-top:6px;font-size:15px';
         d1.appendChild(t); d1.appendChild(bd);
         d1.onclick = function () { if (x.go === 'appr') { var ac = $('apprCard'); if (ac && ac.style.display !== 'none') { $('ntcCard').open = false; ac.scrollIntoView({ behavior: 'smooth', block: 'start' }); } else { loadMy(); } return; } bd.style.display = bd.style.display === 'none' ? 'block' : 'none';
+          if (!x.read) { $('ntcBellN').textContent = un - 1 > 0 ? String(un - 1) : ''; }
           if (!x.read) { x.read = true; dot.textContent = ''; tt.style.fontWeight = 'normal'; un--; $('ntcN').textContent = '\u672A\u8B80 ' + Math.max(0, un); $('ntcR').textContent = '\uFF5C\u5DF2\u8B80 ' + (items.length - Math.max(0, un));
             api('/api/notices', { method: 'POST', body: JSON.stringify({ id: x.id }) }); } };
         box.appendChild(d1);
@@ -946,7 +950,7 @@ if (/\\bLine\\//i.test(navigator.userAgent) && location.search.indexOf('openExte
     });
   }
   /* 右下角「本月薪資試算」（陳軒朋 12/09）：給同仁自己看這個月上了幾天、缺幾天、目前試算薪資（未扣勞健保），缺卡就知道要補卡 */
-  function payBtnInit() { if (window.__payBtn) return; var b = document.createElement('button'); b.id = 'payBtn'; b.type = 'button'; b.textContent = '本月薪資試算'; b.style.cssText = 'position:fixed;right:12px;bottom:calc(52px + env(safe-area-inset-bottom));z-index:50;width:auto;font-size:13px;padding:7px 12px;border-radius:999px;border:1px solid #cfd8d5;background:#fff;color:#1c2421;box-shadow:0 1px 4px rgba(0,0,0,.12)'; b.onclick = payTrialOpen; document.body.appendChild(b); window.__payBtn = b; }
+  function payBtnInit() { if (window.__payBtnOn) return; window.__payBtnOn = 1; $('btnTrial').onclick = payTrialOpen; return; var b = document.createElement('button'); b.id = 'payBtn'; b.type = 'button'; b.textContent = '本月薪資試算'; b.style.cssText = 'position:fixed;right:12px;bottom:calc(52px + env(safe-area-inset-bottom));z-index:50;width:auto;font-size:13px;padding:7px 12px;border-radius:999px;border:1px solid #cfd8d5;background:#fff;color:#1c2421;box-shadow:0 1px 4px rgba(0,0,0,.12)'; b.onclick = payTrialOpen; document.body.appendChild(b); window.__payBtn = b; }
   function payTrialOpen() {
     var ov = el('div'); ov.style.cssText = 'position:fixed;inset:0;z-index:90;background:rgba(0,0,0,.55);display:flex;align-items:flex-end;justify-content:center;padding:12px;box-sizing:border-box';
     var bx = el('div'); bx.style.cssText = 'background:#fff;color:#1c2421;border-radius:16px;padding:16px;width:min(100%,460px);max-height:85vh;overflow:auto;font-size:16px;line-height:1.7';
@@ -1566,7 +1570,7 @@ if (/\\bLine\\//i.test(navigator.userAgent) && location.search.indexOf('openExte
 <div id="news" role="status" aria-live="polite"></div>
 <script>
 (function () {
-  var NEWS = { id: "2026-12-09b", times: 3, lines: ["出勤規則說明（12/9 更新）", "右下角多了「本月薪資試算」：看這個月已出勤幾天、缺幾天、目前試算薪資（還沒扣勞健保）；有缺卡可以直接按「去補卡」", "「我的出勤紀錄」最上面會顯示本月出勤情況：上班天數、請假、未打卡、早退、缺下班卡，每天有狀況的也會標出來（算到昨天）", "按「上班」或「下班」後會跳出確認，看一下時間沒錯再按「確定」，才會打卡；按「取消」就不會打卡", "上班、下班記得都打卡，每天的出勤才會完整記到；萬一忘了，可以用「補卡」補上", "保全每班 12 小時：前後合計差 40 分鐘內不算早退（例如早上 9 點上班，晚上 8 點 20 分以後下班都可以）", "物業（總幹事、秘書）每班 9 小時：前後合計差 30 分鐘內不算早退（例如早上 9 點上班，下午 5 點 30 分以後下班都可以）", "統計是系統計算，僅供參考；覺得不對請按「問題反映」"] };
+  var NEWS = { id: "2026-12-09c", times: 3, lines: ["出勤規則說明（12/9 更新）", "「問題反映」旁邊多了「本月薪資試算」：看這個月已出勤幾天、缺幾天、目前試算薪資（還沒扣勞健保）；有缺卡可以直接按「去補卡」", "通知收成左上角的小鈴鐺 🔔，數字是未讀幾則，點了才展開", "「我的出勤紀錄」最上面會顯示本月出勤情況：上班天數、請假、未打卡、早退、缺下班卡，每天有狀況的也會標出來（算到昨天）", "按「上班」或「下班」後會跳出確認，看一下時間沒錯再按「確定」，才會打卡；按「取消」就不會打卡", "上班、下班記得都打卡，每天的出勤才會完整記到；萬一忘了，可以用「補卡」補上", "保全每班 12 小時：前後合計差 40 分鐘內不算早退（例如早上 9 點上班，晚上 8 點 20 分以後下班都可以）", "物業（總幹事、秘書）每班 9 小時：前後合計差 30 分鐘內不算早退（例如早上 9 點上班，下午 5 點 30 分以後下班都可以）", "統計是系統計算，僅供參考；覺得不對請按「問題反映」"] };
   function get(k) { try { return localStorage.getItem(k); } catch (e) { return null; } }
   function set(k, v) { try { localStorage.setItem(k, v); } catch (e) {} }
   var seen = (get('news_seen') || '').split('|'), cnt = seen[0] === NEWS.id ? (+seen[1] || 0) : 0;
