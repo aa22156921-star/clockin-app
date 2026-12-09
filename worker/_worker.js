@@ -1608,7 +1608,7 @@ if (/\\bLine\\//i.test(navigator.userAgent) && location.search.indexOf('openExte
 <div id="news" role="status" aria-live="polite"></div>
 <script>
 (function () {
-  var NEWS = { id: "2026-12-09d", times: 3, lines: ["出勤規則說明（12/9 更新）", "「我的出勤紀錄」旁邊多了「本月薪資試算」：看這個月已出勤幾天、缺幾天、目前試算薪資（還沒扣勞健保）；有缺卡可以直接按「去補卡」", "通知收成左上角的小鈴鐺 🔔，數字是未讀幾則，點了才展開", "「我的出勤紀錄」最上面會顯示本月出勤情況：上班天數、請假、未打卡、早退、缺下班卡，每天有狀況的也會標出來（算到昨天）", "按「上班」或「下班」後會跳出確認，看一下時間沒錯再按「確定」，才會打卡；按「取消」就不會打卡", "上班、下班記得都打卡，每天的出勤才會完整記到；萬一忘了，可以用「補卡」補上", "保全每班 12 小時：前後合計差 40 分鐘內不算早退（例如早上 9 點上班，晚上 8 點 20 分以後下班都可以）", "物業（總幹事、秘書）每班 9 小時：前後合計差 30 分鐘內不算早退（例如早上 9 點上班，下午 5 點 30 分以後下班都可以）", "統計是系統計算，僅供參考；覺得不對請按「問題反映」"] };
+  var NEWS = { id: "2026-12-09e", times: 3, lines: ["出勤規則說明（12/9 更新）", "出勤只看天數：當天有打卡就算出勤一天，不另外算早退，也不對照排班", "「我的出勤紀錄」旁邊有「本月薪資試算」：看這個月已出勤幾天、缺幾天、目前試算薪資（還沒扣勞健保）；有漏打可以直接按「去補卡」", "通知收成左上角的小鈴鐺 🔔，數字是未讀幾則，點了才展開", "按「上班」或「下班」後會跳出確認，看一下時間沒錯再按「確定」，才會打卡；按「取消」就不會打卡", "上班、下班記得都打卡，每天的出勤才會完整記到；萬一忘了，可以用「補卡」補上", "統計是系統計算，僅供參考；覺得不對請按「問題反映」"] };
   function get(k) { try { return localStorage.getItem(k); } catch (e) { return null; } }
   function set(k, v) { try { localStorage.setItem(k, v); } catch (e) {} }
   var seen = (get('news_seen') || '').split('|'), cnt = seen[0] === NEWS.id ? (+seen[1] || 0) : 0;
@@ -2034,7 +2034,7 @@ var ADMIN_HTML = `<!DOCTYPE html>
         <p class="muted" style="margin:6px 0">原本寫死在程式裡的規則都在這裡改；改完按儲存，下一次計算就照新規則。工時、補休、夜間加班、報班、加退保、登入、人員資料的規則在各自頁面。</p>
         <div class="row"><label>遲到／早退：幾分鐘內只提醒<input type="number" id="rgWm" style="width:64px"></label><label>每月前幾次只提醒<input type="number" id="rgWt" style="width:64px"></label><label>從哪天開始算<input type="date" id="rgRf"></label></div>
         <div class="row"><label>補卡每月幾次<input type="number" id="rgFl" style="width:64px"></label><label>補卡次數從哪天的卡開始算<input type="date" id="rgFf"></label></div>
-        <div class="row"><label>打卡後幾秒內不能改成另一種卡<input type="number" id="rgPl" style="width:70px"></label><label>請假（非整天）最小單位<input type="number" step="0.5" id="rgLu" style="width:60px"> 小時（1＝只能請整數小時，0＝不限）</label></div>
+        <div class="row"><label>打卡後幾秒內不能改成另一種卡<input type="number" id="rgPl" style="width:70px"></label><label>請假（非整天）最小單位<input type="number" step="0.5" id="rgLu" style="width:60px"> 小時（1＝只能請整數小時，0＝不限）</label><label>出勤計算<select id="rgDo"><option value="1">只看出勤天數（有打卡就算一天，不算早退、不對照班表）</option><option value="0">照工時算早退、缺下班卡</option></select></label></div>
         <div class="row"><label style="flex:1">只收「有人找我」的通知（員編，逗號分開；系統提醒如綁定錯誤、人員資料、自動出編不顯示）<input id="rgNq" style="width:100%"></label></div>
         <div class="row"><label style="flex:1">幹部判定：職稱含<input id="rgSt" style="width:100%"></label></div>
         <div class="row"><label style="flex:1">幹部判定：部門含<input id="rgSd" style="width:100%"></label></div>
@@ -3855,7 +3855,7 @@ var ADMIN_HTML = `<!DOCTYPE html>
     this.value = '';
   };
   /* 工時規則編輯（陳軒朋 12/08：規則寫在後台，可以修改編輯） */
-  var RGF = [['rgWm', 'warnMin', 1], ['rgWt', 'warnTimes', 1], ['rgRf', 'ruleFrom'], ['rgFl', 'fixLimit', 1], ['rgFf', 'fixFrom'], ['rgPl', 'punchLockSec', 1], ['rgLu', 'leaveUnitH', 1], ['rgNq', 'ntcQuiet'], ['rgSt', 'supTitles'], ['rgSd', 'supDepts'], ['rgNr', 'noRules']];
+  var RGF = [['rgWm', 'warnMin', 1], ['rgWt', 'warnTimes', 1], ['rgRf', 'ruleFrom'], ['rgFl', 'fixLimit', 1], ['rgFf', 'fixFrom'], ['rgPl', 'punchLockSec', 1], ['rgLu', 'leaveUnitH', 1], ['rgDo', 'daysOnly', 1], ['rgNq', 'ntcQuiet'], ['rgSt', 'supTitles'], ['rgSd', 'supDepts'], ['rgNr', 'noRules']];
   function rgFill(c) { RGF.forEach(function (f) { $(f[0]).value = c[f[1]] == null ? '' : c[f[1]]; }); }
   function rgLoad() { api('/rules-cfg').then(function (d) { RG_DEF = d.def; rgFill(d.cfg); }).catch(err('rgMsg')); }
   var RG_DEF = null;
@@ -6654,7 +6654,7 @@ async function lawCheck(env, month) {
 __name(lawCheck, "lawCheck");
 var RULE_FROM = "2026-12-07", WARN_MIN = 15, WARN_TIMES = 3, PUNCH_LOCK_SEC = 20;
 /* 其他規則（陳軒朋 12/08「所有規則後台可編輯」）：settings.rules_cfg，後台「出勤月結 → 其他規則（可編輯）」改；每次請求讀一次（60 秒快取） */
-var RULES_DEF = { ntcQuiet: "Q103", leaveUnitH: 1, ruleFrom: "2026-12-07", warnMin: 15, warnTimes: 3, fixLimit: 3, fixFrom: "2026-12-08", punchLockSec: 20, supTitles: "副總|經理|協理|襄理|督導|副理|幹部|主任|主管|處長|總經理|營運長|技術長|管理長", supDepts: "幹部|內勤|後勤|總管理處|財務|稽核|行政|人資|董事長", noRules: "ccx=秘書|財秘|行秘\ncct=總幹事|社區經理\nw=機動\nt=夜班|安管\nq=總公司|內勤|協理|幹部|經理|副理|襄理|行政|督導|會計|人資|助理|專員|主任|處長|副總|課長|組長|主管\nx=日班|保全|管理員|特勤|警衛|門禁" };
+var RULES_DEF = { ntcQuiet: "Q103", leaveUnitH: 1, daysOnly: 1, ruleFrom: "2026-12-07", warnMin: 15, warnTimes: 3, fixLimit: 3, fixFrom: "2026-12-08", punchLockSec: 20, supTitles: "副總|經理|協理|襄理|督導|副理|幹部|主任|主管|處長|總經理|營運長|技術長|管理長", supDepts: "幹部|內勤|後勤|總管理處|財務|稽核|行政|人資|董事長", noRules: "ccx=秘書|財秘|行秘\ncct=總幹事|社區經理\nw=機動\nt=夜班|安管\nq=總公司|內勤|協理|幹部|經理|副理|襄理|行政|督導|會計|人資|助理|專員|主任|處長|副總|課長|組長|主管\nx=日班|保全|管理員|特勤|警衛|門禁" };
 var rulesCache = { ms: 0, v: null };
 async function loadRules(DB, force) {
   if (!force && rulesCache.v && Date.now() - rulesCache.ms < 6e4) return rulesCache.v;
@@ -7740,6 +7740,8 @@ async function dutySummary(env, emp, month, days) {
   }
   if (!D) return { cat: "不列計", rule: "", note: "你的職務不列計上下班時數（只記錄）", need: null, worked: days.filter((x) => (x.in || x.out) && x.date >= from).length, leave: 0, absent: 0, early: 0, earlyMin: 0, noout: 0, flags: {} };
   const wk = D.role !== "guard", tolM = D.tol || 0, needM = D.hours * 60;
+  /* 只看出勤天數（陳軒朋 12/09「後面不去對應排班，只看出勤天數就能算薪水，不用參考任何班表」，rules_cfg.daysOnly 預設 1）：當天有紀錄就算出勤一天，不算早退、缺下班卡 */
+  const daysOnly = Number((await loadRules(DB)).daysOnly ?? 1) === 1;
   const pf = await DB.prepare("SELECT hire_date FROM profiles WHERE emp_id = ?").bind(emp.id).first().catch(() => null);
   const start = [from, R.from || from, pf && /^\d{4}-\d{2}-\d{2}$/.test(pf.hire_date || "") ? pf.hire_date : from].sort().pop();
   /* 打卡：App（含同員編其他帳號）＋人易；夜班下班卡可能在隔天，上班後 16 小時內的第一張下班卡算同一班 */
@@ -7777,6 +7779,7 @@ async function dutySummary(env, emp, month, days) {
     if (lvM >= needM || exD >= 1) { if (!has) out.leave++; continue; }
     if (d < start || d >= today) continue;
     if (!has) { if (wk && workday && !lvM) { out.absent++; out.flags[d] = "未打卡（曠職）"; } continue; }
+    if (daysOnly) { out.ok++; continue; }
     if (inMs && !outMs) { out.noout++; out.flags[d] = "缺下班卡"; continue; }
     if (!inMs) continue;
     const need = needM - lvM - (exD >= 0.5 ? needM / 2 : 0), workM = Math.round((outMs - inMs) / 6e4), short = need - workM;
@@ -7784,6 +7787,7 @@ async function dutySummary(env, emp, month, days) {
     else out.ok++;
   }
   out.att = out.worked + out.leave;
+  if (daysOnly && D.role !== "sup" && D.role !== "office") out.rule = D.label + "：只看出勤天數，有打卡就算一天（不算早退、不對照班表）" + (wk ? "，週一到週五" : "");
   out.unpaidDays = Math.round(lvPay.unpaid * 100) / 100; out.halfDays = Math.round(lvPay.half * 100) / 100; out.paidLeaveDays = Math.round(lvPay.paid * 100) / 100;
   return out;
 }
