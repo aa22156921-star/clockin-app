@@ -8981,10 +8981,14 @@ __name(noPrefix, "noPrefix");
 async function allocEmpNo(env, p) {
   let hi = 599;
   if (env.NOS) { try { const r = await env.NOS.prepare("SELECT last FROM no_seq WHERE prefix = ?").bind(p).first(); if (r) hi = Math.max(hi, +r.last || 0); } catch (x) { } }
-  for (const q of ["SELECT emp_no AS n FROM employees WHERE lower(emp_no) LIKE ?", "SELECT emp_no AS n FROM staff WHERE lower(emp_no) LIKE ?"]) {
-    try { for (const r of (await env.DB.prepare(q).bind(p + "%").all()).results) { const m = String(r.n || "").toLowerCase().match(/^([a-z]+)(\d+)$/); if (m && m[1] === p && +m[2] < 5000) hi = Math.max(hi, +m[2]); } } catch (x) { }
+  /* 不跟系統重複（陳軒朋 12/09）：也比對人事資料後台（hr-database.emps）已用的員編；算出的號碼若已被用就往下跳 */
+  const used = new Set();
+  for (const [d, q] of [[env.DB, "SELECT emp_no AS n FROM employees WHERE lower(emp_no) LIKE ?"], [env.DB, "SELECT emp_no AS n FROM staff WHERE lower(emp_no) LIKE ?"], [env.NOS, "SELECT no AS n FROM emps WHERE lower(no) LIKE ?"]]) {
+    if (!d) continue;
+    try { for (const r of (await d.prepare(q).bind(p + "%").all()).results) { const s = String(r.n || "").trim().toLowerCase(); used.add(s); const m = s.match(/^([a-z]+)(\d+)$/); if (m && m[1] === p && +m[2] < 5000) hi = Math.max(hi, +m[2]); } } catch (x) { }
   }
-  const n = hi + 1;
+  let n = hi + 1;
+  while (used.has(p + n)) n++;
   if (env.NOS) { try { await env.NOS.prepare("INSERT INTO no_seq (prefix, last, updated_at) VALUES (?, ?, ?) ON CONFLICT(prefix) DO UPDATE SET last = MAX(last, excluded.last), updated_at = excluded.updated_at").bind(p, n, twDate(Date.now()) + " 打卡系統自動出編").run(); } catch (x) { } }
   return p + n;
 }

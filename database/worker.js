@@ -30,15 +30,25 @@ async function noRules(db) {
   const t = r && r.v ? r.v : NO_RULES_DEF;
   return { text: t, list: parseRules(t) };
 }
-async function noHigh(db, p) {
-  let hi = 599;
-  const s = await db.prepare('SELECT last FROM no_seq WHERE prefix = ?').bind(p).first();
-  if (s) hi = Math.max(hi, +s.last || 0);
-  for (const r of (await db.prepare('SELECT no FROM emps WHERE lower(no) LIKE ?').bind(p + '%').all()).results) {
-    const m = String(r.no || '').trim().toLowerCase().match(/^([a-z]+)(\d+)$/);
-    if (m && m[1] === p && +m[2] < 5000) hi = Math.max(hi, +m[2]);
+/* 不跟系統重複（陳軒朋 12/09）：除了人事後台自己的員編，也比對打卡系統（clockin-db，綁成 CLOCK）的員工帳號與人易名冊（staff）已用的號碼 */
+async function usedNos(env, p) {
+  const out = [];
+  const qs = [[env.DB, 'SELECT no AS n, name FROM emps WHERE lower(no) LIKE ?', '人事後台']];
+  if (env.CLOCK) qs.push([env.CLOCK, 'SELECT emp_no AS n, name FROM employees WHERE lower(emp_no) LIKE ?', '打卡系統'], [env.CLOCK, 'SELECT emp_no AS n, name FROM staff WHERE lower(emp_no) LIKE ?', '人易名冊']);
+  for (const [d, q, src] of qs) {
+    try { for (const r of (await d.prepare(q).bind(p.toLowerCase() + '%').all()).results) out.push({ n: String(r.n || '').trim().toLowerCase(), name: String(r.name || '').replace(/\(.*\)$/, '').trim(), src }); } catch (x) { }
   }
-  return hi;
+  return out;
+}
+async function nextNo(env, p) {
+  let hi = 599;
+  const s = await env.DB.prepare('SELECT last FROM no_seq WHERE prefix = ?').bind(p).first();
+  if (s) hi = Math.max(hi, +s.last || 0);
+  const used = await usedNos(env, p), set = new Set(used.map((u) => u.n));
+  for (const u of used) { const m = u.n.match(/^([a-z]+)(\d+)$/); if (m && m[1] === p && +m[2] < 5000) hi = Math.max(hi, +m[2]); }
+  let n = hi + 1;
+  while (set.has(p + n)) n++;
+  return n;
 }
 async function bumpSeq(db, p, n, why) {
   await db.prepare('INSERT INTO no_seq (prefix, last, updated_at) VALUES (?, ?, ?) ON CONFLICT(prefix) DO UPDATE SET last = MAX(last, excluded.last), updated_at = excluded.updated_at').bind(p, n, new Date(Date.now() + 8 * 3600e3).toISOString().slice(0, 10) + ' ' + why).run();
@@ -148,7 +158,7 @@ export default {
       }
       if (p === '/api/norules' && m === 'GET') {
         const R = await noRules(db); const next = {};
-        for (const r of R.list) next[r.p] = r.p + ((await noHigh(db, r.p)) + 1);
+        for (const r of R.list) next[r.p] = r.p + (await nextNo(env, r.p));
         return j({ text: R.text, def: NO_RULES_DEF, list: R.list, next });
       }
       if (p === '/api/norules' && m === 'POST') {
@@ -167,13 +177,19 @@ export default {
         const ap = String(b.autoNo || '').trim().toLowerCase();
         if (!e.no && ap) {
           if (!(await noRules(db)).list.some((r) => r.p === ap)) return j({ error: '沒有這個字首的編號規則：' + ap }, 400);
-          const n = (await noHigh(db, ap)) + 1;
+          const n = await nextNo(env, ap);
           e.no = ap + n;
           await bumpSeq(db, ap, n, '人事後台自動出編');
         }
         if (e.no) {
           const d = await db.prepare('SELECT name FROM emps WHERE lower(no)=lower(?) AND id<>?').bind(e.no, b.id || '').first();
           if (d) return j({ error: '員編 ' + e.no + ' 已經是 ' + d.name + ' 在用' }, 409);
+          /* 打卡系統、人易名冊已有這個號碼、但姓名不同 → 擋下（同一個人照收） */
+          if (!ap) {
+            const nm = e.name.replace(/\(.*\)$/, '').trim(), lo = e.no.toLowerCase();
+            const hit = (await usedNos(env, lo)).find((u) => u.src !== '人事後台' && u.n === lo && u.name && u.name !== nm);
+            if (hit) return j({ error: '員編 ' + e.no + ' 在' + hit.src + '已經是 ' + hit.name + ' 在用，請換一個或選自動出編' }, 409);
+          }
           const mm2 = e.no.toLowerCase().match(/^([a-z]+)(\d+)$/);
           if (mm2 && +mm2[2] >= 600 && +mm2[2] < 5000) await bumpSeq(db, mm2[1], +mm2[2], '人事後台手動員編');
         }

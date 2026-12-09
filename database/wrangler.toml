@@ -10,3 +10,9 @@ workers_dev = true
 binding = "DB"
 database_name = "hr-database"
 database_id = "4635dd99-304b-41bb-9d00-f1ed5b8cfa9b"
+
+# 打卡系統資料庫（唯讀比對用）：自動出編、手動員編都不跟打卡系統與人易名冊已用的號碼重複（陳軒朋 12/09）
+[[d1_databases]]
+binding = "CLOCK"
+database_name = "clockin-db"
+database_id = "cfe01c4a-04c5-4ebc-80ea-f03e23f7db44"
