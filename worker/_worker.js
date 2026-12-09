@@ -492,7 +492,7 @@ var EMPLOYEE_HTML = `<!DOCTYPE html>
   <section class="view" id="vReport">
     <button class="link" id="rpBack">\u2190 \u8FD4\u56DE</button>
     <h1 class="big">\u5831\u73ED</h1>
-    <span class="lbl">\u5730\u9EDE\uFF08\u53EF\u4E0D\u586B\uFF09</span><input id="rpPlace" class="fin" maxlength="60" list="rpSites"><datalist id="rpSites"></datalist>
+    <span class="lbl">地點（必填）</span><input id="rpPlace" class="fin" maxlength="60" list="rpSites" placeholder="例：板橋○○社區"><datalist id="rpSites"></datalist>
     <span class="lbl">\u539F\u56E0\u8AAA\u660E\uFF08\u81EA\u5DF1\u586B\u5BEB\uFF09</span><input id="rpNote" class="fin" maxlength="200">
     <button class="main" id="rpGo" style="margin-top:18px;font-size:21px;padding:18px">\u5831\u73ED\u6253\u5361\uFF08\u81EA\u52D5\u8A18\u9304\u4F4D\u7F6E\uFF09</button>
     <div class="msg big" id="rpMsg"></div>
@@ -612,6 +612,8 @@ if (/\\bLine\\//i.test(navigator.userAgent) && location.search.indexOf('openExte
   $('rpBack').onclick = function () { show('vMain'); };
   $('rpGo').onclick = function () {
     var m = $('rpMsg'), b = { type: '\u5831\u73ED', place: $('rpPlace').value.trim(), note: $('rpNote').value.trim() };
+    /* 地點必填（陳軒朋 12/09「要填地點」） */
+    if (!b.place) { m.className = 'msg big err'; m.textContent = '請填地點：在哪個社區／案場（例：板橋○○社區）'; $('rpPlace').focus(); return; }
     $('rpGo').disabled = true; m.className = 'msg big'; m.textContent = '\u5B9A\u4F4D\u4E2D\u2026';
     getPos().then(function (p) {
       if (p.lat != null) { b.lat = p.lat; b.lng = p.lng; b.acc = p.acc; } m.textContent = '\u9001\u51FA\u4E2D\u2026';
@@ -1608,7 +1610,7 @@ if (/\\bLine\\//i.test(navigator.userAgent) && location.search.indexOf('openExte
 <div id="news" role="status" aria-live="polite"></div>
 <script>
 (function () {
-  var NEWS = { id: "2026-12-09e", times: 3, lines: ["出勤規則說明（12/9 更新）", "出勤只看天數：當天有打卡就算出勤一天，不另外算早退，也不對照排班", "「我的出勤紀錄」旁邊有「本月薪資試算」：看這個月已出勤幾天、缺幾天、目前試算薪資（還沒扣勞健保）；有漏打可以直接按「去補卡」", "通知收成左上角的小鈴鐺 🔔，數字是未讀幾則，點了才展開", "按「上班」或「下班」後會跳出確認，看一下時間沒錯再按「確定」，才會打卡；按「取消」就不會打卡", "上班、下班記得都打卡，每天的出勤才會完整記到；萬一忘了，可以用「補卡」補上", "統計是系統計算，僅供參考；覺得不對請按「問題反映」"] };
+  var NEWS = { id: "2026-12-09f", times: 3, lines: ["出勤規則說明（12/9 更新）", "報班要填「地點」（在哪個社區／案場），沒填不能送出；原因說明照寫做什麼", "出勤只看天數：當天有打卡就算出勤一天，不另外算早退，也不對照排班", "「我的出勤紀錄」旁邊有「本月薪資試算」：看這個月已出勤幾天、缺幾天、目前試算薪資（還沒扣勞健保）；有漏打可以直接按「去補卡」", "通知收成左上角的小鈴鐺 🔔，數字是未讀幾則，點了才展開", "按「上班」或「下班」後會跳出確認，看一下時間沒錯再按「確定」，才會打卡；按「取消」就不會打卡", "上班、下班記得都打卡，每天的出勤才會完整記到；萬一忘了，可以用「補卡」補上", "統計是系統計算，僅供參考；覺得不對請按「問題反映」"] };
   function get(k) { try { return localStorage.getItem(k); } catch (e) { return null; } }
   function set(k, v) { try { localStorage.setItem(k, v); } catch (e) {} }
   var seen = (get('news_seen') || '').split('|'), cnt = seen[0] === NEWS.id ? (+seen[1] || 0) : 0;
@@ -8861,8 +8863,8 @@ async function apiReport(req, env) {
   const RR = await repRule(DB);
   if (!hasPos && !place && RR.noPosNoDesc === "block") return json({ error: "沒有定位也沒有寫地點，不能報班。請開定位，或寫清楚在哪裡、做什麼" }, 400);
   if (!hasPos && place && RR.noPosDesc === "block") return json({ error: "沒有定位不能報班，請開啟定位再送" }, 400);
-  if (hasPos && !place && RR.noDesc === "block") return json({ error: "請寫原因：在哪裡、做什麼（例：板橋○○社區 管委會例會）" }, 400);
-  const dm = hasPos ? (place ? repDescMatch(place, okSite ? gpsSite : null, addr, b.lat, b.lng, sites, RR) : { ok: false, why: "沒有寫原因" }) : { ok: false, why: "沒有定位" };
+  if (!place) return json({ error: "請填地點：在哪個社區／案場（例：板橋○○社區）" }, 400);
+  const dm = hasPos ? (place ? repDescMatch(place + " " + note, okSite ? gpsSite : null, addr, b.lat, b.lng, sites, RR) : { ok: false, why: "沒有寫原因" }) : { ok: false, why: "沒有定位" };
   /* 陳軒朋 12/09：起碼要有原因、定位也對得上才放行；沒定位、定位跟原因不符都不放行（各情況後台可改：不通過／待審核／不能報班） */
   const pick = (a) => a === "check" ? "check" : "rejected";
   const dist = null, verdict = !hasPos ? pick(place ? RR.noPosDesc : RR.noPosNoDesc) : !place ? pick(RR.noDesc) : dm.ok ? "ok" : okSite ? pick(RR.misAtSite) : pick(RR.mismatch);
