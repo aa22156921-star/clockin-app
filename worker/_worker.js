@@ -2254,10 +2254,10 @@ var ADMIN_HTML = `<!DOCTYPE html>
           <label>註記<input id="cuNote" size="14" placeholder="可不填"></label>
           <button class="primary" id="cuGo">抵用</button><span class="muted" id="cuMsg"></span></div>
         <h3 style="margin:14px 0 4px">免打卡註記（不扣補休）</h3>
-        <p class="muted" style="margin:0 0 6px">例：前一天夜勤到半夜，隔天上午不用打。上午／下午各算半天；跟補休半天合起來滿一天，那天就不算缺曠。</p>
+        <p class="muted" style="margin:0 0 6px">例：前一天夜勤到半夜，隔天上午不用打。上午／下午各算半天；跟補休半天合起來滿一天，那天就不算缺曠。「不算出勤」：休假日誤打的卡，那天整天不算出勤天數（也不算曠職），原始打卡照留。</p>
         <div class="row"><label>姓名或員編<input id="exName" list="clNames" size="10"></label>
           <label>日期<input type="date" id="exDate"></label>
-          <label><select id="exPart"><option value="am">上午免打</option><option value="pm">下午免打</option><option value="all">整天免打</option></select></label>
+          <label><select id="exPart"><option value="am">上午免打</option><option value="pm">下午免打</option><option value="all">整天免打</option><option value="void">不算出勤（休假誤打的卡）</option></select></label>
           <label>原因<input id="exReason" size="16" placeholder="例：前一天夜勤 24:00 下班"></label>
           <button class="primary" id="exGo">註記</button><span class="muted" id="exMsg"></span></div>
         <div class="row" style="margin-top:6px"><b>規則</b><label style="flex-direction:row;align-items:center;gap:4px"><input type="checkbox" id="srNight"> 前一天夜間加班（半夜 00:00 到 <input id="srTo" size="5" style="width:56px"> 有打卡），當天上午自動免打卡（幹部、內勤、物業；保全不套）</label></div>
@@ -3946,7 +3946,7 @@ var ADMIN_HTML = `<!DOCTYPE html>
       XLSX.utils.book_append_sheet(wb, ws, '出編人員'); XLSX.writeFile(wb, '出編人員_' + today() + '.xlsx'); }); }).catch(err('enMsg')); };
   function exLoad() { api('/att-exempt').then(function (d) { $('srNight').checked = !!d.rule.nightAm; $('srTo').value = d.rule.nightTo; $('srAuto').checked = d.rule.autoComp !== false; $('srAsk').checked = d.rule.supAsk !== false; $('srEve').value = d.rule.eveAfter || '18:30'; $('srAskF').value = d.rule.askFrom || '21:00'; $('srFree').value = d.rule.nightFree || 'all'; $('srCredit').checked = d.rule.autoCredit === true; $('srKwF').value = d.rule.kwFrom || '19:30'; $('srFull').value = d.rule.fullFrom || '22:00'; $('srExp').value = d.rule.compExpire || 45; $('srOtB').value = d.rule.otBase || 'in9'; $('srOtF').value = d.rule.otFrom || '18:00'; $('srKw').value = d.rule.nightKw || ''; var tb = $('exBody'); tb.innerHTML = '';
       if (!d.rows.length) { var tr0 = el('tr'); var c0 = el('td', '還沒有註記', 'muted'); c0.colSpan = 5; tr0.appendChild(c0); tb.appendChild(tr0); }
-      d.rows.forEach(function (r) { var tr = el('tr'); [r.date, r.name, ({ am: '上午', pm: '下午', all: '整天' })[r.part], r.reason || ''].forEach(function (x) { tr.appendChild(el('td', x)); });
+      d.rows.forEach(function (r) { var tr = el('tr'); [r.date, r.name, ({ am: '上午', pm: '下午', all: '整天', void: '不算出勤' })[r.part], r.reason || ''].forEach(function (x) { tr.appendChild(el('td', x)); });
         var del = el('button', '刪除', 'sm'), tdd = el('td'); del.onclick = function () { if (!confirm('刪除這筆免打卡註記？')) return; api('/att-exempt/delete', { id: r.id }).then(exLoad).catch(err('exMsg')); }; tdd.appendChild(del); tr.appendChild(tdd); tb.appendChild(tr); });
     }).catch(err('exMsg')); }
   $('exGo').onclick = function () { api('/att-exempt', { name: $('exName').value, date: $('exDate').value, part: $('exPart').value, reason: $('exReason').value }).then(function (d) { msg('exMsg', d.name + '：' + d.date + ' 已註記', 'ok'); $('exReason').value = ''; exLoad(); }).catch(err('exMsg')); };
@@ -7760,8 +7760,10 @@ async function dutySummary(env, emp, month, days) {
   for (const r of (await DB.prepare("SELECT date, date_to, time, time_to, leave_type FROM requests WHERE emp_id IN (SELECT value FROM json_each(?)) AND kind = 'leave' AND status = 'approved' AND date <= ? AND COALESCE(date_to, date) >= ?").bind(JSON.stringify(ids), end, from).all()).results)
     for (let d = r.date; d <= (r.date_to || r.date); d = addDays(d, 1)) { let m = needM; if (r.time && r.time_to) { const a = hm(r.time); let b = hm(r.time_to); if (b <= a) b += 1440; m = Math.min(needM, b - a); } lv.set(d, (lv.get(d) || 0) + m);
       if (d >= from && d < today) { const fr = Math.min(1, m / needM), t = String(r.leave_type || ""); if (/事假|家庭照顧/.test(t)) lvPay.unpaid += fr; else if (/病假|生理/.test(t)) lvPay.half += fr; else lvPay.paid += fr; } }
-  try { await DB.prepare(ATT_EXEMPT_SQL).run(); for (const r of (await DB.prepare("SELECT date, part FROM att_exempt WHERE emp_id = ? AND date BETWEEN ? AND ?").bind(emp.id, from, end).all()).results) ex.set(r.date, (ex.get(r.date) || 0) + (r.part === "all" || r.part === "整天" ? 1 : 0.5)); } catch (e) {}
+  try { await DB.prepare(ATT_EXEMPT_SQL).run(); for (const r of (await DB.prepare("SELECT date, part FROM att_exempt WHERE emp_id = ? AND date BETWEEN ? AND ? AND part <> 'void'").bind(emp.id, from, end).all()).results) ex.set(r.date, (ex.get(r.date) || 0) + (r.part === "all" || r.part === "整天" ? 1 : 0.5)); } catch (e) {}
   try { for (const r of (await DB.prepare("SELECT date, days FROM comp_leave WHERE emp_id = ? AND date BETWEEN ? AND ? AND days < 0").bind(emp.id, from, end).all()).results) ex.set(r.date, (ex.get(r.date) || 0) + Math.abs(r.days)); } catch (e) {}
+  /* 不算出勤（陳軒朋 12/09「扣掉」）：管理員標記的日子（att_exempt part='void'，例：休假誤打的卡）整天不算，不算出勤也不算曠職；原始打卡照留 */
+  const voidD = new Set(); try { for (const r of (await DB.prepare("SELECT date FROM att_exempt WHERE emp_id = ? AND part = 'void' AND date BETWEEN ? AND ?").bind(emp.id, from, end).all()).results) voidD.add(r.date); } catch (e) {}
   const out = { cat: D.label, role: D.role, hours: D.hours, rule: D.role === "office" ? "" : D.role === "sup" ? "幹部：不看上下班時數，平日有任何紀錄（打卡、簽到、報班）就算有上班；沒請假又整天沒紀錄才算曠職" : D.label + "：每班 " + D.hours + " 小時，容許 " + tolM + " 分鐘" + (wk ? "，週一到週五" : "，有出勤才算天數"), need: wk ? 0 : null, worked: 0, ok: 0, leave: 0, absent: 0, early: 0, earlyMin: 0, noout: 0, flags: {}, from: start };
   for (let d = from; d <= end; d = addDays(d, 1)) {
     const w = new Date(d + "T00:00:00Z").getUTCDay(), workday = w !== 0 && w !== 6 && !LEAVE_HOLIDAYS.has(d);
@@ -7772,6 +7774,7 @@ async function dutySummary(env, emp, month, days) {
     else { const o = pg.filter((p) => p.kind === "out" && p.ms >= a0 && p.ms < a1).pop(); if (o && !pg.some((p) => p.kind === "in" && p.ms < o.ms && p.ms >= o.ms - 16 * 36e5)) outMs = o.ms; }
     const nr = emp.emp_no ? nm.get(d + "|" + String(emp.emp_no).toUpperCase()) : null;
     if (nr) { if (!inMs && nr.nueip_in) inMs = twMs(d, String(nr.nueip_in).slice(0, 5)); if (!outMs && nr.nueip_out) { let o = twMs(d, String(nr.nueip_out).slice(0, 5)); if (inMs && o <= inMs) o += 864e5; outMs = o; } }
+    if (voidD.has(d)) continue;
     const has = !!(inMs || outMs || rp.has(d) || np.has(d) || ck.has(d)), lvM = lv.get(d) || 0, exD = ex.get(d) || 0;
     if (has) out.worked++;
     if (D.role === "sup") { if (lvM >= needM || exD >= 1) { if (!has) out.leave++; continue; } if (d < start || d >= today || !workday) continue; if (has) { out.ok++; continue; } if (lvM) continue; let ng = null; try { ng = await nightGrant(DB, JSON.stringify(ids), d, await supRule(DB)); } catch (e) {} if (ng && ng.days >= 1) { out.leave++; out.flags[d] = "前一晚夜間有記錄，白天免出勤"; continue; } if (ng && ng.days > 0) { out.absent += 0.5; out.flags[d] = "前一晚夜間有記錄上午免出勤，下午沒有紀錄（曠職半天）"; continue; } out.absent++; out.flags[d] = "整天沒有紀錄（曠職）"; continue; }
@@ -9585,7 +9588,7 @@ async function compUseMap(DB, empId, from, to) {
   const m = new Map();
   try { for (const r of (await DB.prepare("SELECT date, SUM(-days) AS d FROM comp_leave WHERE emp_id = ? AND date BETWEEN ? AND ? GROUP BY date").bind(empId, from, to).all()).results) if (r.d > 0) m.set(r.date, r.d); } catch (e) {}
   /* 免打卡註記（不扣補休）：上午／下午各算半天、整天算一天 */
-  try { for (const r of (await DB.prepare("SELECT date, part FROM att_exempt WHERE emp_id = ? AND date BETWEEN ? AND ?").bind(empId, from, to).all()).results) m.set(r.date, Math.min(1, (m.get(r.date) || 0) + (r.part === "all" ? 1 : 0.5))); } catch (e) {}
+  try { for (const r of (await DB.prepare("SELECT date, part FROM att_exempt WHERE emp_id = ? AND date BETWEEN ? AND ? AND part <> 'void'").bind(empId, from, to).all()).results) m.set(r.date, Math.min(1, (m.get(r.date) || 0) + (r.part === "all" ? 1 : 0.5))); } catch (e) {}
   return m;
 }
 __name(compUseMap, "compUseMap");
@@ -9690,7 +9693,7 @@ async function autoComp(env) {
       const ps = (await DB.prepare("SELECT ms FROM pings WHERE emp_id = ? AND kind IN ('in', 'out') AND ms >= ? AND ms < ? ORDER BY ms").bind(e.id, t0 + 6 * 36e5, t0 + 864e5).all()).results.map((r) => r.ms);
       if (e.emp_no) for (const r of (await DB.prepare("SELECT t FROM nueip_punch_log WHERE date = ? AND UPPER(emp_no) = UPPER(?)").bind(d, e.emp_no).all()).results) { const ms = twMs(d, r.t); if (ms >= t0 + 6 * 36e5) ps.push(ms); }
       ps.sort((a, b) => a - b);
-      const ngx = await nightGrant(DB, JSON.stringify([e.id]), d, SR), exm = await DB.prepare("SELECT part FROM att_exempt WHERE emp_id = ? AND date = ?").bind(e.id, d).first();
+      const ngx = await nightGrant(DB, JSON.stringify([e.id]), d, SR), exm = await DB.prepare("SELECT part FROM att_exempt WHERE emp_id = ? AND date = ? AND part <> 'void'").bind(e.id, d).first();
       const night = ngx.days > 0 || !!exm;
       if (ngx.days >= 1) continue;
       let need = 0, why = "";
@@ -10226,7 +10229,7 @@ async function exceptionsData(env, date) {
   const items = [];
   let coUse = new Map();
   try { for (const r of (await DB.prepare("SELECT e.name, c.date, SUM(-c.days) AS d FROM comp_leave c JOIN employees e ON e.id = c.emp_id WHERE c.date BETWEEN ? AND ? GROUP BY c.emp_id, c.date").bind(addDays(date, -1), date).all()).results) coUse.set(r.name + "|" + r.date, r.d); } catch (e) {}
-  try { for (const r of (await DB.prepare("SELECT e.name, x.date, x.part FROM att_exempt x JOIN employees e ON e.id = x.emp_id WHERE x.date BETWEEN ? AND ?").bind(addDays(date, -1), date).all()).results) coUse.set(r.name + "|" + r.date, Math.min(1, (coUse.get(r.name + "|" + r.date) || 0) + (r.part === "all" ? 1 : 0.5))); } catch (e) {}
+  try { for (const r of (await DB.prepare("SELECT e.name, x.date, x.part FROM att_exempt x JOIN employees e ON e.id = x.emp_id WHERE x.date BETWEEN ? AND ? AND x.part <> 'void'").bind(addDays(date, -1), date).all()).results) coUse.set(r.name + "|" + r.date, Math.min(1, (coUse.get(r.name + "|" + r.date) || 0) + (r.part === "all" ? 1 : 0.5))); } catch (e) {}
   for (const r of report) {
     const cu = coUse.get(r.name + "|" + r.date);
     const add = /* @__PURE__ */ __name((level, what) => items.push({ level: cu ? "amber" : level, what: cu ? what + "（已用補休／免打卡抵 " + cu + " 天）" : what, date: r.date, name: r.name, empNo: r.empNo, shift: r.shift, start: r.start, end: r.end, site: r.site, leave: r.leave }), "add");
@@ -11484,11 +11487,11 @@ async function adminRoutes(req, env, url, p, M, DB, b) {
     const es = (await DB.prepare("SELECT id, name FROM employees WHERE active = 1 AND (name = ? OR UPPER(emp_no) = UPPER(?))").bind(nm, nm).all()).results;
     if (!es.length) return json({ error: "找不到「" + nm + "」（請填姓名或員編）" }, 400);
     if (es.length > 1) return json({ error: "「" + nm + "」有 " + es.length + " 位，請改填員編" }, 400);
-    const date = String(b.date || ""), part = ["am", "pm", "all"].includes(b.part) ? b.part : "am";
+    const date = String(b.date || ""), part = ["am", "pm", "all", "void"].includes(b.part) ? b.part : "am";
     if (!DATE_RE.test(date)) return json({ error: "請選日期" }, 400);
     const reason = String(b.reason || "").trim().slice(0, 150);
     await DB.prepare("INSERT INTO att_exempt (emp_id, date, part, reason, ms) VALUES (?, ?, ?, ?, ?)").bind(es[0].id, date, part, reason, Date.now()).run();
-    await audit(env, "管理員", "免打卡註記", es[0].name + "：" + date + " " + ({ am: "上午", pm: "下午", all: "整天" })[part] + (reason ? "｜" + reason : ""));
+    await audit(env, "管理員", "免打卡註記", es[0].name + "：" + date + " " + ({ am: "上午", pm: "下午", all: "整天", void: "不算出勤" })[part] + (reason ? "｜" + reason : ""));
     return json({ ok: true, name: es[0].name, date, part });
   }
   if (p === "/att-exempt/delete" && M === "POST") {
