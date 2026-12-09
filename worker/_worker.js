@@ -2051,10 +2051,10 @@ var ADMIN_HTML = `<!DOCTYPE html>
       </details>
       <details class="card" id="duCard"><summary style="font-weight:700;font-size:16px;cursor:pointer">工時規則（可編輯）</summary>
         <p class="muted" style="margin:6px 0">從上班卡算起要做滿幾小時；差在容許分鐘內不算，做不滿記早退（差幾分記幾分）。不看排班時段、不算遲到。督導、高層、部門架構裡的主管不適用。改完按儲存，今日異常、出勤月結、員工下班卡提示都照新規則算。</p>
-        <div class="scroll"><table><thead><tr><th>類別</th><th>啟用</th><th>名稱</th><th>每班小時</th><th>容許分鐘（前後合計，±20＝40）</th><th>含休息（小時）</th><th>加班幾小時換 1 天補休</th><th>判斷方式</th><th>其他</th></tr></thead><tbody>
-          <tr><td>保全</td><td><input type="checkbox" id="duGOn"></td><td><input id="duGL" size="5"></td><td><input type="number" id="duGH" style="width:64px"></td><td><input type="number" id="duGT" style="width:64px"></td><td><input type="number" step="0.5" id="duGR" style="width:56px"></td><td><input type="number" step="0.5" id="duGC" style="width:56px"></td><td>員編開頭<input id="duGNo" size="8" placeholder="x|t|w"> 或職稱含<input id="duGTi" size="18"></td><td>上班時段<input id="duGS" size="20" title="例：05:00-09:20,17:00-21:20；超出請本人說明"></td></tr>
-          <tr><td>物業</td><td><input type="checkbox" id="duPOn"></td><td><input id="duPL" size="5"></td><td><input type="number" id="duPH" style="width:64px"></td><td><input type="number" id="duPT" style="width:64px"></td><td><input type="number" step="0.5" id="duPR" style="width:56px"></td><td><input type="number" step="0.5" id="duPC" style="width:56px"></td><td>員編開頭<input id="duPNo" size="8" placeholder="ccx|cct"> 或職稱含<input id="duPTi" size="18"></td><td></td></tr>
-          <tr><td>內勤<div class="muted" style="font-size:12px">正常 9 小時（含午休），彈性：做滿下面小時就可以離開</div></td><td><input type="checkbox" id="duOOn"></td><td><input id="duOL" size="5"></td><td><input type="number" id="duOH" style="width:64px"></td><td><input type="number" id="duOT" style="width:64px"></td><td><input type="number" step="0.5" id="duOR" style="width:56px"></td><td class="muted">同物業</td><td>打卡案場含<input id="duOS" size="8">（不含幹部）</td><td><label style="flex-direction:row;gap:4px"><input type="checkbox" id="duOW"> 只算週一到五</label><label style="flex-direction:row;gap:4px">超過<input type="number" id="duOA" style="width:56px">小時才算加班（9 小時含午休 1 小時，實際工時 8 小時，不算加班）</label></td></tr>
+        <div class="scroll"><table><thead><tr><th>類別</th><th>啟用</th><th>名稱</th><th>每班小時</th><th>上下班容許（前後各差幾分不算）</th><th>含休息（小時）</th><th>加班幾小時換 1 天補休</th><th>判斷方式</th><th>其他</th></tr></thead><tbody>
+          <tr><td>保全</td><td><input type="checkbox" id="duGOn"></td><td><input id="duGL" size="5"></td><td><input type="number" id="duGH" style="width:64px"></td><td><select id="duGT"><option value="30">±15 分</option><option value="40">±20 分</option><option value="60">±30 分</option><option value="120">±60 分</option></select></td><td><input type="number" step="0.5" id="duGR" style="width:56px"></td><td><input type="number" step="0.5" id="duGC" style="width:56px"></td><td>員編開頭<input id="duGNo" size="8" placeholder="x|t|w"> 或職稱含<input id="duGTi" size="18"></td><td>上班時段<input id="duGS" size="20" title="例：05:00-09:20,17:00-21:20；超出請本人說明"></td></tr>
+          <tr><td>物業</td><td><input type="checkbox" id="duPOn"></td><td><input id="duPL" size="5"></td><td><input type="number" id="duPH" style="width:64px"></td><td><select id="duPT"><option value="30">±15 分</option><option value="40">±20 分</option><option value="60">±30 分</option><option value="120">±60 分</option></select></td><td><input type="number" step="0.5" id="duPR" style="width:56px"></td><td><input type="number" step="0.5" id="duPC" style="width:56px"></td><td>員編開頭<input id="duPNo" size="8" placeholder="ccx|cct"> 或職稱含<input id="duPTi" size="18"></td><td></td></tr>
+          <tr><td>內勤<div class="muted" style="font-size:12px">正常 9 小時（含午休），彈性：做滿下面小時就可以離開</div></td><td><input type="checkbox" id="duOOn"></td><td><input id="duOL" size="5"></td><td><input type="number" id="duOH" style="width:64px"></td><td><select id="duOT"><option value="30">±15 分</option><option value="40">±20 分</option><option value="60">±30 分</option><option value="120">±60 分</option></select></td><td><input type="number" step="0.5" id="duOR" style="width:56px"></td><td class="muted">同物業</td><td>打卡案場含<input id="duOS" size="8">（不含幹部）</td><td><label style="flex-direction:row;gap:4px"><input type="checkbox" id="duOW"> 只算週一到五</label><label style="flex-direction:row;gap:4px">超過<input type="number" id="duOA" style="width:56px">小時才算加班（9 小時含午休 1 小時，實際工時 8 小時，不算加班）</label></td></tr>
         </tbody></table></div>
         <div class="row" style="margin-top:8px;align-items:center"><b>物業薪資規則</b><label>一週上班<input type="number" id="duPWd" style="width:48px"> 天</label><label>休<input type="number" id="duPWr" style="width:48px"> 天</label><label>一個月約<input type="number" id="duPMd" style="width:52px"> 個工作天（四週）</label><label>請事假等無薪假，一天扣 月薪 ÷<input type="number" id="duPDiv" style="width:52px"></label></div>
         <div class="row" style="align-items:center"><label>一天上班<input type="number" step="0.5" id="duPDw" style="width:52px"> 小時</label><label style="flex-direction:row;gap:4px"><input type="checkbox" id="duPHo"> 請假<input type="number" step="0.5" id="duPHf" style="width:52px"> ～<input type="number" step="0.5" id="duPHt" style="width:52px"> 小時算半天</label><span class="muted">不勾＝一律按小時扣（月薪÷30÷一天小時×時數）：8 小時就是一天，4 小時就是 4 小時，10 小時就是 10 小時</span></div>
@@ -2274,9 +2274,10 @@ var ADMIN_HTML = `<!DOCTYPE html>
         <h3 style="margin:14px 0 4px">人員規則</h3>
         <p class="muted" style="margin:0 0 6px">現場保全＝保全；非保全（含幹部、內勤）＝物業。沒指定就依職稱自動判斷，這裡可逐人改。指定後工時規則（做滿幾小時、早退）和補休換算都照這個；督導、高層、部門主管仍不算早退。</p>
         <div class="row"><label>姓名或員編<input id="erName" list="clNames" size="10"></label>
-          <label>規則<select id="erCat"><option value="">自動（依職稱）</option><option value="guard">保全</option><option value="prop">物業</option></select></label>
+          <label>規則<select id="erCat"><option value="">自動（依員編／職稱）</option><option value="guard">保全</option><option value="prop">物業</option></select></label>
+          <label>上下班容許<select id="erTol"><option value="">照類別</option><option value="30">±15 分</option><option value="40">±20 分</option><option value="60">±30 分</option><option value="120">±60 分</option></select></label>
           <button class="primary" id="erSave">設定</button><span class="muted" id="erMsg"></span></div>
-        <div class="scroll" style="margin-top:6px"><table><thead><tr><th>姓名</th><th>員編</th><th>指定規則</th><th>設定時間</th></tr></thead><tbody id="erBody"></tbody></table></div>
+        <div class="scroll" style="margin-top:6px"><table><thead><tr><th>姓名</th><th>員編</th><th>指定規則</th><th>上下班容許</th><th>設定時間</th></tr></thead><tbody id="erBody"></tbody></table></div>
       </div>
       <div class="card">
         <h2>\u8EAB\u5206\u8B49\u540D\u55AE</h2>
@@ -3863,11 +3864,13 @@ var ADMIN_HTML = `<!DOCTYPE html>
   var RG_DEF = null;
   $('rgSave').onclick = function () { var v = {}; RGF.forEach(function (f) { v[f[1]] = f[2] ? +$(f[0]).value : $(f[0]).value; }); api('/rules-cfg', v).then(function (d) { rgFill(d.cfg); msg('rgMsg', '已儲存', 'ok'); }).catch(err('rgMsg')); };
   $('rgDef').onclick = function () { if (RG_DEF && confirm('恢復成預設規則？（還要按儲存才生效）')) rgFill(RG_DEF); };
+  /* 上下班容許選單（陳軒朋 12/10：±15／±20／±30／±60；存的是前後合計分鐘） */
+  function tolSel(id, v) { var e = $(id); v = +v || 0; if (![].some.call(e.options, function (o) { return +o.value === v; })) { var o = document.createElement('option'); o.value = v; o.textContent = '±' + (v / 2) + ' 分'; e.appendChild(o); } e.value = String(v); }
   function duLoad() { rgLoad(); api('/duty-rules').then(function (d) {
     var g = d.guard, pr = d.prop, o = d.office;
-    $('duGOn').checked = g.on !== false; $('duGL').value = g.label; $('duGH').value = g.hours; $('duGT').value = g.tol; $('duGTi').value = g.titles || ''; $('duGNo').value = g.nos == null ? 'x|t|w' : g.nos; $('duGS').value = g.starts || '';
-    $('duPWd').value = pr.weekDays || 5; $('duPWr').value = pr.weekRest == null ? 2 : pr.weekRest; $('duPMd').value = pr.monthDays || 22; $('duPDiv').value = pr.payDiv || 30; $('duPDw').value = pr.dayWork || 8; $('duPHf').value = pr.halfFrom == null ? 4 : pr.halfFrom; $('duPHt').value = pr.halfTo == null ? 4.5 : pr.halfTo; $('duPHo').checked = !!pr.halfOn; duPEx(); duPEx(); $('duPOn').checked = pr.on !== false; $('duPL').value = pr.label; $('duPH').value = pr.hours; $('duPT').value = pr.tol; $('duPTi').value = pr.titles || ''; $('duPNo').value = pr.nos == null ? 'ccx|cct' : pr.nos;
-    $('duOOn').checked = o.on !== false; $('duOL').value = o.label; $('duOH').value = o.hours; $('duOT').value = o.tol; $('duOS').value = o.site || ''; $('duOW').checked = !!o.weekdays; $('duOA').value = o.otAfter || 9;
+    $('duGOn').checked = g.on !== false; $('duGL').value = g.label; $('duGH').value = g.hours; tolSel('duGT', g.tol); $('duGTi').value = g.titles || ''; $('duGNo').value = g.nos == null ? 'x|t|w' : g.nos; $('duGS').value = g.starts || '';
+    $('duPWd').value = pr.weekDays || 5; $('duPWr').value = pr.weekRest == null ? 2 : pr.weekRest; $('duPMd').value = pr.monthDays || 22; $('duPDiv').value = pr.payDiv || 30; $('duPDw').value = pr.dayWork || 8; $('duPHf').value = pr.halfFrom == null ? 4 : pr.halfFrom; $('duPHt').value = pr.halfTo == null ? 4.5 : pr.halfTo; $('duPHo').checked = !!pr.halfOn; duPEx(); duPEx(); $('duPOn').checked = pr.on !== false; $('duPL').value = pr.label; $('duPH').value = pr.hours; tolSel('duPT', pr.tol); $('duPTi').value = pr.titles || ''; $('duPNo').value = pr.nos == null ? 'ccx|cct' : pr.nos;
+    $('duOOn').checked = o.on !== false; $('duOL').value = o.label; $('duOH').value = o.hours; tolSel('duOT', o.tol); $('duOS').value = o.site || ''; $('duOW').checked = !!o.weekdays; $('duOA').value = o.otAfter || 9;
     [['G', g], ['P', pr], ['O', o]].forEach(function (x) { $('du' + x[0] + 'R').value = x[1].rest == null ? 0 : x[1].rest; if (x[0] !== 'O') $('du' + x[0] + 'C').value = x[1].comp || 8; });
     $('duFrom').value = d.from; $('duHo').value = d.handover; }).catch(function () {}); }
   /* 物業薪資規則說明（陳軒朋 12/08）：一週 5 天、休 2 天、一個月約 22 天；無薪假一天扣 月薪÷30 */
@@ -3913,10 +3916,10 @@ var ADMIN_HTML = `<!DOCTYPE html>
             dr.appendChild(dc); tb.insertBefore(dr, tr.nextSibling); }).catch(err('clMsg')); }; });
     }).catch(err('clMsg')); }
   function erLoad() { api('/emp-rule').then(function (d) { var tb = $('erBody'); tb.innerHTML = '';
-      if (!d.rows.length) { var tr0 = el('tr'); var c0 = el('td', '都是自動（依職稱）', 'muted'); c0.colSpan = 4; tr0.appendChild(c0); tb.appendChild(tr0); }
-      d.rows.forEach(function (r) { var tr = el('tr'); [r.name, r.emp_no || '', r.cat === 'guard' ? '保全' : '物業', r.ms ? new Date(r.ms + 8 * 36e5).toISOString().slice(0, 16).replace('T', ' ') : ''].forEach(function (x) { tr.appendChild(el('td', x)); }); tb.appendChild(tr); });
+      if (!d.rows.length) { var tr0 = el('tr'); var c0 = el('td', '都是自動（依員編／職稱）', 'muted'); c0.colSpan = 5; tr0.appendChild(c0); tb.appendChild(tr0); }
+      d.rows.forEach(function (r) { var tr = el('tr'); [r.name, r.emp_no || '', r.cat === 'guard' ? '保全' : r.cat === 'prop' ? '物業' : '自動', r.tol ? '±' + (r.tol / 2) + ' 分' : '照類別', r.ms ? new Date(r.ms + 8 * 36e5).toISOString().slice(0, 16).replace('T', ' ') : ''].forEach(function (x) { tr.appendChild(el('td', x)); }); tb.appendChild(tr); });
     }).catch(err('erMsg')); }
-  $('erSave').onclick = function () { api('/emp-rule', { name: $('erName').value, cat: $('erCat').value }).then(function (d) { msg('erMsg', d.name + '：' + (d.cat === 'guard' ? '保全' : '物業') + (d.auto ? '（自動）' : ''), 'ok'); erLoad(); clLoad(); }).catch(err('erMsg')); };
+  $('erSave').onclick = function () { api('/emp-rule', { name: $('erName').value, cat: $('erCat').value, tol: $('erTol').value }).then(function (d) { msg('erMsg', d.name + '：' + (d.cat === 'guard' ? '保全' : '物業') + (d.auto ? '（自動）' : '') + (d.tol ? '，上下班容許 ±' + d.tol / 2 + ' 分' : ''), 'ok'); erLoad(); clLoad(); }).catch(err('erMsg')); };
   function rrLoad() { api('/rep-rule').then(function (d) { $('rrKm').value = d.distKm; $('rrDist').checked = d.district !== false; [['rrMis', d.mismatch], ['rrMa', d.misAtSite], ['rrNd', d.noDesc], ['rrNp', d.noPosDesc], ['rrNn', d.noPosNoDesc]].forEach(function (x) { [].forEach.call(document.querySelectorAll('input[name=' + x[0] + ']'), function (i) { i.checked = i.value === x[1]; }); }); }).catch(err('rrMsg')); }
   $('rrSave').onclick = function () { var pk = function (n) { var x = document.querySelector('input[name=' + n + ']:checked'); return x ? x.value : ''; }; api('/rep-rule', { distKm: +$('rrKm').value, district: $('rrDist').checked, mismatch: pk('rrMis'), misAtSite: pk('rrMa'), noDesc: pk('rrNd'), noPosDesc: pk('rrNp'), noPosNoDesc: pk('rrNn') }).then(function () { msg('rrMsg', '已儲存，下一筆報班就照新規則', 'ok'); }).catch(err('rrMsg')); };
   function tpMode() { var m = $('tpMode').value; $('tpNamesL').style.display = m === 'people' ? '' : 'none'; $('tpDeptL').style.display = m === 'dept' ? '' : 'none'; $('tpSiteL').style.display = m === 'site' ? '' : 'none'; }
@@ -9516,7 +9519,7 @@ var DUTY_DEF = {
   from: "2026-12-08", handover: 30,
   guard: { on: true, label: "保全", hours: 12, tol: 40, nos: "x|t|w", titles: "保全|安管|機動|特勤|警衛", starts: "05:00-09:20,17:00-21:20", rest: 0, comp: 10 },
   prop: { on: true, label: "物業", hours: 9, tol: 30, nos: "ccx|cct", titles: "總幹事|秘|祕|物業", rest: 1, comp: 8, weekDays: 5, weekRest: 2, monthDays: 22, payDiv: 30, dayWork: 8, halfOn: false, halfFrom: 4, halfTo: 4.5 },
-  office: { on: true, label: "內勤", hours: 8, tol: 180, site: "汐科", weekdays: true, otAfter: 9, rest: 1, comp: 8 }
+  office: { on: true, label: "內勤", hours: 8, tol: 120, site: "汐科", weekdays: true, otAfter: 9, rest: 1, comp: 8 }
 };
 var DUTY_FROM = DUTY_DEF.from, dutyCache = { ms: 0, v: null };
 /* 依員編開頭分類（陳軒朋 12/10「ccx cct 物業，x t w 保全，後台可以改」）：先比物業再比保全；字首後面要接數字（例 ccx068、x615） */
@@ -9595,6 +9598,8 @@ __name(dutyRoleMap, "dutyRoleMap");
 /* 人員規則（陳軒朋 12/08）：現場保全＝保全；非保全（含幹部、內勤）＝物業。後台可逐人指定（emp_rule.cat：guard／prop），沒指定就依職稱自動判斷 */
 var PF_CONFLICT_SQL = "CREATE TABLE IF NOT EXISTS profile_conflict (id INTEGER PRIMARY KEY AUTOINCREMENT, emp_id INTEGER NOT NULL, field TEXT NOT NULL, col TEXT, cur TEXT, imp TEXT, src TEXT, ms INTEGER, resolved_ms INTEGER, result TEXT)";
 var EMP_RULE_SQL = "CREATE TABLE IF NOT EXISTS emp_rule (emp_id INTEGER PRIMARY KEY, cat TEXT NOT NULL, ms INTEGER)";
+/* 逐人上下班容許（陳軒朋 12/10「人員規則可以編輯，上下時段 ±15／±20／±30／±60」）：emp_rule.tol（前後合計分鐘），空白＝照類別 */
+async function empTol(DB, empId) { try { await DB.prepare("ALTER TABLE emp_rule ADD COLUMN tol INTEGER").run(); } catch (e) {} try { const r = await DB.prepare("SELECT tol FROM emp_rule WHERE emp_id = ?").bind(empId).first(); return r && +r.tol > 0 ? +r.tol : 0; } catch (e) { return 0; } }
 /* 補休表（comp_leave）：date 有值＝那天用補休抵缺勤（days 為負，0.5 半天／1 一天；陳軒朋 12/08） */
 async function compTable(DB) {
   await DB.prepare("CREATE TABLE IF NOT EXISTS comp_leave (id INTEGER PRIMARY KEY AUTOINCREMENT, emp_id INTEGER NOT NULL, ms INTEGER NOT NULL, days REAL NOT NULL, hours REAL, cat TEXT, note TEXT, by_name TEXT)").run();
@@ -9779,7 +9784,8 @@ async function dutyOf(DB, emp) {
   const nm = String(emp.name || "").replace(/[(（].*$/, "");
   if (/督導|董事長|總經理|營運長|副總|技術長|管理長/.test(t)) return null;
   if (nm.length >= 2 && R.heads.some((h) => h.startsWith(nm))) return null;
-  const pick = (k) => R[k] && R[k].on !== false && +R[k].hours > 0 ? { role: k, label: R[k].label, hours: +R[k].hours, tol: +R[k].tol || 0, starts: R[k].starts || "", weekdays: !!R[k].weekdays } : null;
+  const tolOv = await empTol(DB, emp.id);
+  const pick = (k) => R[k] && R[k].on !== false && +R[k].hours > 0 ? { role: k, label: R[k].label, hours: +R[k].hours, tol: tolOv || +R[k].tol || 0, starts: R[k].starts || "", weekdays: !!R[k].weekdays } : null;
   const er = emp.site_id != null ? emp : await DB.prepare("SELECT site_id FROM employees WHERE id = ?").bind(emp.id).first();
   const sn = er && er.site_id ? (R.sites.find((x) => x.id === er.site_id) || {}).name || "" : "";
   if (R.office.site && sn && sn.includes(R.office.site)) return pick("office");
@@ -11361,7 +11367,8 @@ async function adminRoutes(req, env, url, p, M, DB, b) {
      可直接填天數，或填加班時數＋類別，照工時規則「加班幾小時換 1 天」換算（物業 8、保全 10）。只記錄，不自動算進薪資 */
   if (p === "/emp-rule" && M === "GET") {
     await DB.prepare(EMP_RULE_SQL).run();
-    return json({ rows: (await DB.prepare("SELECT r.emp_id, r.cat, r.ms, e.name, e.emp_no FROM emp_rule r JOIN employees e ON e.id = r.emp_id ORDER BY e.name").all()).results });
+    await empTol(DB, 0);
+    return json({ rows: (await DB.prepare("SELECT r.emp_id, r.cat, r.tol, r.ms, e.name, e.emp_no FROM emp_rule r JOIN employees e ON e.id = r.emp_id ORDER BY e.name").all()).results });
   }
   if (p === "/emp-rule" && M === "POST") {
     await DB.prepare(EMP_RULE_SQL).run();
@@ -11369,12 +11376,14 @@ async function adminRoutes(req, env, url, p, M, DB, b) {
     const es = (await DB.prepare("SELECT id, name, emp_no, nueip_uid, supervisor FROM employees WHERE active = 1 AND (name = ? OR UPPER(emp_no) = UPPER(?))").bind(nm, nm).all()).results;
     if (!es.length) return json({ error: "找不到「" + nm + "」（請填姓名或員編）" }, 400);
     if (es.length > 1) return json({ error: "「" + nm + "」有 " + es.length + " 位，請改填員編" }, 400);
-    if (b.cat === "guard" || b.cat === "prop") await DB.prepare("INSERT OR REPLACE INTO emp_rule (emp_id, cat, ms) VALUES (?, ?, ?)").bind(es[0].id, b.cat, Date.now()).run();
+    await empTol(DB, 0);
+    const tol = [30, 40, 60, 120].includes(+b.tol) ? +b.tol : null, cat = b.cat === "guard" || b.cat === "prop" ? b.cat : "";
+    if (cat || tol) await DB.prepare("INSERT OR REPLACE INTO emp_rule (emp_id, cat, tol, ms) VALUES (?, ?, ?, ?)").bind(es[0].id, cat, tol, Date.now()).run();
     else await DB.prepare("DELETE FROM emp_rule WHERE emp_id = ?").bind(es[0].id).run();
     const c = await empCat(DB, es[0]);
     dutyCache = { ms: 0, v: null };
-    await audit(env, "管理員", "人員規則", es[0].name + "：" + (b.cat === "guard" ? "保全" : b.cat === "prop" ? "物業" : "自動（依職稱）→ " + (c.cat === "guard" ? "保全" : "物業")));
-    return json({ ok: true, name: es[0].name, cat: c.cat, auto: c.auto });
+    await audit(env, "管理員", "人員規則", es[0].name + "：" + (b.cat === "guard" ? "保全" : b.cat === "prop" ? "物業" : "自動（依職稱）→ " + (c.cat === "guard" ? "保全" : "物業")) + (tol ? "，上下班容許 ±" + tol / 2 + " 分" : ""));
+    return json({ ok: true, name: es[0].name, cat: c.cat, auto: c.auto, tol });
   }
   /* 所有出編人員（陳軒朋 12/08）：系統自動出編／從人事資料後台帶入的紀錄，可下載 Excel */
   if (p === "/emp-no-log" && M === "GET") {
