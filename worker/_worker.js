@@ -7766,6 +7766,8 @@ async function dutySummary(env, emp, month, days) {
   try { for (const r of (await DB.prepare("SELECT date, days FROM comp_leave WHERE emp_id = ? AND date BETWEEN ? AND ? AND days < 0").bind(emp.id, from, end).all()).results) ex.set(r.date, (ex.get(r.date) || 0) + Math.abs(r.days)); } catch (e) {}
   /* 不算出勤（陳軒朋 12/09「扣掉」）：管理員標記的日子（att_exempt part='void'，例：休假誤打的卡）整天不算，不算出勤也不算曠職；原始打卡照留 */
   const voidD = new Set(); try { for (const r of (await DB.prepare("SELECT date FROM att_exempt WHERE emp_id = ? AND part = 'void' AND date BETWEEN ? AND ?").bind(emp.id, from, end).all()).results) voidD.add(r.date); } catch (e) {}
+  /* 內勤、幹部假日報班（陳軒朋 12/09「我的假日報班不要算出勤，除非加班；內勤是」）：週末、國定假日只有報班／簽到、沒有打上下班卡時，不算出勤；那天有核准的加班申請才算 */
+  const otD = new Set(); if (D.role === "office" || D.role === "sup") try { for (const r of (await DB.prepare("SELECT date FROM requests WHERE emp_id IN (SELECT value FROM json_each(?)) AND kind = 'ot' AND status = 'approved' AND date BETWEEN ? AND ?").bind(JSON.stringify(ids), from, end).all()).results) otD.add(r.date); } catch (e) {}
   const out = { cat: D.label, role: D.role, hours: D.hours, rule: D.role === "office" ? "" : D.role === "sup" ? "幹部：不看上下班時數，平日有任何紀錄（打卡、簽到、報班）就算有上班；沒請假又整天沒紀錄才算曠職" : D.label + "：每班 " + D.hours + " 小時，容許 " + tolM + " 分鐘" + (wk ? "，週一到週五" : "，有出勤才算天數"), need: wk ? 0 : null, worked: 0, ok: 0, leave: 0, absent: 0, early: 0, earlyMin: 0, noout: 0, flags: {}, from: start };
   for (let d = from; d <= end; d = addDays(d, 1)) {
     const w = new Date(d + "T00:00:00Z").getUTCDay(), workday = w !== 0 && w !== 6 && !LEAVE_HOLIDAYS.has(d);
@@ -7777,6 +7779,8 @@ async function dutySummary(env, emp, month, days) {
     const nr = emp.emp_no ? nm.get(d + "|" + String(emp.emp_no).toUpperCase()) : null;
     if (nr) { if (!inMs && nr.nueip_in) inMs = twMs(d, String(nr.nueip_in).slice(0, 5)); if (!outMs && nr.nueip_out) { let o = twMs(d, String(nr.nueip_out).slice(0, 5)); if (inMs && o <= inMs) o += 864e5; outMs = o; } }
     if (voidD.has(d)) continue;
+    const repOk = !((D.role === "office" || D.role === "sup") && !workday && !otD.has(d));
+    if (!repOk) { rp.delete(d); ck.delete(d); }
     const has = !!(inMs || outMs || rp.has(d) || np.has(d) || ck.has(d)), lvM = lv.get(d) || 0, exD = ex.get(d) || 0;
     if (has) out.worked++;
     if (D.role === "sup") { if (lvM >= needM || exD >= 1) { if (!has) out.leave++; continue; } if (d < start || d >= today || !workday) continue; if (has) { out.ok++; continue; } if (lvM) continue; let ng = null; try { ng = await nightGrant(DB, JSON.stringify(ids), d, await supRule(DB)); } catch (e) {} if (ng && ng.days >= 1) { out.leave++; out.flags[d] = "前一晚夜間有記錄，白天免出勤"; continue; } if (ng && ng.days > 0) { out.absent += 0.5; out.flags[d] = "前一晚夜間有記錄上午免出勤，下午沒有紀錄（曠職半天）"; continue; } out.absent++; out.flags[d] = "整天沒有紀錄（曠職）"; continue; }
@@ -8830,8 +8834,8 @@ __name(reverseAddr, "reverseAddr");
 async function repRule(DB) {
   try { const r = await DB.prepare("SELECT v FROM settings WHERE k = 'rep_rule'").first(); const x = r && r.v ? JSON.parse(r.v) : {};
     const v3 = (a, dv) => ["reject", "check", "block"].includes(a) ? a : dv;
-    return { distKm: Number(x.distKm) > 0 ? Math.min(50, +x.distKm) : 1, district: x.district !== false, mismatch: v3(x.mismatch, "check"), misAtSite: v3(x.misAtSite, "reject"), noPosDesc: v3(x.noPosDesc, "reject"), noPosNoDesc: v3(x.noPosNoDesc, "block"), noDesc: v3(x.noDesc, "block") };
-  } catch (e) { return { distKm: 1, district: true, mismatch: "check", misAtSite: "reject", noPosDesc: "reject", noPosNoDesc: "block", noDesc: "block" }; }
+    return { distKm: Number(x.distKm) > 0 ? Math.min(50, +x.distKm) : 3, district: x.district !== false, mismatch: v3(x.mismatch, "check"), misAtSite: v3(x.misAtSite, "reject"), noPosDesc: v3(x.noPosDesc, "reject"), noPosNoDesc: v3(x.noPosNoDesc, "block"), noDesc: v3(x.noDesc, "block") };
+  } catch (e) { return { distKm: 3, district: true, mismatch: "check", misAtSite: "reject", noPosDesc: "reject", noPosNoDesc: "block", noDesc: "block" }; }
 }
 __name(repRule, "repRule");
 function repDescMatch(place, gpsSite, addr, lat, lng, sites, RR) {
@@ -11506,7 +11510,7 @@ async function adminRoutes(req, env, url, p, M, DB, b) {
     return json(await repRule(DB));
   if (p === "/rep-rule" && M === "POST") {
     const v3 = (a, dv) => ["reject", "check", "block"].includes(a) ? a : dv;
-    const v = { distKm: Number(b.distKm) > 0 ? Math.min(50, +b.distKm) : 1, district: b.district !== false, mismatch: v3(b.mismatch, "check"), misAtSite: v3(b.misAtSite, "reject"), noPosDesc: v3(b.noPosDesc, "reject"), noPosNoDesc: v3(b.noPosNoDesc, "block"), noDesc: v3(b.noDesc, "block") };
+    const v = { distKm: Number(b.distKm) > 0 ? Math.min(50, +b.distKm) : 3, district: b.district !== false, mismatch: v3(b.mismatch, "check"), misAtSite: v3(b.misAtSite, "reject"), noPosDesc: v3(b.noPosDesc, "reject"), noPosNoDesc: v3(b.noPosNoDesc, "block"), noDesc: v3(b.noDesc, "block") };
     await DB.prepare("INSERT OR REPLACE INTO settings (k, v) VALUES ('rep_rule', ?)").bind(JSON.stringify(v)).run();
     return json({ ok: true, rule: v });
   }
