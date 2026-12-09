@@ -493,7 +493,7 @@ var EMPLOYEE_HTML = `<!DOCTYPE html>
     <button class="link" id="rpBack">\u2190 \u8FD4\u56DE</button>
     <h1 class="big">\u5831\u73ED</h1>
     <span class="lbl">地點</span><input id="rpPlace" class="fin" maxlength="60" list="rpSites" placeholder="例：板橋○○社區"><datalist id="rpSites"></datalist>
-    <span class="lbl">原因（註明地區或場地）</span><input id="rpNote" class="fin" maxlength="200">
+    <span class="lbl">原因（做什麼，例：管委會例會）</span><input id="rpNote" class="fin" maxlength="200">
     <button class="main" id="rpGo" style="margin-top:18px;font-size:21px;padding:18px">\u5831\u73ED\u6253\u5361\uFF08\u81EA\u52D5\u8A18\u9304\u4F4D\u7F6E\uFF09</button>
     <div class="msg big" id="rpMsg"></div>
     <p class="muted" style="text-align:center;margin-top:10px">\u6309\u4E0B\u6642\u81EA\u52D5\u8A18\u9304\u4F60\u73FE\u5728\u7684\u4F4D\u7F6E\uFF08\u7D93\u7DEF\u5EA6\uFF09\u3002</p>
@@ -1610,7 +1610,7 @@ if (/\\bLine\\//i.test(navigator.userAgent) && location.search.indexOf('openExte
 <div id="news" role="status" aria-live="polite"></div>
 <script>
 (function () {
-  var NEWS = { id: "2026-12-09g", times: 3, lines: ["出勤規則說明（12/9 更新）", "報班要填「地點」（在哪個社區／案場），沒填不能送出；「原因」寫做什麼，並註明地區或場地", "出勤只看天數：當天有打卡就算出勤一天，不另外算早退，也不對照排班", "「我的出勤紀錄」旁邊有「本月薪資試算」：看這個月已出勤幾天、缺幾天、目前試算薪資（還沒扣勞健保）；有漏打可以直接按「去補卡」", "通知收成左上角的小鈴鐺 🔔，數字是未讀幾則，點了才展開", "按「上班」或「下班」後會跳出確認，看一下時間沒錯再按「確定」，才會打卡；按「取消」就不會打卡", "上班、下班記得都打卡，每天的出勤才會完整記到；萬一忘了，可以用「補卡」補上", "統計是系統計算，僅供參考；覺得不對請按「問題反映」"] };
+  var NEWS = { id: "2026-12-09h", times: 3, lines: ["出勤規則說明（12/9 更新）", "報班要填「地點」（在哪個社區／案場），沒填不能送出；「原因」寫做什麼（例：管委會例會）", "出勤只看天數：當天有打卡就算出勤一天，不另外算早退，也不對照排班", "「我的出勤紀錄」旁邊有「本月薪資試算」：看這個月已出勤幾天、缺幾天、目前試算薪資（還沒扣勞健保）；有漏打可以直接按「去補卡」", "通知收成左上角的小鈴鐺 🔔，數字是未讀幾則，點了才展開", "按「上班」或「下班」後會跳出確認，看一下時間沒錯再按「確定」，才會打卡；按「取消」就不會打卡", "上班、下班記得都打卡，每天的出勤才會完整記到；萬一忘了，可以用「補卡」補上", "統計是系統計算，僅供參考；覺得不對請按「問題反映」"] };
   function get(k) { try { return localStorage.getItem(k); } catch (e) { return null; } }
   function set(k, v) { try { localStorage.setItem(k, v); } catch (e) {} }
   var seen = (get('news_seen') || '').split('|'), cnt = seen[0] === NEWS.id ? (+seen[1] || 0) : 0;
@@ -8830,8 +8830,8 @@ __name(reverseAddr, "reverseAddr");
 async function repRule(DB) {
   try { const r = await DB.prepare("SELECT v FROM settings WHERE k = 'rep_rule'").first(); const x = r && r.v ? JSON.parse(r.v) : {};
     const v3 = (a, dv) => ["reject", "check", "block"].includes(a) ? a : dv;
-    return { distKm: Number(x.distKm) > 0 ? Math.min(50, +x.distKm) : 3, district: x.district !== false, mismatch: v3(x.mismatch, "reject"), misAtSite: v3(x.misAtSite, "reject"), noPosDesc: v3(x.noPosDesc, "reject"), noPosNoDesc: v3(x.noPosNoDesc, "block"), noDesc: v3(x.noDesc, "block") };
-  } catch (e) { return { distKm: 3, district: true, mismatch: "reject", misAtSite: "reject", noPosDesc: "reject", noPosNoDesc: "block", noDesc: "block" }; }
+    return { distKm: Number(x.distKm) > 0 ? Math.min(50, +x.distKm) : 1, district: x.district !== false, mismatch: v3(x.mismatch, "check"), misAtSite: v3(x.misAtSite, "reject"), noPosDesc: v3(x.noPosDesc, "reject"), noPosNoDesc: v3(x.noPosNoDesc, "block"), noDesc: v3(x.noDesc, "block") };
+  } catch (e) { return { distKm: 1, district: true, mismatch: "check", misAtSite: "reject", noPosDesc: "reject", noPosNoDesc: "block", noDesc: "block" }; }
 }
 __name(repRule, "repRule");
 function repDescMatch(place, gpsSite, addr, lat, lng, sites, RR) {
@@ -11506,7 +11506,7 @@ async function adminRoutes(req, env, url, p, M, DB, b) {
     return json(await repRule(DB));
   if (p === "/rep-rule" && M === "POST") {
     const v3 = (a, dv) => ["reject", "check", "block"].includes(a) ? a : dv;
-    const v = { distKm: Number(b.distKm) > 0 ? Math.min(50, +b.distKm) : 3, district: b.district !== false, mismatch: v3(b.mismatch, "reject"), misAtSite: v3(b.misAtSite, "reject"), noPosDesc: v3(b.noPosDesc, "reject"), noPosNoDesc: v3(b.noPosNoDesc, "block"), noDesc: v3(b.noDesc, "block") };
+    const v = { distKm: Number(b.distKm) > 0 ? Math.min(50, +b.distKm) : 1, district: b.district !== false, mismatch: v3(b.mismatch, "check"), misAtSite: v3(b.misAtSite, "reject"), noPosDesc: v3(b.noPosDesc, "reject"), noPosNoDesc: v3(b.noPosNoDesc, "block"), noDesc: v3(b.noDesc, "block") };
     await DB.prepare("INSERT OR REPLACE INTO settings (k, v) VALUES ('rep_rule', ?)").bind(JSON.stringify(v)).run();
     return json({ ok: true, rule: v });
   }

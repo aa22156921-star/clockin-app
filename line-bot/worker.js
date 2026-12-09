@@ -98,7 +98,7 @@ async function handle(ev, env) {
   const dup = await DB.prepare("SELECT 1 FROM reports WHERE emp_id=? AND type='LINE報班' AND ms/60000=?/60000").bind(emp.id, ms).first();
   if (dup) return;
   await DB.prepare("INSERT INTO reports (emp_id, ms, type, place, note, lat, lng, verdict, verdict_text) VALUES (?,?,?,?,?,?,?,?,?)")
-    .bind(emp.id, ms, 'LINE報班', place, ('［AI自動上傳｜來源：LINE機器人］' + note).slice(0, 200), lat, lng, 'ok', '暫採信（LINE群組報班，AI自動上傳）').run();
+    .bind(emp.id, ms, 'LINE報班', place, ('［AI自動上傳｜來源：LINE機器人］' + note).slice(0, 200), lat, lng, 'ok', '未驗證定位，暫採信（LINE群組報班，AI自動上傳）').run();
   await DB.prepare("INSERT INTO audit (ms, actor, action, detail) VALUES (?,?,?,?)")
     .bind(Date.now(), 'AI自動上傳', '收集LINE群組報班（機器人）', who.name + ' ' + fmt(ms) + ' ' + place).run();
 }
