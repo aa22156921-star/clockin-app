@@ -52,6 +52,18 @@ async function nextNo(env, p) {
   while (set.has(p + n)) n++;
   return n;
 }
+/* 搶號（原子）：計數一律「max(上次給的號＋1, 算出來的號)」，D1 寫入是一筆一筆排隊的，兩邊同時按也會拿到不同號；拿到的號若已被用就再搶下一個 */
+async function takeNo(env, p, why) {
+  const tag = new Date(Date.now() + 8 * 3600e3).toISOString().slice(0, 10) + ' ' + why;
+  let cand = await nextNo(env, p);
+  for (let i = 0; i < 50; i++) {
+    const r = await env.DB.prepare('INSERT INTO no_seq (prefix, last, updated_at) VALUES (?, ?, ?) ON CONFLICT(prefix) DO UPDATE SET last = MAX(no_seq.last + 1, excluded.last), updated_at = excluded.updated_at RETURNING last').bind(p, cand, tag).first();
+    const n = +r.last, set = new Set((await usedNos(env, p)).map((u) => u.n));
+    if (!set.has(p + n)) return n;
+    cand = n + 1;
+  }
+  throw new Error('取號失敗，請再按一次儲存');
+}
 async function bumpSeq(db, p, n, why) {
   await db.prepare('INSERT INTO no_seq (prefix, last, updated_at) VALUES (?, ?, ?) ON CONFLICT(prefix) DO UPDATE SET last = MAX(last, excluded.last), updated_at = excluded.updated_at').bind(p, n, new Date(Date.now() + 8 * 3600e3).toISOString().slice(0, 10) + ' ' + why).run();
 }
@@ -174,9 +186,7 @@ export default {
         if (!e.no) {
           if (!ap) return j({ error: '請選職務類別，系統自動出編' }, 400);
           if (!(await noRules(env)).list.some((r) => r.p === ap)) return j({ error: '沒有這個字首的編號規則：' + ap }, 400);
-          const n = await nextNo(env, ap);
-          e.no = ap + n;
-          await bumpSeq(db, ap, n, '人事後台自動出編');
+          e.no = ap + (await takeNo(env, ap, '人事後台自動出編'));
         }
         if (e.no) {
           const d = await db.prepare('SELECT name FROM emps WHERE lower(no)=lower(?) AND id<>?').bind(e.no, b.id || '').first();

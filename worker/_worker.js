@@ -8989,7 +8989,17 @@ async function allocEmpNo(env, p) {
   }
   let n = hi + 1;
   while (used.has(p + n)) n++;
-  if (env.NOS) { try { await env.NOS.prepare("INSERT INTO no_seq (prefix, last, updated_at) VALUES (?, ?, ?) ON CONFLICT(prefix) DO UPDATE SET last = MAX(last, excluded.last), updated_at = excluded.updated_at").bind(p, n, twDate(Date.now()) + " 打卡系統自動出編").run(); } catch (x) { } }
+  /* 搶號（原子，陳軒朋 12/09「確定不重」）：計數取 max(上次＋1, 算出的號)，跟人事後台同時取號也不會拿到同一號 */
+  if (env.NOS) {
+    for (let i = 0; i < 50; i++) {
+      try {
+        const r = await env.NOS.prepare("INSERT INTO no_seq (prefix, last, updated_at) VALUES (?, ?, ?) ON CONFLICT(prefix) DO UPDATE SET last = MAX(no_seq.last + 1, excluded.last), updated_at = excluded.updated_at RETURNING last").bind(p, n, twDate(Date.now()) + " 打卡系統自動出編").first();
+        const got = +(r && r.last); if (!got) break;
+        if (!used.has(p + got)) { n = got; break; }
+        n = got + 1;
+      } catch (x) { break; }
+    }
+  }
   return p + n;
 }
 __name(allocEmpNo, "allocEmpNo");
