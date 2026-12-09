@@ -492,8 +492,8 @@ var EMPLOYEE_HTML = `<!DOCTYPE html>
   <section class="view" id="vReport">
     <button class="link" id="rpBack">\u2190 \u8FD4\u56DE</button>
     <h1 class="big">\u5831\u73ED</h1>
-    <span class="lbl">地點（必填）</span><input id="rpPlace" class="fin" maxlength="60" list="rpSites" placeholder="例：板橋○○社區"><datalist id="rpSites"></datalist>
-    <span class="lbl">\u539F\u56E0\u8AAA\u660E\uFF08\u81EA\u5DF1\u586B\u5BEB\uFF09</span><input id="rpNote" class="fin" maxlength="200">
+    <span class="lbl">地點</span><input id="rpPlace" class="fin" maxlength="60" list="rpSites" placeholder="例：板橋○○社區"><datalist id="rpSites"></datalist>
+    <span class="lbl">原因（註明地區或場地）</span><input id="rpNote" class="fin" maxlength="200">
     <button class="main" id="rpGo" style="margin-top:18px;font-size:21px;padding:18px">\u5831\u73ED\u6253\u5361\uFF08\u81EA\u52D5\u8A18\u9304\u4F4D\u7F6E\uFF09</button>
     <div class="msg big" id="rpMsg"></div>
     <p class="muted" style="text-align:center;margin-top:10px">\u6309\u4E0B\u6642\u81EA\u52D5\u8A18\u9304\u4F60\u73FE\u5728\u7684\u4F4D\u7F6E\uFF08\u7D93\u7DEF\u5EA6\uFF09\u3002</p>
