@@ -16,8 +16,12 @@ async function init(db) {
     db.prepare(`CREATE TABLE IF NOT EXISTS no_seq (prefix TEXT PRIMARY KEY, last INTEGER, updated_at TEXT)`),
     db.prepare(`CREATE TABLE IF NOT EXISTS hr_auth (k TEXT PRIMARY KEY, v TEXT)`)
   ]);
+  /* 自訂欄位（陳軒朋 12/09「讓我自己新增、修改、增加」）：每人的值存在 emps.extra（JSON），欄位定義存在 hr_auth（k='fields'） */
+  try { await db.prepare('ALTER TABLE emps ADD COLUMN extra TEXT').run(); } catch (x) { }
   ready = true;
 }
+function exObj(v) { try { const o = typeof v === 'string' ? JSON.parse(v || '{}') : (v || {}); const r = {}; for (const k in o) if (/^c[a-z0-9]{2,20}$/.test(k) && o[k] != null && String(o[k]).trim() !== '') r[k] = String(o[k]).trim().slice(0, 2000); return r; } catch (x) { return {}; } }
+async function getFields(db) { try { const r = await db.prepare("SELECT v FROM hr_auth WHERE k = 'fields'").first(); return r && r.v ? JSON.parse(r.v) : []; } catch (x) { return []; } }
 
 /* 員編一律自動出編（陳軒朋 12/09「自動出編就好，跟系統一樣規則」）：不能手動打號。
    規則直接讀打卡系統後台「出勤月結 → 其他規則」的員編規則（clockin-db settings.rules_cfg.noRules），這裡不另存一份；
@@ -79,7 +83,8 @@ function clean(e0) {
   return e;
 }
 function put(db, r) {
-  const cols = ['id', ...F, 'updated_at'];
+  const cols = ['id', ...F, 'extra', 'updated_at'];
+  if (typeof r.extra !== 'string') r.extra = JSON.stringify(exObj(r.extra));
   return db.prepare(`INSERT OR REPLACE INTO emps (${cols.join(',')}) VALUES (${cols.map(() => '?').join(',')})`).bind(...cols.map(c => r[c] ?? ''));
 }
 function putFile(db, f, data) {
@@ -109,10 +114,11 @@ async function importAll(db, body) {
     const hit = (e.idno && all.find(x => x.idno === e.idno)) || (e.no && all.find(x => x.no === e.no)) || (e.name && all.find(x => x.name === e.name));
     if (hit) {
       for (const k of F) if (e[k] !== '') hit[k] = e[k];
+      hit.extra = JSON.stringify({ ...exObj(hit.extra), ...exObj(e0.extra) });
       hit.updated_at = now(); stmts.push(put(db, hit)); updated++;
       if (e0._id) idMap[e0._id] = hit.id;
     } else {
-      const r = { id: e0._id || rid(), ...e, status: e.status || '在職', updated_at: now() };
+      const r = { id: e0._id || rid(), ...e, extra: JSON.stringify(exObj(e0.extra)), status: e.status || '在職', updated_at: now() };
       all.push(r); stmts.push(put(db, r)); added++;
       if (e0._id) idMap[e0._id] = r.id;
     }
@@ -175,6 +181,20 @@ export default {
         for (const r of R.list) next[r.p] = r.p + (await nextNo(env, r.p));
         return j({ text: R.text, list: R.list, next });
       }
+      if (p === '/api/fields' && m === 'GET') return j(await getFields(db));
+      /* 84-1 約定書範本（空白＝用預設，照勞動局附件一） */
+      if (p === '/api/tpl841' && m === 'GET') { const r = await db.prepare("SELECT v FROM hr_auth WHERE k = 'tpl841'").first(); return j({ text: r && r.v || '' }); }
+      if (p === '/api/tpl841' && m === 'POST') { const b = await req.json(); await db.prepare("INSERT OR REPLACE INTO hr_auth (k, v) VALUES ('tpl841', ?)").bind(String(b.text || '').slice(0, 50000)).run(); return j({ ok: true }); }
+      if (p === '/api/fields' && m === 'POST') {
+        const b = await req.json(); const seen = new Set(); const out = [];
+        for (const f of (Array.isArray(b) ? b : [])) {
+          const k = String(f.k || '').trim(), label = String(f.label || '').trim().slice(0, 40);
+          if (!/^c[a-z0-9]{2,20}$/.test(k) || !label || seen.has(k)) continue; seen.add(k);
+          out.push({ k, label, type: ['text', 'date', 'select', 'check', 'long'].includes(f.type) ? f.type : 'text', opts: String(f.opts || '').slice(0, 500), list: !!f.list });
+        }
+        await db.prepare("INSERT OR REPLACE INTO hr_auth (k, v) VALUES ('fields', ?)").bind(JSON.stringify(out)).run();
+        return j(out);
+      }
       if (p === '/api/emps' && m === 'POST') {
         const b = await req.json();
         const e = clean(b);
@@ -196,7 +216,7 @@ export default {
           const d = await db.prepare('SELECT id,name FROM emps WHERE idno=? AND id<>?').bind(e.idno, b.id || '').first();
           if (d) return j({ error: '身分證已存在：' + d.name }, 409);
         }
-        const r = { id: b.id || rid(), ...e, status: e.status || '在職', updated_at: now() };
+        const r = { id: b.id || rid(), ...e, extra: JSON.stringify(exObj(b.extra)), status: e.status || '在職', updated_at: now() };
         await put(db, r).run();
         return j(r);
       }
@@ -212,11 +232,11 @@ export default {
       if (p === '/api/import' && m === 'POST') return j(await importAll(db, await req.json()));
 
       if (p === '/api/export' && m === 'GET') {
-        const emps = (await db.prepare('SELECT * FROM emps ORDER BY no, name').all()).results.map(x => { const o = { _id: x.id }; F.forEach(k => o[k] = x[k] || ''); return o; });
+        const emps = (await db.prepare('SELECT * FROM emps ORDER BY no, name').all()).results.map(x => { const o = { _id: x.id }; F.forEach(k => o[k] = x[k] || ''); o.extra = exObj(x.extra); return o; });
         const files = (await db.prepare('SELECT * FROM files ORDER BY at').all()).results;
         if (url.searchParams.get('files') === '1') for (const f of files) f.data = await fileData(db, f.id);
         files.forEach(f => delete f.chunks);
-        return j({ version: 2, exported: now(), emps, files });
+        return j({ version: 3, exported: now(), fields: await getFields(db), emps, files });
       }
 
       if (p === '/api/files' && m === 'GET') {
@@ -358,7 +378,7 @@ td.addr{min-width:200px}td.wide{min-width:150px}
         </div>
       </div>
       <div class="tw"><table id="emptbl">
-        <thead><tr><th>員編</th><th>1. 姓名</th><th>2. 身分證</th><th>3. 生日</th><th>4. 電話</th><th>5. Email</th><th>6. 地址</th><th>7. 到職日</th><th>8. 案場</th><th>9. 薪資</th><th>10. 投保</th><th>11. 銀行</th><th>狀態</th><th>備註</th><th>檔案</th><th></th></tr></thead>
+        <thead><tr id="thr"><th>員編</th><th>1. 姓名</th><th>2. 身分證</th><th>3. 生日</th><th>4. 電話</th><th>5. Email</th><th>6. 地址</th><th>7. 到職日</th><th>8. 案場</th><th>9. 薪資</th><th>10. 投保</th><th>11. 銀行</th><th>狀態</th><th>備註</th><th>檔案</th><th></th></tr></thead>
         <tbody id="tb"></tbody></table></div>
       <div id="empty" class="empty hide">無資料</div>
     </div>
@@ -401,6 +421,19 @@ td.addr{min-width:200px}td.wide{min-width:150px}
       <div><label>狀態</label><select id="f-status"><option>在職</option><option>未到職</option><option>離職</option></select></div>
       <div class="full"><label>備註</label><input id="f-memo"></div>
     </div>
+    <div class="form" id="fx"></div>
+    <div style="margin-top:12px"><a href="javascript:void 0" onclick="toggleFxm()" style="color:var(--ac)">＋ 新增／修改欄位</a></div>
+    <div id="fxm" class="hide" style="margin-top:10px;border:1px solid var(--line);padding:12px">
+      <div class="mu" style="margin-bottom:8px">自己新增的欄位（例：§84-1 同意書簽署日、約定工時…）。改名稱不會影響已填的資料；刪除欄位只是不顯示，已填的資料保留。勾「列表」會顯示在員工資料表。</div>
+      <div id="fxrows"></div>
+      <div class="acts" style="margin-top:8px"><button onclick="fxAdd()">＋ 新增欄位</button><button class="pri" onclick="fxSave()">儲存欄位</button></div>
+    </div>
+    <div id="tplbox" class="hide" style="margin-top:14px;border:1px solid var(--line);padding:12px">
+      <div class="mu" style="margin-bottom:6px">84-1 約定書範本（照勞動局附件一格式）。可以直接改字、加條文；大括號 {欄位名稱} 會換成這個人的資料，沒填就留空白線給同仁手寫。一行開頭「# 」是標題。</div>
+      <div class="mu" id="tplkeys" style="margin-bottom:6px"></div>
+      <textarea id="tpltext" rows="18" style="width:100%"></textarea>
+      <div class="acts" style="margin-top:8px"><button class="pri" onclick="saveTpl()">儲存範本</button><button onclick="$('tpltext').value=TPL841_DEF">還原預設</button><button onclick="dl841()">用目前資料下載</button></div>
+    </div>
     <div id="rulebox" class="hide" style="margin-top:14px;border:1px solid var(--line);padding:12px">
       <div class="mu" style="margin-bottom:6px">跟打卡系統同一套規則（要改請到打卡系統後台「出勤月結 → 其他規則」的員編規則）。新號從 600 起、各字首各自往下編，不會跟打卡系統、人易名冊、人事後台已用的號碼重複。</div>
       <div id="rtext" style="font-size:13px;line-height:1.8"></div>
@@ -409,6 +442,8 @@ td.addr{min-width:200px}td.wide{min-width:150px}
       <button class="pri" onclick="save(false)">儲存</button>
       <button onclick="save(true)">儲存並上傳</button>
       <button onclick="cancelEdit()">取消</button>
+      <button onclick="dl841()">下載 84-1 約定書</button>
+      <button onclick="toggleTpl()">編輯約定書範本</button>
       <a class="btn pri" href="https://cloud.nueip.com/account_management" target="_blank">NUEIP 建帳號 ↗</a>
       <button class="dan hide" id="delbtn" onclick="del()" style="margin-left:auto">刪除</button>
     </div>
@@ -419,7 +454,7 @@ td.addr{min-width:200px}td.wide{min-width:150px}
 <div style="text-align:center;font-size:11px;opacity:.5;margin:28px 0 14px;padding:0 16px">© 所有權屬於洪英特勤保全股份有限公司（HYS）</div>
 <script>
 var FL=[['no','員編'],['name','姓名'],['idno','身分證'],['birth','生日'],['phone','電話'],['email','Email'],['addr','地址'],['start','到職日'],['site','案場'],['salary','薪資'],['ins','投保'],['bank','銀行'],['status','狀態'],['memo','備註']];
-var EMPS=[],FILES=[],EDIT=null;
+var EMPS=[],FILES=[],EDIT=null,FX=[],FXE=null;
 function $(i){return document.getElementById(i)}
 function esc(s){return String(s==null?'':s).replace(/[&<>"']/g,function(c){return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]})}
 function toast(t,ms){var e=$('toast');e.textContent=t;e.classList.remove('hide');clearTimeout(e._t);e._t=setTimeout(function(){e.classList.add('hide')},ms||2500)}
@@ -437,7 +472,7 @@ function showLogin(msg){$('app').classList.add('hide');$('login').classList.remo
 async function chPass(){var n=prompt('新密碼（至少 8 個字）');if(!n)return;try{await api('/api/pass',{method:'POST',body:{new:n}});setPass(n);toast('密碼已更改')}catch(x){if(x.message!=='401')toast(x.message,5000)}}
 async function doLogin(){setPass($('pw').value);try{await api('/api/ping');$('login').classList.add('hide');$('app').classList.remove('hide');load()}catch(e){if(e.message!=='401')$('lerr').textContent=e.message}}
 $('pw').addEventListener('keydown',function(e){if(e.key==='Enter')doLogin()});
-async function load(){try{EMPS=await api('/api/emps');FILES=await api('/api/files');render();renderFiles();route()}catch(e){if(e.message!=='401')toast(e.message,5000)}}
+async function load(){try{FX=await api('/api/fields');loadTpl();EMPS=await api('/api/emps');EMPS.forEach(function(e){try{e.ex=JSON.parse(e.extra||'{}')}catch(x){e.ex={}}});FILES=await api('/api/files');render();renderFiles();route()}catch(e){if(e.message!=='401')toast(e.message,5000)}}
 function mask(k,v){if(!$('mask').checked||!v)return v;
   if(k==='idno')return v.slice(0,3)+'****'+v.slice(-3);
   if(k==='phone')return v.slice(0,4)+'***'+v.slice(-3);
@@ -448,13 +483,15 @@ var CLS={no:'nw',name:'nw',idno:'nw',birth:'nw',phone:'nw',start:'nw',salary:'nw
 function sortE(L){return L.sort(function(a,b){return String(a.no||'￿').localeCompare(String(b.no||'￿'))||String(a.name).localeCompare(String(b.name))})}
 function render(){
   var q=$('q').value.trim().toLowerCase(),st=$('st').value;
-  var L=sortE(EMPS.filter(function(e){if(st&&e.status!==st)return false;if(!q)return true;return FL.some(function(f){return String(e[f[0]]||'').toLowerCase().indexOf(q)>=0})}));
+  var L=sortE(EMPS.filter(function(e){if(st&&e.status!==st)return false;if(!q)return true;return FL.some(function(f){return String(e[f[0]]||'').toLowerCase().indexOf(q)>=0})||FX.some(function(f){return String((e.ex||{})[f.k]||'').toLowerCase().indexOf(q)>=0})}));
+  var LF=FX.filter(function(f){return f.list});
+  $('thr').innerHTML=FL.map(function(f,i){return '<th>'+(i&&i<12?i+'. ':'')+esc(f[1])+'</th>'}).join('')+LF.map(function(f){return '<th>'+esc(f.label)+'</th>'}).join('')+'<th>檔案</th><th></th>';
   $('cnt').textContent='共 '+L.length+' 人';
   $('tb').innerHTML=L.map(function(e){
     return '<tr data-id="'+esc(e.id)+'">'+FL.map(function(f){var k=f[0],v=esc(mask(k,e[k]||''));
       if(k==='status'&&v)v='<span class="tag '+v+'">'+v+'</span>';
       if(k==='memo'&&v)v='<div class="mc">'+(/待確認|⚠️/.test(e.memo||'')?'<span class="warn">⚠️ </span>':'')+v+'</div>';
-      return '<td data-l="'+f[1]+'"'+(CLS[k]?' class="'+CLS[k]+'"':'')+'>'+v+'</td>'}).join('')+'<td data-l="檔案" class="nw">'+(e.files?e.files+' 個':'')+'</td><td></td></tr>'}).join('');
+      return '<td data-l="'+f[1]+'"'+(CLS[k]?' class="'+CLS[k]+'"':'')+'>'+v+'</td>'}).join('')+LF.map(function(f){return '<td data-l="'+esc(f.label)+'" class="nw">'+esc((e.ex||{})[f.k]||'')+'</td>'}).join('')+'<td data-l="檔案" class="nw">'+(e.files?e.files+' 個':'')+'</td><td></td></tr>'}).join('');
   $('empty').classList.toggle('hide',L.length>0);
   var opts=sortE(EMPS.slice()).map(function(e){return '<option value="'+esc(e.id)+'">'+esc((e.no?e.no+' ':'')+e.name)+'</option>'}).join('');
   var cu=$('uemp').value,cf=$('fflt').value;
@@ -482,6 +519,7 @@ function fillForm(e){
     if(k==='birth'||k==='start')el.type=(!v||/^\d{4}-\d{2}-\d{2}$/.test(v))?'date':'text';
     el.value=v});
   $('delbtn').classList.toggle('hide',!e.id);
+  renderFx(e.ex||{});
   $('f-nomode').value='';$('f-nomode').classList.toggle('hide',!!(e.id&&e.no));noMode();
   if(!e.id||!e.no)loadNoRules();
 }
@@ -496,11 +534,55 @@ function noMode(){var p=$('f-nomode').value,el=$('f-no');el.disabled=true;
   if(EDIT&&EDIT.no){el.placeholder='';return}
   el.value='';el.placeholder=p?'預計 '+(NORULE.next[p]||p+'…')+'（儲存時給號）':'先選職務類別'}
 function toggleRules(){$('rulebox').classList.toggle('hide');if(!NORULE.text)loadNoRules()}
+/* 自訂欄位：表單顯示與欄位管理 */
+var FXT={text:'文字',long:'長文字',date:'日期',select:'選單',check:'勾選'};
+function renderFx(ex){$('fx').innerHTML=FX.map(function(f){var v=ex[f.k]||'',id='x-'+f.k,lb='<label>'+esc(f.label)+'</label>',w=f.type==='long'?' class="full"':'';
+  if(f.type==='date')return '<div>'+lb+'<input id="'+id+'" type="date" value="'+esc(v)+'"></div>';
+  if(f.type==='check')return '<div>'+lb+'<label style="color:var(--tx)"><input type="checkbox" id="'+id+'"'+(v?' checked':'')+'> 是</label></div>';
+  if(f.type==='select'){var o=String(f.opts||'').split(/[、,，\n]/).map(function(s){return s.trim()}).filter(Boolean);if(v&&o.indexOf(v)<0)o.push(v);
+    return '<div>'+lb+'<select id="'+id+'"><option value=""></option>'+o.map(function(s){return '<option'+(s===v?' selected':'')+'>'+esc(s)+'</option>'}).join('')+'</select></div>'}
+  return '<div'+w+'>'+lb+'<input id="'+id+'" value="'+esc(v)+'"></div>'}).join('');
+  $('fx').classList.toggle('hide',!FX.length);if(!FX.length)toggleFxm(true)}
+function toggleFxm(force){var b=$('fxm');if(force)b.classList.remove('hide');else b.classList.toggle('hide');if(!b.classList.contains('hide')){FXE=JSON.parse(JSON.stringify(FX));if(!FXE.length)fxBlank();fxRows()}}
+/* 預設留一列空白（陳軒朋 12/09）：還沒有自訂欄位時，欄位管理直接打開、留一列空白給你填名稱 */
+function fxBlank(){FXE.push({k:'c'+Date.now().toString(36)+Math.random().toString(36).slice(2,5),label:'',type:'text',opts:'',list:false})}
+function fxRows(){$('fxrows').innerHTML=FXE.length?FXE.map(function(f,i){
+  return '<div style="display:flex;gap:6px;align-items:center;margin-bottom:6px;flex-wrap:wrap"><input data-i="'+i+'" data-p="label" value="'+esc(f.label)+'" placeholder="欄位名稱" style="flex:1;min-width:140px">'+
+    '<select data-i="'+i+'" data-p="type">'+Object.keys(FXT).map(function(t){return '<option value="'+t+'"'+(t===f.type?' selected':'')+'>'+FXT[t]+'</option>'}).join('')+'</select>'+
+    (f.type==='select'?'<input data-i="'+i+'" data-p="opts" value="'+esc(f.opts||'')+'" placeholder="選項，用、分隔" style="flex:1;min-width:140px">':'')+
+    '<label class="mu"><input type="checkbox" data-i="'+i+'" data-p="list"'+(f.list?' checked':'')+'> 列表</label>'+
+    '<button onclick="fxMove('+i+',-1)">↑</button><button onclick="fxMove('+i+',1)">↓</button><button class="dan" onclick="fxDel('+i+')">刪除</button></div>'}).join(''):'<div class="mu">還沒有自訂欄位，按「＋ 新增欄位」。</div>'}
+$('fxrows').addEventListener('input',fxSync);$('fxrows').addEventListener('change',function(ev){fxSync(ev);if(ev.target.getAttribute('data-p')==='type')fxRows()});
+function fxSync(ev){var t=ev.target,i=t.getAttribute('data-i'),p=t.getAttribute('data-p');if(i==null)return;FXE[+i][p]=p==='list'?t.checked:t.value}
+function fxAdd(){fxBlank();fxRows();var ins=$('fxrows').querySelectorAll('input[data-p=label]');if(ins.length)ins[ins.length-1].focus()}
+function fxMove(i,d){var j=i+d;if(j<0||j>=FXE.length)return;var t=FXE[i];FXE[i]=FXE[j];FXE[j]=t;fxRows()}
+function fxDel(i){if(!confirm('刪除欄位「'+(FXE[i].label||'未命名')+'」？已填的資料會保留，只是不顯示。'))return;FXE.splice(i,1);fxRows()}
+async function fxSave(){FXE=FXE.filter(function(f){return String(f.label).trim()});
+  try{FX=await api('/api/fields',{method:'POST',body:FXE});toast('欄位已儲存');var cur={};FX.forEach(function(f){var el=$('x-'+f.k);if(el)cur[f.k]=f.type==='check'?(el.checked?'是':''):el.value});
+    renderFx(Object.assign({},(EDIT&&EDIT.ex)||{},cur));render();$('fxm').classList.add('hide')}catch(x){toast(x.message,4000)}}
+/* 下載 §84-1 約定書（陳軒朋 12/09，照勞動局 (民)勞勞資13-(民)附件一 格式）：Word 檔。
+   範本可在「編輯約定書範本」自己改：{姓名} 這種大括號會換成表單上的資料（內建：姓名、員編、身分證、地址、電話、案場、到職日；自訂欄位用欄位名稱），沒填的留空白線。一行開頭「# 」是標題。 */
+var TPL841_DEF="# 約定書\n立約定書人洪英特勤保全股份有限公司（以下稱甲方）與勞工{姓名}（以下稱乙方）經雙方同意就勞動基準法第84條之1規定事項排除同法第30條、第32條、第36條、第37條、第49條限制；約定下列條款以資共同遵循。\n一、職稱：保全人員\n　　行政院勞工委員會（現改制勞動部）87年7月27日勞動2字第032743號公告保全業：\n　　□保全人員　□電腦管制中心監控人員　□保全業經理級以上人員。\n二、工作項目：\n　　駐衛保全及其相關處所防盜、防火、防災等之安全防護。\n三、工作權責及工作性質：\n　　1. 應接受甲方之指揮監督與調度。\n　　2. 應遵守工作規則所定之規定。\n　　3. 應確實履行甲方所賦予之前述工作項目。\n四、工作時間：\n　　1. 乙方每日正常工時為{正常工時}小時（註：每日不得超過10小時），連同延長工時，1日不得超過12小時。\n　　2. 乙方繼續工作4小時，至少應有30分鐘休息，但實行輪班制或其工作有連續性或緊急性者，則另行調配休息時間。休息時間1小時由勞資雙方明定於勞動契約書中，不予計算工時。\n　　3. 每月正常工時不得超過240小時。\n　　4. 全月總工時（包含正常工時、延長工時、勞動基準法第37條國定假日、第38條特別休假出勤之時數）不得超過288小時。\n　　5. 乙方為配合甲方公務需要，同意於正常工時外延長工作時間。\n五、例假及休假：\n　　1. 乙方每7日中至少應有1日之休息，作為例假。經由彈性約定，得於2週內安排乙方2日之休息，作為例假（非因勞動基準法第40條所列天災、事變或突發事件等法定原因，縱經勞工同意，亦不得使其在該例假日工作），雇主不得使勞工連續工作超過12日；乙方同意甲方以排班方式將例假日及國定假日排訂於輪值表中。\n　　2. 乙方為配合甲方公務需要，在不影響個人健康及福祉之前提下，同意於輪值表排定之例假日以外之國定假日出勤。\n　　3. 乙方於輪值表排定之國定假日（含內政部所定應放假之紀念日、節日、勞動節及其他中央主管機關指定應放假之日）出勤者，工資加倍發給，惟不宜國定假日全部改採工作加發工資。\n六、女性夜間工作：\n　　乙方為配合甲方需要，願意於夜間午後10時至翌晨6時工作（妊娠及哺乳期間除外）。甲方應提供必要之安全衛生設施，如無大眾運輸工具可資運用時，應提供交通工具或安排女工宿舍。\n七、本案報核人員業經確認，無醫師建議須調整或縮短工作時間及更換工作內容，且無領取勞工保險職業病腦心血管疾病給付等情況。\n八、本約定書一式3份，由甲、乙雙方各收執1份，並送新北市政府核備。\n九、本約定書自新北市政府核備日起生效，但乙方經甲方改派其他工作項目後，本約定書自動失效。\n\n立約定書人\n　　甲　方：洪英特勤保全股份有限公司（蓋事業單位全銜章）\n　　代表人：鍾鼎昌（姓名蓋章）\n　　地　址：新北市汐止區新台五路1段75號18樓\n\n　　乙　方：{姓名}（簽名蓋章）\n　　地　址：{地址}\n　　身分證統一編號（外籍護照號碼）：{身分證}\n\n中華民國　　{年}　　年　　{月}　　月　　{日}　　日";
+var TPL841='';
+function tplVals(){var g=function(k){var el=$('f-'+k);return el?el.value.trim():''};
+  var v={'姓名':g('name'),'員編':$('f-no').value.trim(),'身分證':g('idno'),'地址':g('addr'),'電話':g('phone'),'案場':g('site'),'到職日':g('start'),'生日':g('birth'),'Email':g('email')};
+  FX.forEach(function(f){var el=$('x-'+f.k);v[f.label]=el?(f.type==='check'?(el.checked?'是':''):el.value.trim()):''});return v}
+function dl841(){var V=tplVals(),t=TPL841||TPL841_DEF;
+  var fill=function(line){return esc(line).replace(/\{([^{}]{1,40})\}/g,function(m,k){var x=V[k];return x?'<u>&nbsp;'+esc(x)+'&nbsp;</u>':'<span style="display:inline-block;min-width:'+(/^[年月日]$/.test(k)?2:6)+'em;border-bottom:1px solid #000">&nbsp;</span>'})};
+  var body=t.split('\n').map(function(l){if(/^#\s/.test(l))return '<h1>'+fill(l.replace(/^#\s+/,''))+'</h1>';if(!l.trim())return '<p>&nbsp;</p>';return '<p>'+fill(l)+'</p>'}).join('');
+  var h='<html xmlns:o="urn:schemas-microsoft-com:office:office" xmlns:w="urn:schemas-microsoft-com:office:word"><head><meta charset="utf-8"><title>約定書</title>'+
+  '<style>@page{size:A4;margin:2cm 2.2cm}body{font-family:"標楷體","DFKai-SB","Microsoft JhengHei",serif;font-size:12pt;line-height:1.8}h1{text-align:center;font-size:16pt;margin:0 0 12pt}p{margin:2pt 0}</style></head><body>'+body+'</body></html>';
+  var nm=V['姓名'],no=V['員編'];dl('84-1約定書_'+(nm||'空白')+(no?'_'+no:'')+'.doc','﻿'+h,'application/msword')}
+async function loadTpl(){try{var r=await api('/api/tpl841');TPL841=r.text||''}catch(x){}}
+function toggleTpl(){var b=$('tplbox');b.classList.toggle('hide');if(!b.classList.contains('hide')){$('tpltext').value=TPL841||TPL841_DEF;
+  $('tplkeys').textContent='可用欄位：{姓名} {員編} {身分證} {地址} {電話} {案場} {到職日} {正常工時} {年} {月} {日}'+FX.map(function(f){return ' {'+f.label+'}'}).join('')+'（沒有對應資料的會留空白線）'}}
+async function saveTpl(){var t=$('tpltext').value;try{await api('/api/tpl841',{method:'POST',body:{text:t===TPL841_DEF?'':t}});TPL841=t===TPL841_DEF?'':t;toast('約定書範本已儲存');$('tplbox').classList.add('hide')}catch(x){toast(x.message,4000)}}
 function newEmp(){EDIT=null;fillForm({});location.hash='#new';route()}
 function openEmp(id){EDIT=EMPS.find(function(e){return e.id===id});fillForm(EDIT);location.hash='#new';route()}
 function cancelEdit(){EDIT=null;location.hash='#list'}
 function idOk(s){var m='ABCDEFGHJKLMNPQRSTUVXYWZIO';s=String(s).toUpperCase();if(!/^[A-Z][12]\d{8}$/.test(s))return false;var n=m.indexOf(s[0])+10;var t=Math.floor(n/10)+(n%10)*9;var w=[8,7,6,5,4,3,2,1,1];for(var i=0;i<9;i++)t+=(+s[i+1])*w[i];return t%10===0}
 async function save(thenUpload){var e={};FL.forEach(function(f){e[f[0]]=$('f-'+f[0]).value.trim()});if(EDIT)e.id=EDIT.id;
+  var ex=Object.assign({},(EDIT&&EDIT.ex)||{});FX.forEach(function(f){var el=$('x-'+f.k);if(el)ex[f.k]=f.type==='check'?(el.checked?'是':''):el.value.trim()});e.extra=ex;
   if(!e.name)return toast('請填姓名');
   var ap=(EDIT&&EDIT.no)?'':$('f-nomode').value;if(ap)e.autoNo=ap;
   if(!(EDIT&&EDIT.no)&&!ap)return toast('請先選職務類別，系統自動出編');
@@ -516,11 +598,11 @@ function parseCSV(t){var rows=[],r=[],c='',q=false;t=t.replace(/^﻿/,'');
   if(c||r.length){r.push(c);rows.push(r)}
   rows=rows.filter(function(x){return x.join('').trim()});
   var order=['no','name','idno','birth','phone','email','addr','start','site','salary','ins','bank','status'];
-  var map={};FL.forEach(function(f){map[f[1]]=f[0];map[f[0]]=f[0]});
+  var map={};FL.forEach(function(f){map[f[1]]=f[0];map[f[0]]=f[0]});FX.forEach(function(f){map[f.label]='x:'+f.k});
   var h=rows[0]||[],hasH=h.some(function(k){return map[String(k).replace(/^\d+\.\s*/,'').trim()]});
   var keys=hasH?h.map(function(k){return map[String(k).replace(/^\d+\.\s*/,'').trim()]}):order;
   if(hasH)rows.shift();
-  return rows.map(function(x){var o={};keys.forEach(function(k,i){if(k)o[k]=x[i]});return o})}
+  return rows.map(function(x){var o={extra:{}};keys.forEach(function(k,i){if(!k)return;if(k.indexOf('x:')===0)o.extra[k.slice(2)]=x[i];else o[k]=x[i]});return o})}
 async function importText(t){t=(t||'').trim();if(!t)return toast('沒有內容');var body;
   try{body=t[0]==='{'||t[0]==='['?JSON.parse(t):{emps:parseCSV(t)}}catch(e){return toast('格式看不懂：'+e.message,5000)}
   try{toast('匯入中…',20000);var r=await api('/api/import',{method:'POST',body:body});toast('匯入完成：新增 '+r.added+'、更新 '+r.updated+(r.files?'、檔案 '+r.files:''),5000);load()}catch(x){toast(x.message,5000)}}
@@ -536,7 +618,7 @@ function today(){var d=new Date();return d.getFullYear()+String(d.getMonth()+1).
 async function exportFull(){try{toast('匯出中…',20000);var d=await api('/api/export?files=1');dl('人事後台備份_'+today()+'.json',JSON.stringify(d,null,1),'application/json');toast('已匯出')}catch(x){toast(x.message)}}
 function exportCSV(){var cols=FL.filter(function(f){return f[0]!=='memo'});
   var q=function(v){v=String(v==null?'':v);return /[",\n]/.test(v)?'"'+v.replace(/"/g,'""')+'"':v};
-  var t='﻿'+cols.map(function(f){return f[1]}).join(',')+'\n'+sortE(EMPS.slice()).map(function(e){return cols.map(function(f){return q(e[f[0]])}).join(',')}).join('\n');
+  var t='﻿'+cols.map(function(f){return f[1]}).concat(FX.map(function(f){return f.label})).join(',')+'\n'+sortE(EMPS.slice()).map(function(e){return cols.map(function(f){return q(e[f[0]])}).concat(FX.map(function(f){return q((e.ex||{})[f.k])})).join(',')}).join('\n');
   dl('人事資料_'+today()+'.csv',t,'text/csv')}
 function readB64(file){return new Promise(function(ok,no){var r=new FileReader();r.onload=function(){ok(String(r.result).split(',')[1]||'')};r.onerror=no;r.readAsDataURL(file)})}
 async function upload(fs){if(!fs||!fs.length)return;var emp=$('uemp').value;if(!emp)return toast('請先選擇員工');
