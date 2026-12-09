@@ -182,9 +182,12 @@ export default {
         return j({ text: R.text, list: R.list, next });
       }
       if (p === '/api/fields' && m === 'GET') return j(await getFields(db));
-      /* 84-1 約定書範本（空白＝用預設，照勞動局附件一） */
-      if (p === '/api/tpl841' && m === 'GET') { const r = await db.prepare("SELECT v FROM hr_auth WHERE k = 'tpl841'").first(); return j({ text: r && r.v || '' }); }
-      if (p === '/api/tpl841' && m === 'POST') { const b = await req.json(); await db.prepare("INSERT OR REPLACE INTO hr_auth (k, v) VALUES ('tpl841', ?)").bind(String(b.text || '').slice(0, 50000)).run(); return j({ ok: true }); }
+      /* 文件範本（陳軒朋 12/09）：84-1 約定書、保全業法第十條同意書…，可自己新增、修改；存 hr_auth k='tpls'（[{id,name,text}]），空的就用預設 */
+      if (p === '/api/tpls' && m === 'GET') { const r = await db.prepare("SELECT v FROM hr_auth WHERE k = 'tpls'").first(); let L = null; try { L = r && r.v ? JSON.parse(r.v) : null; } catch (x) { } return j({ list: L }); }
+      if (p === '/api/tpls' && m === 'POST') {
+        const b = await req.json(); const L = (Array.isArray(b) ? b : []).filter((t) => t && String(t.name || '').trim()).map((t) => ({ id: String(t.id || rid()).slice(0, 40), name: String(t.name).trim().slice(0, 60), text: String(t.text || '').slice(0, 60000) }));
+        await db.prepare("INSERT OR REPLACE INTO hr_auth (k, v) VALUES ('tpls', ?)").bind(JSON.stringify(L)).run(); return j({ list: L });
+      }
       if (p === '/api/fields' && m === 'POST') {
         const b = await req.json(); const seen = new Set(); const out = [];
         for (const f of (Array.isArray(b) ? b : [])) {
@@ -429,10 +432,11 @@ td.addr{min-width:200px}td.wide{min-width:150px}
       <div class="acts" style="margin-top:8px"><button onclick="fxAdd()">＋ 新增欄位</button><button class="pri" onclick="fxSave()">儲存欄位</button></div>
     </div>
     <div id="tplbox" class="hide" style="margin-top:14px;border:1px solid var(--line);padding:12px">
-      <div class="mu" style="margin-bottom:6px">84-1 約定書範本（照勞動局附件一格式）。可以直接改字、加條文；大括號 {欄位名稱} 會換成這個人的資料，沒填就留空白線給同仁手寫。一行開頭「# 」是標題。</div>
+      <div class="bar" style="margin-bottom:6px"><select id="tplsel2" onchange="tplPick()"></select><input id="tplname" placeholder="範本名稱" style="flex:1;min-width:160px"><button onclick="tplNew()">＋ 新增範本</button><button class="dan" onclick="tplDel()">刪除這個範本</button></div>
+      <div class="mu" style="margin-bottom:6px">寫法：一行開頭「# 」大標題、「## 」粗體小標、「* 」小字註記；「|姓名|身分證|」一行是一列表格（連續幾行成一張表，第一行粗體）；「[框:正面][框:反面]」是證件黏貼框。大括號 {欄位名稱} 換成這個人的資料，沒填留空白線。</div>
       <div class="mu" id="tplkeys" style="margin-bottom:6px"></div>
       <textarea id="tpltext" rows="18" style="width:100%"></textarea>
-      <div class="acts" style="margin-top:8px"><button class="pri" onclick="saveTpl()">儲存範本</button><button onclick="$('tpltext').value=TPL841_DEF">還原預設</button><button onclick="dl841()">用目前資料下載</button></div>
+      <div class="acts" style="margin-top:8px"><button class="pri" onclick="saveTpl()">儲存範本</button><button onclick="tplReset()">還原預設範本</button><button onclick="tplSync();dlDoc()">用目前資料下載</button></div>
     </div>
     <div id="rulebox" class="hide" style="margin-top:14px;border:1px solid var(--line);padding:12px">
       <div class="mu" style="margin-bottom:6px">跟打卡系統同一套規則（要改請到打卡系統後台「出勤月結 → 其他規則」的員編規則）。新號從 600 起、各字首各自往下編，不會跟打卡系統、人易名冊、人事後台已用的號碼重複。</div>
@@ -442,8 +446,8 @@ td.addr{min-width:200px}td.wide{min-width:150px}
       <button class="pri" onclick="save(false)">儲存</button>
       <button onclick="save(true)">儲存並上傳</button>
       <button onclick="cancelEdit()">取消</button>
-      <button onclick="dl841()">下載 84-1 約定書</button>
-      <button onclick="toggleTpl()">編輯約定書範本</button>
+      <select id="tplsel" title="文件範本"></select><button onclick="dlDoc()">下載文件</button>
+      <button onclick="toggleTpl()">編輯文件範本</button>
       <a class="btn pri" href="https://cloud.nueip.com/account_management" target="_blank">NUEIP 建帳號 ↗</a>
       <button class="dan hide" id="delbtn" onclick="del()" style="margin-left:auto">刪除</button>
     </div>
@@ -472,7 +476,7 @@ function showLogin(msg){$('app').classList.add('hide');$('login').classList.remo
 async function chPass(){var n=prompt('新密碼（至少 8 個字）');if(!n)return;try{await api('/api/pass',{method:'POST',body:{new:n}});setPass(n);toast('密碼已更改')}catch(x){if(x.message!=='401')toast(x.message,5000)}}
 async function doLogin(){setPass($('pw').value);try{await api('/api/ping');$('login').classList.add('hide');$('app').classList.remove('hide');load()}catch(e){if(e.message!=='401')$('lerr').textContent=e.message}}
 $('pw').addEventListener('keydown',function(e){if(e.key==='Enter')doLogin()});
-async function load(){try{FX=await api('/api/fields');loadTpl();EMPS=await api('/api/emps');EMPS.forEach(function(e){try{e.ex=JSON.parse(e.extra||'{}')}catch(x){e.ex={}}});FILES=await api('/api/files');render();renderFiles();route()}catch(e){if(e.message!=='401')toast(e.message,5000)}}
+async function load(){try{FX=await api('/api/fields');loadTpls();EMPS=await api('/api/emps');EMPS.forEach(function(e){try{e.ex=JSON.parse(e.extra||'{}')}catch(x){e.ex={}}});FILES=await api('/api/files');render();renderFiles();route()}catch(e){if(e.message!=='401')toast(e.message,5000)}}
 function mask(k,v){if(!$('mask').checked||!v)return v;
   if(k==='idno')return v.slice(0,3)+'****'+v.slice(-3);
   if(k==='phone')return v.slice(0,4)+'***'+v.slice(-3);
@@ -560,23 +564,43 @@ function fxDel(i){if(!confirm('刪除欄位「'+(FXE[i].label||'未命名')+'」
 async function fxSave(){FXE=FXE.filter(function(f){return String(f.label).trim()});
   try{FX=await api('/api/fields',{method:'POST',body:FXE});toast('欄位已儲存');var cur={};FX.forEach(function(f){var el=$('x-'+f.k);if(el)cur[f.k]=f.type==='check'?(el.checked?'是':''):el.value});
     renderFx(Object.assign({},(EDIT&&EDIT.ex)||{},cur));render();$('fxm').classList.add('hide')}catch(x){toast(x.message,4000)}}
-/* 下載 §84-1 約定書（陳軒朋 12/09，照勞動局 (民)勞勞資13-(民)附件一 格式）：Word 檔。
-   範本可在「編輯約定書範本」自己改：{姓名} 這種大括號會換成表單上的資料（內建：姓名、員編、身分證、地址、電話、案場、到職日；自訂欄位用欄位名稱），沒填的留空白線。一行開頭「# 」是標題。 */
-var TPL841_DEF="# 約定書\n立約定書人洪英特勤保全股份有限公司（以下稱甲方）與勞工{姓名}（以下稱乙方）經雙方同意就勞動基準法第84條之1規定事項排除同法第30條、第32條、第36條、第37條、第49條限制；約定下列條款以資共同遵循。\n一、職稱：保全人員\n　　行政院勞工委員會（現改制勞動部）87年7月27日勞動2字第032743號公告保全業：\n　　□保全人員　□電腦管制中心監控人員　□保全業經理級以上人員。\n二、工作項目：\n　　駐衛保全及其相關處所防盜、防火、防災等之安全防護。\n三、工作權責及工作性質：\n　　1. 應接受甲方之指揮監督與調度。\n　　2. 應遵守工作規則所定之規定。\n　　3. 應確實履行甲方所賦予之前述工作項目。\n四、工作時間：\n　　1. 乙方每日正常工時為{正常工時}小時（註：每日不得超過10小時），連同延長工時，1日不得超過12小時。\n　　2. 乙方繼續工作4小時，至少應有30分鐘休息，但實行輪班制或其工作有連續性或緊急性者，則另行調配休息時間。休息時間1小時由勞資雙方明定於勞動契約書中，不予計算工時。\n　　3. 每月正常工時不得超過240小時。\n　　4. 全月總工時（包含正常工時、延長工時、勞動基準法第37條國定假日、第38條特別休假出勤之時數）不得超過288小時。\n　　5. 乙方為配合甲方公務需要，同意於正常工時外延長工作時間。\n五、例假及休假：\n　　1. 乙方每7日中至少應有1日之休息，作為例假。經由彈性約定，得於2週內安排乙方2日之休息，作為例假（非因勞動基準法第40條所列天災、事變或突發事件等法定原因，縱經勞工同意，亦不得使其在該例假日工作），雇主不得使勞工連續工作超過12日；乙方同意甲方以排班方式將例假日及國定假日排訂於輪值表中。\n　　2. 乙方為配合甲方公務需要，在不影響個人健康及福祉之前提下，同意於輪值表排定之例假日以外之國定假日出勤。\n　　3. 乙方於輪值表排定之國定假日（含內政部所定應放假之紀念日、節日、勞動節及其他中央主管機關指定應放假之日）出勤者，工資加倍發給，惟不宜國定假日全部改採工作加發工資。\n六、女性夜間工作：\n　　乙方為配合甲方需要，願意於夜間午後10時至翌晨6時工作（妊娠及哺乳期間除外）。甲方應提供必要之安全衛生設施，如無大眾運輸工具可資運用時，應提供交通工具或安排女工宿舍。\n七、本案報核人員業經確認，無醫師建議須調整或縮短工作時間及更換工作內容，且無領取勞工保險職業病腦心血管疾病給付等情況。\n八、本約定書一式3份，由甲、乙雙方各收執1份，並送新北市政府核備。\n九、本約定書自新北市政府核備日起生效，但乙方經甲方改派其他工作項目後，本約定書自動失效。\n\n立約定書人\n　　甲　方：洪英特勤保全股份有限公司（蓋事業單位全銜章）\n　　代表人：鍾鼎昌（姓名蓋章）\n　　地　址：新北市汐止區新台五路1段75號18樓\n\n　　乙　方：{姓名}（簽名蓋章）\n　　地　址：{地址}\n　　身分證統一編號（外籍護照號碼）：{身分證}\n\n中華民國　　{年}　　年　　{月}　　月　　{日}　　日";
-var TPL841='';
+/* 文件範本下載（陳軒朋 12/09）：預設兩份──84-1 約定書（勞動局 (民)勞勞資13-(民)附件一）、保全業法第十條同意書（查詢刑案紀錄）；
+   可自己新增、修改，存 hr_auth k='tpls'。下載成 Word 檔，{欄位名稱} 帶入表單資料（內建＋自訂欄位），沒填留空白線。 */
+var TPL_DEF=[{id:'t841',name:'84-1 約定書',text:"# 約定書\n立約定書人洪英特勤保全股份有限公司（以下稱甲方）與勞工{姓名}（以下稱乙方）經雙方同意就勞動基準法第84條之1規定事項排除同法第30條、第32條、第36條、第37條、第49條限制；約定下列條款以資共同遵循。\n一、職稱：保全人員\n　　行政院勞工委員會（現改制勞動部）87年7月27日勞動2字第032743號公告保全業：\n　　□保全人員　□電腦管制中心監控人員　□保全業經理級以上人員。\n二、工作項目：\n　　駐衛保全及其相關處所防盜、防火、防災等之安全防護。\n三、工作權責及工作性質：\n　　1. 應接受甲方之指揮監督與調度。\n　　2. 應遵守工作規則所定之規定。\n　　3. 應確實履行甲方所賦予之前述工作項目。\n四、工作時間：\n　　1. 乙方每日正常工時為{正常工時}小時（註：每日不得超過10小時），連同延長工時，1日不得超過12小時。\n　　2. 乙方繼續工作4小時，至少應有30分鐘休息，但實行輪班制或其工作有連續性或緊急性者，則另行調配休息時間。休息時間1小時由勞資雙方明定於勞動契約書中，不予計算工時。\n　　3. 每月正常工時不得超過240小時。\n　　4. 全月總工時（包含正常工時、延長工時、勞動基準法第37條國定假日、第38條特別休假出勤之時數）不得超過288小時。\n　　5. 乙方為配合甲方公務需要，同意於正常工時外延長工作時間。\n五、例假及休假：\n　　1. 乙方每7日中至少應有1日之休息，作為例假。經由彈性約定，得於2週內安排乙方2日之休息，作為例假（非因勞動基準法第40條所列天災、事變或突發事件等法定原因，縱經勞工同意，亦不得使其在該例假日工作），雇主不得使勞工連續工作超過12日；乙方同意甲方以排班方式將例假日及國定假日排訂於輪值表中。\n　　2. 乙方為配合甲方公務需要，在不影響個人健康及福祉之前提下，同意於輪值表排定之例假日以外之國定假日出勤。\n　　3. 乙方於輪值表排定之國定假日（含內政部所定應放假之紀念日、節日、勞動節及其他中央主管機關指定應放假之日）出勤者，工資加倍發給，惟不宜國定假日全部改採工作加發工資。\n六、女性夜間工作：\n　　乙方為配合甲方需要，願意於夜間午後10時至翌晨6時工作（妊娠及哺乳期間除外）。甲方應提供必要之安全衛生設施，如無大眾運輸工具可資運用時，應提供交通工具或安排女工宿舍。\n七、本案報核人員業經確認，無醫師建議須調整或縮短工作時間及更換工作內容，且無領取勞工保險職業病腦心血管疾病給付等情況。\n八、本約定書一式3份，由甲、乙雙方各收執1份，並送新北市政府核備。\n九、本約定書自新北市政府核備日起生效，但乙方經甲方改派其他工作項目後，本約定書自動失效。\n\n立約定書人\n　　甲　方：洪英特勤保全股份有限公司（蓋事業單位全銜章）\n　　代表人：鍾鼎昌（姓名蓋章）\n　　地　址：新北市汐止區新台五路1段75號18樓\n\n　　乙　方：{姓名}（簽名蓋章）\n　　地　址：{地址}\n　　身分證統一編號（外籍護照號碼）：{身分證}\n\n中華民國　　{年}　　年　　{月}　　月　　{日}　　日"},{id:'t10',name:'保全業法第十條同意書（查詢刑案紀錄）',text:"# 同　意　書\n本人{姓名}擬受僱洪英特勤保全股份有限公司之保全人員，依保全業法第十條規定：「保全業應置保全人員，執行保全業務，並於僱用前檢附名冊，送請當地主管機關審查合格後僱用之。必要時，得先行僱用之；但應立即報請當地主管機關查核。」須送請當地主管機關審查合格後方得僱用，茲同意警察機關查詢本人所有刑案紀錄資料，並願負一切法律責任。恐口說無憑，特立此同意書。\n## 同意人\n|姓名|出生年月日|身分證字號|聯絡電話|簽章|立書日期|\n|{姓名}|{生日民國}|{身分證}|{電話}| |{立書日期}|\n* ＊本表不敷使用者，請自行加印使用。　　＊同意人必須親自簽名或蓋章。\n# 證件影本黏貼處\n[框:身分證正面][框:身分證反面]\n[框:第二證件正面][框:第二證件反面]"}];
+var TPLS=JSON.parse(JSON.stringify(TPL_DEF)),TPLE=null,TPLI=0;
+function roc(d){var m=String(d||'').match(/^(\d{4})-(\d{2})-(\d{2})$/);return m?(+m[1]-1911)+'/'+(+m[2])+'/'+(+m[3]):''}
 function tplVals(){var g=function(k){var el=$('f-'+k);return el?el.value.trim():''};
-  var v={'姓名':g('name'),'員編':$('f-no').value.trim(),'身分證':g('idno'),'地址':g('addr'),'電話':g('phone'),'案場':g('site'),'到職日':g('start'),'生日':g('birth'),'Email':g('email')};
+  var v={'姓名':g('name'),'員編':$('f-no').value.trim(),'身分證':g('idno'),'地址':g('addr'),'電話':g('phone'),'案場':g('site'),'到職日':g('start'),'到職日民國':roc(g('start')),'生日':g('birth'),'生日民國':roc(g('birth')),'Email':g('email')};
   FX.forEach(function(f){var el=$('x-'+f.k);v[f.label]=el?(f.type==='check'?(el.checked?'是':''):el.value.trim()):''});return v}
-function dl841(){var V=tplVals(),t=TPL841||TPL841_DEF;
+function renderDoc(t,V){
   var fill=function(line){return esc(line).replace(/\{([^{}]{1,40})\}/g,function(m,k){var x=V[k];return x?'<u>&nbsp;'+esc(x)+'&nbsp;</u>':'<span style="display:inline-block;min-width:'+(/^[年月日]$/.test(k)?2:6)+'em;border-bottom:1px solid #000">&nbsp;</span>'})};
-  var body=t.split('\n').map(function(l){if(/^#\s/.test(l))return '<h1>'+fill(l.replace(/^#\s+/,''))+'</h1>';if(!l.trim())return '<p>&nbsp;</p>';return '<p>'+fill(l)+'</p>'}).join('');
-  var h='<html xmlns:o="urn:schemas-microsoft-com:office:office" xmlns:w="urn:schemas-microsoft-com:office:word"><head><meta charset="utf-8"><title>約定書</title>'+
-  '<style>@page{size:A4;margin:2cm 2.2cm}body{font-family:"標楷體","DFKai-SB","Microsoft JhengHei",serif;font-size:12pt;line-height:1.8}h1{text-align:center;font-size:16pt;margin:0 0 12pt}p{margin:2pt 0}</style></head><body>'+body+'</body></html>';
-  var nm=V['姓名'],no=V['員編'];dl('84-1約定書_'+(nm||'空白')+(no?'_'+no:'')+'.doc','﻿'+h,'application/msword')}
-async function loadTpl(){try{var r=await api('/api/tpl841');TPL841=r.text||''}catch(x){}}
-function toggleTpl(){var b=$('tplbox');b.classList.toggle('hide');if(!b.classList.contains('hide')){$('tpltext').value=TPL841||TPL841_DEF;
-  $('tplkeys').textContent='可用欄位：{姓名} {員編} {身分證} {地址} {電話} {案場} {到職日} {正常工時} {年} {月} {日}'+FX.map(function(f){return ' {'+f.label+'}'}).join('')+'（沒有對應資料的會留空白線）'}}
-async function saveTpl(){var t=$('tpltext').value;try{await api('/api/tpl841',{method:'POST',body:{text:t===TPL841_DEF?'':t}});TPL841=t===TPL841_DEF?'':t;toast('約定書範本已儲存');$('tplbox').classList.add('hide')}catch(x){toast(x.message,4000)}}
+  var cell=function(c){return fill(c).replace(/<u>&nbsp;(.*?)&nbsp;<\/u>/g,'$1').replace(/<span style="display:inline-block[^>]*>&nbsp;<\/span>/g,'&nbsp;')};
+  var out=[],rows=[];
+  var flush=function(){if(!rows.length)return;out.push('<table class="t">'+rows.map(function(r,i){return '<tr>'+r.map(function(c){return '<td style="'+(i?'height:1.4cm':'font-weight:bold;text-align:center')+'">'+cell(c)+'</td>'}).join('')+'</tr>'}).join('')+'</table>');rows=[]};
+  t.split('\n').forEach(function(l){
+    if(/^\|.*\|\s*$/.test(l)){rows.push(l.trim().slice(1,-1).split('|'));return}flush();
+    if(/^#\s/.test(l))return out.push('<h1>'+fill(l.replace(/^#\s+/,''))+'</h1>');
+    if(/^##\s/.test(l))return out.push('<p><b>'+fill(l.replace(/^##\s+/,''))+'</b></p>');
+    if(/^\*\s/.test(l))return out.push('<p style="font-size:10pt">'+fill(l.replace(/^\*\s+/,''))+'</p>');
+    var bx=l.match(/\[框:[^\]]*\]/g);if(bx&&l.replace(/\[框:[^\]]*\]/g,'').trim()==='')return out.push('<table class="b"><tr>'+bx.map(function(b){return '<td>'+esc(b.slice(3,-1))+'</td>'}).join('')+'</tr></table>');
+    out.push(l.trim()?'<p>'+fill(l)+'</p>':'<p>&nbsp;</p>')});flush();
+  return '<html xmlns:o="urn:schemas-microsoft-com:office:office" xmlns:w="urn:schemas-microsoft-com:office:word"><head><meta charset="utf-8"><title>文件</title>'+
+  '<style>@page{size:A4;margin:2cm 2.2cm}body{font-family:"標楷體","DFKai-SB","Microsoft JhengHei",serif;font-size:12pt;line-height:1.8}h1{text-align:center;font-size:16pt;margin:10pt 0}p{margin:2pt 0}table.t{border-collapse:collapse;width:100%;margin:4pt 0}table.t td{border:1px solid #000;padding:4pt;vertical-align:middle;text-align:center}table.b{border-collapse:separate;border-spacing:10pt;width:100%}table.b td{border:1px dashed #000;height:5.2cm;width:50%;text-align:center;vertical-align:middle;color:#555}</style></head><body>'+out.join('')+'</body></html>'}
+function tplOpts(){var h=TPLS.map(function(t,i){return '<option value="'+i+'">'+esc(t.name)+'</option>'}).join('');var a=$('tplsel'),cur=a.value;a.innerHTML=h;if(cur&&TPLS[+cur])a.value=cur}
+async function loadTpls(){try{var r=await api('/api/tpls');if(r.list&&r.list.length)TPLS=r.list;else TPLS=JSON.parse(JSON.stringify(TPL_DEF))}catch(x){}tplOpts()}
+function dlDoc(){var t=TPLS[+$('tplsel').value||0];if(!t)return toast('沒有文件範本');var V=tplVals();
+  dl(t.name.replace(/[\\/:*?"<>|（）()]/g,'')+'_'+(V['姓名']||'空白')+(V['員編']?'_'+V['員編']:'')+'.doc','﻿'+renderDoc(t.text,V),'application/msword')}
+function toggleTpl(){var b=$('tplbox');b.classList.toggle('hide');if(b.classList.contains('hide'))return;TPLE=JSON.parse(JSON.stringify(TPLS));TPLI=+$('tplsel').value||0;tplShow();
+  $('tplkeys').textContent='可用欄位：{姓名} {員編} {身分證} {地址} {電話} {案場} {到職日} {到職日民國} {生日} {生日民國} {正常工時} {立書日期} {年} {月} {日}'+FX.map(function(f){return ' {'+f.label+'}'}).join('')+'（沒有對應資料的留空白線）'}
+function tplShow(){$('tplsel2').innerHTML=TPLE.map(function(t,i){return '<option value="'+i+'">'+esc(t.name||'未命名')+'</option>'}).join('');$('tplsel2').value=TPLI;var t=TPLE[TPLI]||{name:'',text:''};$('tplname').value=t.name;$('tpltext').value=t.text}
+function tplSync(){if(!TPLE)return;var t=TPLE[TPLI];if(t){t.name=$('tplname').value.trim();t.text=$('tpltext').value}}
+function tplPick(){tplSync();TPLI=+$('tplsel2').value;tplShow()}
+function tplNew(){tplSync();TPLE.push({id:'u'+Date.now().toString(36),name:'新範本',text:'# 標題\n本人{姓名}……'});TPLI=TPLE.length-1;tplShow();$('tplname').focus()}
+function tplDel(){if(!TPLE.length||!confirm('刪除範本「'+(TPLE[TPLI].name||'')+'」？'))return;TPLE.splice(TPLI,1);TPLI=0;if(!TPLE.length)TPLE.push({id:'u'+Date.now().toString(36),name:'新範本',text:''});tplShow()}
+function tplReset(){var t=TPLE[TPLI],d=TPL_DEF.find(function(x){return x.id===(t&&t.id)});if(!d){if(!confirm('這是你自己新增的範本，沒有預設內容。要把兩份預設範本加回來嗎？'))return;TPL_DEF.forEach(function(x){if(!TPLE.some(function(y){return y.id===x.id}))TPLE.push(JSON.parse(JSON.stringify(x)))});tplShow();return}
+  $('tplname').value=d.name;$('tpltext').value=d.text}
+async function saveTpl(){tplSync();if(TPLE.some(function(t){return !t.name}))return toast('範本名稱不能空白');
+  try{var r=await api('/api/tpls',{method:'POST',body:TPLE});TPLS=r.list&&r.list.length?r.list:JSON.parse(JSON.stringify(TPL_DEF));tplOpts();$('tplsel').value=Math.min(TPLI,TPLS.length-1);toast('範本已儲存');$('tplbox').classList.add('hide')}catch(x){toast(x.message,4000)}}
 function newEmp(){EDIT=null;fillForm({});location.hash='#new';route()}
 function openEmp(id){EDIT=EMPS.find(function(e){return e.id===id});fillForm(EDIT);location.hash='#new';route()}
 function cancelEdit(){EDIT=null;location.hash='#list'}
