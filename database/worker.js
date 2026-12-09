@@ -12,9 +12,36 @@ async function init(db) {
   await db.batch([
     db.prepare(`CREATE TABLE IF NOT EXISTS emps (id TEXT PRIMARY KEY, no TEXT, name TEXT, idno TEXT, birth TEXT, phone TEXT, email TEXT, addr TEXT, start TEXT, site TEXT, salary TEXT, ins TEXT, bank TEXT, status TEXT, memo TEXT, updated_at TEXT)`),
     db.prepare(`CREATE TABLE IF NOT EXISTS files (id TEXT PRIMARY KEY, emp TEXT, type TEXT, name TEXT, size INTEGER, mime TEXT, at TEXT, chunks INTEGER)`),
-    db.prepare(`CREATE TABLE IF NOT EXISTS file_chunks (file_id TEXT, idx INTEGER, data TEXT, PRIMARY KEY (file_id, idx))`)
+    db.prepare(`CREATE TABLE IF NOT EXISTS file_chunks (file_id TEXT, idx INTEGER, data TEXT, PRIMARY KEY (file_id, idx))`),
+    db.prepare(`CREATE TABLE IF NOT EXISTS no_seq (prefix TEXT PRIMARY KEY, last INTEGER, updated_at TEXT)`),
+    db.prepare(`CREATE TABLE IF NOT EXISTS hr_auth (k TEXT PRIMARY KEY, v TEXT)`)
   ]);
   ready = true;
+}
+
+/* 員編規則（陳軒朋 12/09「建立帳號可選自動出編」）：跟打卡系統同一套字首規則、同一個號碼計數 no_seq（打卡系統綁成 NOS），兩邊不會撞號。
+   規則存在 hr_auth（k='no_rules'），頁面上「編號規則」可改；一行一條「字首=職稱關鍵字（| 分隔）」。新號從 600 起、各字首各自往下編。 */
+const NO_RULES_DEF = 'ccx=秘書|財秘|行秘\ncct=總幹事|社區經理\nw=機動\nt=夜班|安管\nq=總公司|內勤|協理|幹部|經理|副理|襄理|行政|督導|會計|人資|助理|專員|主任|處長|副總|課長|組長|主管\nx=日班|保全|管理員|特勤|警衛|門禁';
+function parseRules(t) {
+  return String(t || '').split(/\n+/).map((l) => l.split('=')).filter((a) => a.length === 2 && /^[a-z]{1,4}$/i.test(a[0].trim()) && a[1].trim()).map((a) => ({ p: a[0].trim().toLowerCase(), kw: a[1].trim() }));
+}
+async function noRules(db) {
+  const r = await db.prepare("SELECT v FROM hr_auth WHERE k = 'no_rules'").first();
+  const t = r && r.v ? r.v : NO_RULES_DEF;
+  return { text: t, list: parseRules(t) };
+}
+async function noHigh(db, p) {
+  let hi = 599;
+  const s = await db.prepare('SELECT last FROM no_seq WHERE prefix = ?').bind(p).first();
+  if (s) hi = Math.max(hi, +s.last || 0);
+  for (const r of (await db.prepare('SELECT no FROM emps WHERE lower(no) LIKE ?').bind(p + '%').all()).results) {
+    const m = String(r.no || '').trim().toLowerCase().match(/^([a-z]+)(\d+)$/);
+    if (m && m[1] === p && +m[2] < 5000) hi = Math.max(hi, +m[2]);
+  }
+  return hi;
+}
+async function bumpSeq(db, p, n, why) {
+  await db.prepare('INSERT INTO no_seq (prefix, last, updated_at) VALUES (?, ?, ?) ON CONFLICT(prefix) DO UPDATE SET last = MAX(last, excluded.last), updated_at = excluded.updated_at').bind(p, n, new Date(Date.now() + 8 * 3600e3).toISOString().slice(0, 10) + ' ' + why).run();
 }
 
 const j = (o, s = 200) => new Response(JSON.stringify(o), { status: s, headers: { 'content-type': 'application/json; charset=utf-8', 'cache-control': 'no-store' } });
@@ -119,10 +146,37 @@ export default {
         const cnt = {}; fc.results.forEach(x => cnt[x.emp] = x.n);
         return j(r.results.map(x => ({ ...x, files: cnt[x.id] || 0 })));
       }
+      if (p === '/api/norules' && m === 'GET') {
+        const R = await noRules(db); const next = {};
+        for (const r of R.list) next[r.p] = r.p + ((await noHigh(db, r.p)) + 1);
+        return j({ text: R.text, def: NO_RULES_DEF, list: R.list, next });
+      }
+      if (p === '/api/norules' && m === 'POST') {
+        const b = await req.json(); const t = String(b.text || '').trim();
+        const L = parseRules(t);
+        if (!L.length) return j({ error: '規則格式不對：一行一條，例如 q=總公司|內勤' }, 400);
+        for (const r of L) { try { new RegExp(r.kw); } catch (x) { return j({ error: '關鍵字格式不對：' + r.p }, 400); } }
+        await db.prepare("INSERT OR REPLACE INTO hr_auth (k, v) VALUES ('no_rules', ?)").bind(L.map((r) => r.p + '=' + r.kw).join('\n')).run();
+        return j({ ok: true });
+      }
       if (p === '/api/emps' && m === 'POST') {
         const b = await req.json();
         const e = clean(b);
         if (!e.name) return j({ error: '姓名必填' }, 400);
+        /* 自動出編：照字首取下一號（no_seq 與已用號碼取最大＋1），寫回 no_seq */
+        const ap = String(b.autoNo || '').trim().toLowerCase();
+        if (!e.no && ap) {
+          if (!(await noRules(db)).list.some((r) => r.p === ap)) return j({ error: '沒有這個字首的編號規則：' + ap }, 400);
+          const n = (await noHigh(db, ap)) + 1;
+          e.no = ap + n;
+          await bumpSeq(db, ap, n, '人事後台自動出編');
+        }
+        if (e.no) {
+          const d = await db.prepare('SELECT name FROM emps WHERE lower(no)=lower(?) AND id<>?').bind(e.no, b.id || '').first();
+          if (d) return j({ error: '員編 ' + e.no + ' 已經是 ' + d.name + ' 在用' }, 409);
+          const mm2 = e.no.toLowerCase().match(/^([a-z]+)(\d+)$/);
+          if (mm2 && +mm2[2] >= 600 && +mm2[2] < 5000) await bumpSeq(db, mm2[1], +mm2[2], '人事後台手動員編');
+        }
         if (e.idno) {
           const d = await db.prepare('SELECT id,name FROM emps WHERE idno=? AND id<>?').bind(e.idno, b.id || '').first();
           if (d) return j({ error: '身分證已存在：' + d.name }, 409);
@@ -316,7 +370,8 @@ td.addr{min-width:200px}td.wide{min-width:150px}
   <section id="v-new" class="hide"><div class="card">
     <h2 id="ftitle">建立帳號</h2>
     <div class="form">
-      <div><label>員編 <span class="req">*</span></label><input id="f-no"></div>
+      <div class="s2"><label>員編 <span class="req">*</span> <a href="javascript:void 0" onclick="toggleRules()" style="color:var(--ac);font-weight:400;margin-left:6px">編號規則</a></label>
+        <div style="display:flex;gap:8px"><select id="f-nomode" onchange="noMode()" style="width:auto;flex:none;max-width:60%"><option value="">手動輸入</option></select><input id="f-no" style="flex:1;min-width:0"></div></div>
       <div><label>姓名 <span class="req">*</span></label><input id="f-name"></div>
       <div><label>身分證</label><input id="f-idno"></div>
       <div><label>生日</label><input id="f-birth" type="date"></div>
@@ -329,8 +384,12 @@ td.addr{min-width:200px}td.wide{min-width:150px}
       <div><label>投保</label><input id="f-ins"></div>
       <div><label>銀行</label><input id="f-bank"></div>
       <div><label>狀態</label><select id="f-status"><option>在職</option><option>未到職</option><option>離職</option></select></div>
-      <div></div>
       <div class="full"><label>備註</label><input id="f-memo"></div>
+    </div>
+    <div id="rulebox" class="hide" style="margin-top:14px;border:1px solid var(--line);padding:12px">
+      <div class="mu" style="margin-bottom:6px">編號規則：一行一條「字首=職稱關鍵字」，關鍵字用 | 分隔。新號從 600 起、各字首各自往下編；跟打卡系統共用號碼計數，不會撞號。</div>
+      <textarea id="rtext" rows="7" style="width:100%;font-family:monospace"></textarea>
+      <div class="acts" style="margin-top:8px"><button class="pri" onclick="saveRules()">儲存規則</button><button onclick="$('rtext').value=NORULE.def">還原預設</button><span class="mu" id="rnext"></span></div>
     </div>
     <div class="acts">
       <button class="pri" onclick="save(false)">儲存</button>
@@ -409,16 +468,31 @@ function fillForm(e){
     if(k==='birth'||k==='start')el.type=(!v||/^\d{4}-\d{2}-\d{2}$/.test(v))?'date':'text';
     el.value=v});
   $('delbtn').classList.toggle('hide',!e.id);
+  $('f-nomode').value='';$('f-nomode').disabled=!!(e.id&&e.no);noMode();
+  if(!e.id||!e.no)loadNoRules();
 }
+/* 員編：可選手動輸入或自動出編（照字首取下一號，儲存時才真正給號） */
+var NORULE={text:'',def:'',list:[],next:{}};
+async function loadNoRules(){try{NORULE=await api('/api/norules');var cur=$('f-nomode').value;
+  $('f-nomode').innerHTML='<option value="">手動輸入</option>'+NORULE.list.map(function(r){var k=r.kw.split('|').slice(0,3).join('、')+(r.kw.split('|').length>3?'…':'');
+    return '<option value="'+esc(r.p)+'">自動出編 '+esc(r.p)+'（'+esc(k)+'）</option>'}).join('');
+  $('f-nomode').value=cur;noMode();$('rtext').value=NORULE.text;
+  $('rnext').textContent='下一號：'+Object.keys(NORULE.next).map(function(p){return NORULE.next[p]}).join('、')}catch(x){}}
+function noMode(){var p=$('f-nomode').value,el=$('f-no');
+  if(p){el.value='';el.disabled=true;el.placeholder='預計 '+(NORULE.next[p]||p+'…')+'（儲存時給號）'}
+  else{el.disabled=false;el.placeholder=''}}
+function toggleRules(){$('rulebox').classList.toggle('hide');if(!NORULE.text)loadNoRules()}
+async function saveRules(){try{await api('/api/norules',{method:'POST',body:{text:$('rtext').value}});toast('編號規則已儲存');loadNoRules()}catch(x){toast(x.message,4000)}}
 function newEmp(){EDIT=null;fillForm({});location.hash='#new';route()}
 function openEmp(id){EDIT=EMPS.find(function(e){return e.id===id});fillForm(EDIT);location.hash='#new';route()}
 function cancelEdit(){EDIT=null;location.hash='#list'}
 function idOk(s){var m='ABCDEFGHJKLMNPQRSTUVXYWZIO';s=String(s).toUpperCase();if(!/^[A-Z][12]\d{8}$/.test(s))return false;var n=m.indexOf(s[0])+10;var t=Math.floor(n/10)+(n%10)*9;var w=[8,7,6,5,4,3,2,1,1];for(var i=0;i<9;i++)t+=(+s[i+1])*w[i];return t%10===0}
 async function save(thenUpload){var e={};FL.forEach(function(f){e[f[0]]=$('f-'+f[0]).value.trim()});if(EDIT)e.id=EDIT.id;
   if(!e.name)return toast('請填姓名');
-  if(!EDIT&&!e.no)return toast('請填員編');
+  var ap=$('f-nomode').value;if(ap&&!e.no)e.autoNo=ap;
+  if(!EDIT&&!e.no&&!ap)return toast('請填員編，或選「自動出編」');
   if(e.idno&&!idOk(e.idno)&&!confirm('身分證檢查碼不通過，仍要儲存嗎？'))return;
-  try{var r=await api('/api/emps',{method:'POST',body:e});toast('已儲存');EDIT=null;await load();
+  try{var r=await api('/api/emps',{method:'POST',body:e});toast(ap&&r.no?'已儲存，員編 '+r.no:'已儲存',ap?5000:2500);EDIT=null;await load();
     if(thenUpload){location.hash='#upload';$('uemp').value=r.id}else location.hash='#list'}catch(x){toast(x.message,4000)}}
 async function del(){if(!EDIT||!confirm('確定刪除「'+EDIT.name+'」？這個人的檔案也會一起刪除，無法復原。'))return;
   try{await api('/api/emps/'+encodeURIComponent(EDIT.id),{method:'DELETE'});toast('已刪除');EDIT=null;location.hash='#list';load()}catch(x){toast(x.message)}}
