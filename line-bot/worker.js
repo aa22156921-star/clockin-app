@@ -89,10 +89,15 @@ async function handle(ev, env) {
   } else if (m.type === 'text') {
     const t = (m.text || '').trim();
     if (!t || NOT_REPORT.test(t) || !KW.test(t)) return;
+    // 長篇公告（5 行以上，例：盤點、提醒）不是報班（陳軒朋 12/10：自己的群組訊息被當成報班）
+    if (t.split(/\n/).filter((x) => x.trim()).length >= 5) { await log(DB, 'skip_long', who.name + '｜' + t.slice(0, 60)); return; }
     place = (t.match(/(?:到|至|在|前往|抵達)([^，,。\s]{2,20})/) || [])[1] || '未說明';
     note = t;
   } else return;
   if (!who.emp_no) { await log(DB, 'unmapped', who.name + '｜' + (note || '').slice(0, 80)); return; }
+  // 內勤（打卡系統後台「其他規則 → 內勤是哪幾位」rules_cfg.officeNos）在群組講的話是交辦、公告，不收成報班（陳軒朋 12/10）
+  if (m.type === 'text') { let off = 'Q052,Q094,Q109,Q103'; try { const r = await DB.prepare("SELECT v FROM settings WHERE k = 'rules_cfg'").first(); const c = r && r.v ? JSON.parse(r.v) : {}; if (c.officeNos != null) off = String(c.officeNos); } catch (e) {}
+    if (off.toUpperCase().split(/[,，\s]+/).filter(Boolean).includes(String(who.emp_no).toUpperCase())) { await log(DB, 'skip_office', who.name + '｜' + (note || '').slice(0, 60)); return; } }
   const emp = await DB.prepare("SELECT id FROM employees WHERE active=1 AND emp_no=? ORDER BY (bound_at IS NULL), id LIMIT 1").bind(who.emp_no).first();
   if (!emp) { await log(DB, 'no_employee', who.emp_no + ' ' + who.name); return; }
   const dup = await DB.prepare("SELECT 1 FROM reports WHERE emp_id=? AND type='LINE報班' AND ms/60000=?/60000").bind(emp.id, ms).first();
