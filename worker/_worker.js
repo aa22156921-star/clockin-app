@@ -2091,6 +2091,14 @@ var ADMIN_HTML = `<!DOCTYPE html>
 
     <!-- \u7D50\u7B97\u7CFB\u7D71 -->
     <section class="sec" id="s-pay">
+      <div class="card"><div class="row"><b style="font-size:16px">薪資總表（出具前檢視）</b><label>月份<input type="month" id="shMonth"></label><button class="primary" id="shRun">全部計算</button><button id="shXls">下載 Excel</button><button id="shPrint">列印（含簽核欄）</button><input id="shQ" placeholder="查詢：案場或姓名" size="14"><label style="flex-direction:row;gap:4px"><input type="checkbox" id="shOnly"> 只看要注意的</label><span class="muted" id="shMsg"></span></div>
+        <p class="muted" style="margin:6px 0">步驟：① 下面「薪資級距」確認每人的薪資結構（可修改）→ ② 按「全部計算」→ ③ 列印給幹部主管、總管理處、財務比對簽核 → ④ 確認後交出納。應領＝出勤規則試算（保全照天數、物業／內勤／幹部月薪扣缺曠與事假、日薪的人＝日薪 × 出勤天數），再扣勞保、健保、勞退自提。加班費、代金、借支、法扣等每月不同的項目不在裡面，請在紙本上加減。系統只出表，不會自動發薪。</p>
+        <div class="stats" id="shSum"></div>
+        <div class="scroll" id="shBox" style="display:none"><table><thead><tr><th>案場</th><th>姓名</th><th>員編</th><th>類別</th><th>月薪／日薪</th><th>出勤</th><th>請假</th><th>缺曠</th><th>扣款</th><th>應領</th><th>投保級距</th><th>勞保</th><th>健保</th><th>勞退自提</th><th>實發</th><th>銀行／分行</th><th>帳號</th><th>說明</th></tr></thead><tbody id="shBody"></tbody></table></div>
+        <details style="margin-top:10px"><summary style="cursor:pointer;font-weight:700">勞健保級距表（可編輯）</summary>
+          <div class="row" style="margin-top:8px"><label>類別<select id="igKind"><option>勞保</option><option>健保</option><option>勞退</option></select></label><label>年度<input id="igYear" size="5" inputmode="numeric"></label><button id="igLoad">載入</button><button class="sm" id="igAdd">＋新增一列</button><span class="muted" id="igMsg">自付＝員工每月自付額；修改都會留操作紀錄。</span></div>
+          <div class="scroll" style="max-height:360px"><table><thead><tr><th>投保級距</th><th>員工自付</th><th>公司負擔</th><th></th></tr></thead><tbody id="igBody"></tbody></table></div></details>
+      </div>
       <div class="card"><div class="row"><b style="font-size:16px">試算到今日</b><button class="primary" id="ptLoad">計算</button><button id="ptXlsx">匯出 Excel</button><select id="ptBu"><option value="">全部部處</option></select><select id="ptRole"><option value="">全部類別</option></select><input id="ptQ" placeholder="查詢：案場或姓名" size="14"><span class="muted" id="ptSum"></span></div>
         <p class="muted" style="margin:6px 0">依本月 1 日到今天<b>實際出勤天數</b>（打卡系統或人易有上班卡的天數）計算。內勤、幹部＝月薪 ÷ 30 × 出勤天數（不分大小月，跟出勤月結扣薪一致）。保全＝38,200 ÷ 20 × 本月出勤班數（最多 20 班，打卡系統或人易有上班卡的天數）；超過 20 班的部分按約定日額＝（本薪 − 38,200）÷ 4，本薪取人事資料或最近一期薪資草稿，日額可逐人修改。勞健保依級距扣整月自付額（級距取最近一期核算名冊，沒有就用人員資料填的投保薪資）。可選部處、類別（保全／物業／內勤／督導·幹部）只算那一群。沒有打卡的人沒有出勤天數，不列入、沒有薪資。只是試算，不會寫入薪資。</p>
         <div id="ptGrp" style="display:none;margin:8px 0"></div><div class="scroll" id="ptBox" style="display:none"><table><thead><tr><th>類別（計薪）</th><th>部／案場</th><th>姓名</th><th>員編</th><th>月薪（來源）</th><th>出勤天數</th><th>超過 20 班</th><th>日薪／超過的日額</th><th>試算到今日</th><th>勞保級距</th><th>勞保自付</th><th>健保自付</th><th>勞退自提</th><th>扣勞健保後</th><th>算式</th></tr></thead><tbody id="ptRows"></tbody></table></div></div>
@@ -3461,6 +3469,37 @@ var ADMIN_HTML = `<!DOCTYPE html>
   };
   $('pyTabLv').onclick = function () { pyView('lv'); }; $('pyTabCa').onclick = function () { pyView('ca'); };
   $('pyLoad').onclick = pyLoadAll;
+  /* 薪資總表（出具前檢視，陳軒朋 12/10） */
+  var SH = [], SH_MO = '';
+  $('shMonth').value = today().slice(0, 7);
+  function shWarn(r) { var w = []; if (r.gross == null) w.push('沒有薪資資料'); if (r.insNote) w.push(r.insNote); if (r.self) w.push('月薪是本人填寫（待確認）'); if (r.absent) w.push('缺曠 ' + r.absent + ' 天'); if (r.noout) w.push('缺下班卡 ' + r.noout); if (!r.account && r.gross != null) w.push('沒有帳號資料'); if (r.gross != null && !r.worked) w.push('本月沒有出勤'); return w; }
+  function shList() { var q = $('shQ').value.trim(), on = $('shOnly').checked; return SH.filter(function (r) { return (!q || (r.name + r.dept + r.emp_no).indexOf(q) >= 0) && (!on || shWarn(r).length); }); }
+  function shDraw() { var tb = $('shBody'); tb.innerHTML = ''; var L = shList(), g = 0, n = 0, lb = 0, hl = 0, miss = 0;
+    L.forEach(function (r) { var tr = el('tr'), R = function (v) { var c = td(tr, v == null ? '—' : pyMoney(v)); c.style.textAlign = 'right'; return c; };
+      td(tr, r.dept); td(tr, r.name); td(tr, r.emp_no); td(tr, r.cat); R(r.month != null ? r.month : r.daily).title = r.src; td(tr, String(r.worked)); td(tr, r.leave ? String(r.leave) : ''); td(tr, r.absent ? String(r.absent) : ''); R(r.ded || null); R(r.gross).style.fontWeight = '600'; R(r.grade || null); R(r.labor || null); R(r.health || null); R(r.pension || null); R(r.net).style.fontWeight = '700';
+      td(tr, [r.bank, r.branch].filter(Boolean).join(' ')); td(tr, r.account); var w = shWarn(r), c = td(tr, (w.length ? '⚠️ ' + w.join('、') + '｜' : '') + r.how); c.style.fontSize = '12px'; if (w.length) c.style.color = '#b45309';
+      if (r.gross != null) { g += r.gross; n += r.net; lb += r.labor; hl += r.health; } else miss++; tb.appendChild(tr); });
+    $('shBox').style.display = SH.length ? '' : 'none';
+    $('shSum').innerHTML = ''; [['人數', L.length], ['應領合計', pyMoney(g)], ['勞保自付', pyMoney(lb)], ['健保自付', pyMoney(hl)], ['實發合計', pyMoney(n)], ['沒有薪資資料', miss]].forEach(function (x) { var d = el('div', x[0]); d.prepend(el('b', String(x[1]))); $('shSum').appendChild(d); }); }
+  $('shRun').onclick = function () { var mo = $('shMonth').value; if (!mo) return; SH = []; SH_MO = mo; $('shRun').disabled = true; var go = function (off) { msg('shMsg', '計算中… ' + off + ' 人'); api('/pay-sheet?month=' + mo + '&offset=' + off + '&limit=25').then(function (d) { SH = SH.concat(d.rows); if (d.next != null) return go(d.next); SH.sort(function (a, b) { return String(a.dept || '～').localeCompare(String(b.dept || '～')) || a.name.localeCompare(b.name); }); shDraw(); msg('shMsg', '完成：' + SH.length + ' 人（' + mo + '）', 'ok'); $('shRun').disabled = false; }).catch(function (x) { $('shRun').disabled = false; shDraw(); err('shMsg')(x); }); }; go(0); };
+  $('shQ').oninput = shDraw; $('shOnly').onchange = shDraw;
+  var SH_H = ['案場', '姓名', '員編', '類別', '月薪', '日薪', '出勤天數', '請假', '缺曠', '扣款', '應領', '投保級距', '勞保自付', '健保自付', '勞退自提', '實發', '銀行', '分行', '帳號', '注意事項', '算式'];
+  function shAoa() { return shList().map(function (r) { return [r.dept, r.name, r.emp_no, r.cat, r.month, r.daily, r.worked, r.leave || '', r.absent || '', r.ded || '', r.gross, r.grade || '', r.labor || '', r.health || '', r.pension || '', r.net, r.bank, r.branch, r.account, shWarn(r).join('、'), r.how].map(function (v) { return v == null ? '' : v; }); }); }
+  $('shXls').onclick = function () { if (!SH.length) return alert('請先按「全部計算」'); loadXLSX().then(function () { var ws = XLSX.utils.aoa_to_sheet([SH_H].concat(shAoa())); ws['!cols'] = SH_H.map(function (h) { return { wch: h === '算式' || h === '注意事項' ? 36 : h === '帳號' || h === '案場' ? 18 : 10 }; }); var wb = XLSX.utils.book_new(); XLSX.utils.book_append_sheet(wb, ws, '薪資總表'); XLSX.writeFile(wb, '薪資總表_' + SH_MO + '_出具前檢視.xlsx'); }); };
+  $('shPrint').onclick = function () { if (!SH.length) return alert('請先按「全部計算」'); var L = shList(), esc = function (v) { return String(v == null ? '' : v).replace(/&/g, '&amp;').replace(/</g, '&lt;'); }, m = function (v) { return v == null || v === '' || v === 0 ? '' : Number(v).toLocaleString(); };
+    var H = ['案場', '姓名', '員編', '類別', '月薪／日薪', '出勤', '請假', '缺曠', '扣款', '應領', '勞保', '健保', '勞退', '實發', '銀行／帳號', '注意', '核對 ✓'], g = 0, n = 0;
+    var body = L.map(function (r, i) { if (r.gross != null) { g += r.gross; n += r.net; } return '<tr><td>' + esc(r.dept) + '</td><td>' + esc(r.name) + '</td><td>' + esc(r.emp_no) + '</td><td>' + esc(r.cat) + '</td><td class="r">' + m(r.month != null ? r.month : r.daily) + (r.month == null && r.daily ? '／日' : '') + '</td><td class="r">' + r.worked + '</td><td class="r">' + (r.leave || '') + '</td><td class="r">' + (r.absent || '') + '</td><td class="r">' + m(r.ded) + '</td><td class="r b">' + (r.gross == null ? '—' : m(r.gross) || '0') + '</td><td class="r">' + m(r.labor) + '</td><td class="r">' + m(r.health) + '</td><td class="r">' + m(r.pension) + '</td><td class="r b">' + (r.net == null ? '—' : m(r.net) || '0') + '</td><td>' + esc([r.bank, r.branch, r.account].filter(Boolean).join(' ')) + '</td><td class="s">' + esc(shWarn(r).join('、')) + '</td><td></td></tr>'; }).join('');
+    var w = window.open('', '_blank'); if (!w) return alert('瀏覽器擋住了新視窗，請允許彈出視窗');
+    w.document.write('<!doctype html><meta charset="utf-8"><title>薪資總表 ' + SH_MO + '</title><style>body{font-family:"Noto Sans TC","Microsoft JhengHei",sans-serif;font-size:10px;margin:12px}h1{font-size:16px;margin:0 0 4px}table{border-collapse:collapse;width:100%}th,td{border:1px solid #444;padding:2px 4px;vertical-align:top}th{background:#eee}.r{text-align:right;white-space:nowrap}.b{font-weight:700}.s{font-size:9px}.sign td{height:56px;width:25%;vertical-align:top;font-size:11px}thead{display:table-header-group}tr{page-break-inside:avoid}@page{size:A4 landscape;margin:8mm}</style>'
+      + '<h1>洪英特勤保全股份有限公司　薪資總表（出具前檢視）　' + SH_MO.replace('-', ' 年 ') + ' 月</h1><div>製表時間：' + new Date().toLocaleString('zh-TW', { timeZone: 'Asia/Taipei' }) + '｜人數 ' + L.length + '｜應領合計 ' + g.toLocaleString() + '｜實發合計 ' + n.toLocaleString() + '｜加班費、代金、借支、法扣等不在表內，請於核對時加減。系統試算僅供檢視，以簽核後金額為準。</div>'
+      + '<table style="margin-top:6px"><thead><tr>' + H.map(function (h) { return '<th>' + h + '</th>'; }).join('') + '</tr></thead><tbody>' + body + '</tbody></table>'
+      + '<table class="sign" style="margin-top:14px"><tr><td>製表</td><td>幹部主管</td><td>總管理處</td><td>財務</td></tr></table>'); w.document.close(); setTimeout(function () { w.print(); }, 400); };
+  function igLoad() { api('/ins-grade?kind=' + encodeURIComponent($('igKind').value) + ($('igYear').value ? '&year=' + $('igYear').value : '')).then(function (d) { $('igYear').value = d.year; var tb = $('igBody'); tb.innerHTML = ''; d.rows.forEach(function (r) { igRow(r); }); msg('igMsg', d.kind + ' ' + d.year + '：' + d.rows.length + ' 列' + (d.years.length ? '（有資料的年度：' + d.years.join('、') + '）' : ''), 'ok'); }).catch(err('igMsg')); }
+  function igRow(r, top) { var tr = el('tr'), ips = ['salary', 'emp_amt', 'er_amt'].map(function (k) { var ip = el('input'); ip.size = 8; ip.inputMode = 'numeric'; ip.value = r && r[k] != null ? r[k] : ''; td(tr, ip); return ip; }), c = el('span'), sv = el('button', '儲存', 'sm'), dl = el('button', '刪除', 'sm'), old = r ? r.salary : null;
+    sv.onclick = function () { if (ips[0].value.trim() === '' || !isFinite(+ips[0].value)) return alert('投保級距要填數字'); api('/ins-grade/save', { kind: $('igKind').value, year: +$('igYear').value, old: old, salary: +ips[0].value, emp_amt: ips[1].value.trim(), er_amt: ips[2].value.trim() }).then(function () { old = +ips[0].value; msg('igMsg', '已儲存 ' + old, 'ok'); }).catch(err('igMsg')); };
+    dl.onclick = function () { if (old == null) return tr.remove(); if (!confirm('確定刪除級距 ' + old + '？')) return; api('/ins-grade/save', { kind: $('igKind').value, year: +$('igYear').value, old: old, del: 1 }).then(function () { tr.remove(); msg('igMsg', '已刪除 ' + old, 'ok'); }).catch(err('igMsg')); };
+    c.appendChild(sv); c.appendChild(document.createTextNode(' ')); c.appendChild(dl); td(tr, c); if (top) $('igBody').insertBefore(tr, $('igBody').firstChild); else $('igBody').appendChild(tr); }
+  $('igLoad').onclick = igLoad; $('igKind').onchange = igLoad; $('igAdd').onclick = function () { if (!$('igYear').value) return alert('先按「載入」'); igRow(null, true); };
   /* 薪資結構後台可修改（陳軒朋 12/10「日薪 月薪 本薪 變成後台能修改 編輯 已有的資訊」） */
   var PS_F = [['name', '姓名', 8, 't'], ['dept', '部門／案場', 12, 't'], ['title', '職稱', 10, 't'], ['status', '狀態', 6, 't'], ['base', '本薪(月)', 7], ['daily', '日薪', 6], ['duty', '職務加給', 6], ['full_att', '全勤', 6], ['perf', '績效／專案', 6], ['other', '伙食／其他', 6], ['total', '月薪結構合計', 7], ['grade', '勞保投保級距', 7], ['days', '上班日數', 4], ['net', '實領', 7], ['bank', '銀行', 10, 't'], ['branch', '分行', 10, 't'], ['account', '帳號', 16, 't'], ['note', '備註', 30, 't']], PS_ID = 0;
   function psOpen(r) { PS_ID = r ? r.id : 0; $('psTitle').textContent = (r ? '修改：' + r.name : '新增人員') + '（' + PY_SEL.lv + '）'; var box = $('psFields'); box.innerHTML = '';
@@ -11322,6 +11361,69 @@ async function adminRoutes(req, env, url, p, M, DB, b) {
       rows.push({ id: e.id, name: e.name, emp_no: e.emp_no || "", site: ((R.sites || []).find((x) => x.id === e.site_id) || {}).name || "", cat: u.cat, need: u.need, worked: u.worked, ok: u.cat === '不列計' ? null : (u.ok || 0), leave: u.leave || 0, absent: u.absent || 0, early: u.early || 0, earlyMin: u.earlyMin || 0, noout: u.noout || 0, pay: pay ? pay.month : null, paySrc: pay ? pay.src : "", ded, flags: u.flags || {}, note: u.note || "" });
     }
     return json({ month: mo, total: all.length, offset: off, next: off + lim < all.length ? off + lim : null, rows, div });
+  }
+  if (p === "/pay-sheet" && M === "GET") {
+    /* 薪資總表（出具前檢視，陳軒朋 12/10「全部計算 → 印出來給幹部主管、總管理、財務比對 → 出納」）：
+       應領＝個人出勤統計同一套試算（dutySummary＋dutyPayTrial；純日薪的人＝日薪 × 出勤天數），再扣勞保、健保、勞退自提；帶銀行帳號。只產出給人檢視的表，不自動發薪 */
+    const mo = /^\d{4}-\d{2}$/.test(url.searchParams.get("month") || "") ? url.searchParams.get("month") : twDate(Date.now()).slice(0, 7);
+    const off = Math.max(0, +url.searchParams.get("offset") || 0), lim = Math.min(40, Math.max(1, +url.searchParams.get("limit") || 25));
+    const all = (await DB.prepare("SELECT id, name, emp_no, site_id, nueip_uid, supervisor, active FROM employees WHERE active = 1 ORDER BY id").all()).results;
+    const R = await dutyRules(DB), rows = [];
+    const IG = {};
+    try { for (const x of (await DB.prepare("SELECT kind, salary, emp_amt, er_amt FROM ins_grade WHERE year = (SELECT MAX(year) FROM ins_grade WHERE year <= ?) ORDER BY kind, salary").bind(+mo.slice(0, 4)).all()).results) (IG[x.kind] = IG[x.kind] || []).push(x); } catch (e) {}
+    const look = (k, s0, col) => { const T = IG[k] || []; if (!T.length || !s0) return null; const h = T.find((x) => x.salary > 0 && x.salary >= s0) || T[T.length - 1]; return { salary: h.salary, amt: h[col || "emp_amt"] }; };
+    for (const e of all.slice(off, off + lim)) {
+      let u = null; try { u = await dutySummary(env, e, mo, []); } catch (x) { u = { cat: "錯誤", note: String(x.message || x).slice(0, 80) }; }
+      if (!u) continue;
+      let pt = null; try { pt = await dutyPayTrial(env, e, u); } catch (x) {}
+      const nm = baseName(e.name);
+      const ps = await DB.prepare("SELECT period, dept, title, base, daily, total, grade, bank, branch, account, note FROM pay_struct WHERE name = ? ORDER BY period DESC LIMIT 1").bind(nm).first().catch(() => null);
+      const g = await DB.prepare("SELECT grade, health_grade, dependents, labor_x, health_x, health_fix, pension_self FROM pay_calc_member WHERE name = ? AND grade IS NOT NULL ORDER BY period DESC LIMIT 1").bind(nm).first().catch(() => null);
+      const pi = await DB.prepare("SELECT labor_ins, health_ins, site, title FROM profiles WHERE emp_id = ?").bind(e.id).first().catch(() => null);
+      const days = (u.worked || 0) + (u.paidLeaveDays || 0) + (u.halfDays || 0) / 2;
+      let gross = null, how = "", month = pt && !pt.none ? pt.month : null, src = pt && !pt.none ? pt.src : "";
+      const dailyOnly = ps && ps.daily > 0 && !(ps.base > 0) && !(ps.total > 0);
+      if (dailyOnly) { gross = Math.round(ps.daily * days); how = "日薪 " + ps.daily + " × " + days + " 天"; month = null; src = "薪資結構 " + ps.period + " 日薪"; }
+      else if (pt && !pt.none) { gross = pt.net; how = pt.guard ? (pt.days < pt.normDays ? pt.base + "÷" + pt.normDays + "×" + pt.days + " 天" : pt.base + "＋" + Math.min(pt.days - pt.normDays, pt.fullDays - pt.normDays) + "×" + pt.ext) : "月薪 " + pt.month + (pt.ded ? " − 扣款 " + pt.ded + "（曠職 " + pt.absAmt + "、事假 " + pt.unpaidAmt + "、病假半薪 " + pt.halfAmt + "、早退 " + pt.earlyAmt + "）" : ""); }
+      const psG = ps && ps.grade != null ? +ps.grade : null;
+      const grade = g && g.grade || (psG != null ? psG : null) || pi && +pi.labor_ins || null, hgrade = g && g.health_grade || pi && +pi.health_ins || grade;
+      let labor = 0, health = 0, pension = 0, insNote = "";
+      if (psG === 0 && !(g && g.grade)) insNote = "不加保（級距 0）";
+      else if (!grade) insNote = "缺投保級距";
+      else {
+        const L = g && g.labor_x ? { amt: 0 } : look("勞保", grade), dep = Math.min(3, Math.max(0, +(g && g.dependents) || 0));
+        const H = g && g.health_x ? { amt: 0 } : g && g.health_fix != null ? { amt: +g.health_fix } : look("健保", hgrade);
+        labor = L && L.amt || 0; health = H ? (g && (g.health_x || g.health_fix != null) ? H.amt : (H.amt || 0) * (1 + dep)) : 0;
+        const pv = +(g && g.pension_self) || 0; pension = pv > 0 ? (pv <= 6 ? Math.round(((look("勞退", grade, "er_amt") || {}).salary || grade) * pv / 100) : pv) : 0;
+        if (!IG["勞保"]) insNote = "沒有級距表";
+      }
+      rows.push({ id: e.id, name: e.name, emp_no: e.emp_no || "", cat: u.cat || "", dept: ps && ps.dept || pi && pi.site || ((R.sites || []).find((x) => x.id === e.site_id) || {}).name || "", title: ps && ps.title || pi && pi.title || "",
+        month, daily: ps && ps.daily || null, src, worked: u.worked || 0, leave: u.leave || 0, absent: u.absent || 0, noout: u.noout || 0, early: u.early || 0, ded: pt && !pt.none && !dailyOnly ? pt.ded : 0, gross, how,
+        grade: grade || 0, labor, health, pension, insNote, net: gross == null ? null : gross - labor - health - pension,
+        bank: ps && ps.bank || "", branch: ps && ps.branch || "", account: ps && ps.account || "", flags: Object.keys(u.flags || {}).length, self: !!(pt && pt.self) });
+    }
+    if (!off) await audit(env, "管理員", "計算薪資總表", mo);
+    return json({ month: mo, total: all.length, offset: off, next: off + lim < all.length ? off + lim : null, rows });
+  }
+  if (p === "/ins-grade" && M === "GET") {
+    /* 勞健保級距表後台可編輯（陳軒朋 12/10） */
+    const years = (await DB.prepare("SELECT DISTINCT year FROM ins_grade ORDER BY year DESC").all().catch(() => ({ results: [] }))).results.map((x) => x.year);
+    const y = +url.searchParams.get("year") || years[0] || +twDate(Date.now()).slice(0, 4), kind = url.searchParams.get("kind") || "勞保";
+    const rows = (await DB.prepare("SELECT kind, year, salary, emp_amt, er_amt FROM ins_grade WHERE year = ? AND kind = ? ORDER BY salary").bind(y, kind).all().catch(() => ({ results: [] }))).results;
+    return json({ years, year: y, kind, rows });
+  }
+  if (p === "/ins-grade/save" && M === "POST") {
+    const kind = String(b.kind || ""), y = +b.year, sal = Math.round(+b.salary), old = b.old == null || b.old === "" ? null : Math.round(+b.old);
+    if (!["勞保", "健保", "勞退"].includes(kind) || !(y >= 2020 && y <= 2100)) return json({ error: "類別或年度不對" }, 400);
+    if (b.del) { const o = await DB.prepare("SELECT * FROM ins_grade WHERE kind = ? AND year = ? AND salary = ?").bind(kind, y, old).first(); if (!o) return json({ error: "找不到這一列" }, 404);
+      await DB.prepare("DELETE FROM ins_grade WHERE kind = ? AND year = ? AND salary = ?").bind(kind, y, old).run(); await audit(env, "管理員", "刪除勞健保級距", kind + " " + y + "｜級距 " + old + "｜自付 " + o.emp_amt + "｜公司 " + o.er_amt); return json({ ok: true }); }
+    const ea = b.emp_amt === "" || b.emp_amt == null ? null : Math.round(+b.emp_amt), ra = b.er_amt === "" || b.er_amt == null ? null : Math.round(+b.er_amt);
+    if (!(sal >= 0 && sal < 1e6) || [ea, ra].some((x) => x != null && !(x >= 0 && x < 1e6))) return json({ error: "數字不對" }, 400);
+    const o = old != null ? await DB.prepare("SELECT * FROM ins_grade WHERE kind = ? AND year = ? AND salary = ?").bind(kind, y, old).first() : null;
+    if (o && old !== sal) await DB.prepare("DELETE FROM ins_grade WHERE kind = ? AND year = ? AND salary = ?").bind(kind, y, old).run();
+    await DB.prepare("INSERT INTO ins_grade (kind, year, salary, emp_amt, er_amt) VALUES (?, ?, ?, ?, ?) ON CONFLICT(kind, year, salary) DO UPDATE SET emp_amt = excluded.emp_amt, er_amt = excluded.er_amt").bind(kind, y, sal, ea, ra).run();
+    await audit(env, "管理員", o ? "修改勞健保級距" : "新增勞健保級距", kind + " " + y + "｜級距 " + (o ? o.salary + " → " : "") + sal + "｜自付 " + (o ? o.emp_amt + " → " : "") + ea + "｜公司 " + (o ? o.er_amt + " → " : "") + ra);
+    return json({ ok: true });
   }
   if (p === "/law-check" && M === "GET") {
     const mo = /^\d{4}-\d{2}$/.test(url.searchParams.get("month") || "") ? url.searchParams.get("month") : twDate(Date.now()).slice(0, 7);
