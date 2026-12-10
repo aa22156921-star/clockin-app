@@ -288,7 +288,7 @@ var EMPLOYEE_HTML = `<!DOCTYPE html>
     <div class="row2" id="hbFix"><button id="btnFix">\u88DC\u5361<small id="fixTag" style="display:none;font-size:12px;font-weight:normal;opacity:.8;margin-top:2px"></small></button><button id="btnLeave">\u8ACB\u5047</button></div>
     <div class="row2" id="hbCheck"><button id="btnCheck">\u7C3D\u5230<small style="display:block;font-size:12px;font-weight:normal;opacity:.75;margin-top:2px">\uFF08\u5916\u52D9\u53EF\u6253\u5361\u7D00\u9304\uFF09</small></button><button id="btnOt">\u52A0\u73ED<small style="display:block;font-size:12px;font-weight:normal;opacity:.75;margin-top:2px">\uFF08\u5047\u65E5\u652F\u63F4\uFF09</small></button></div>
     <div class="row2" id="hbOut"><button id="btnOut">\u5916\u51FA</button><button id="btnMine">\u6838\u51C6\u67E5\u8A62</button></div>
-    <div class="row2" id="hbAtt"><button id="btnAtt">\u6211\u7684\u51FA\u52E4\u7D00\u9304</button><button id="btnTrial" type="button">本月薪資試算<small style="display:block;font-size:12px;font-weight:normal;opacity:.75;margin-top:2px">（出勤天數・缺卡）</small></button></div>
+    <div class="row2" id="hbAtt"><button id="btnAtt">\u6211\u7684\u51FA\u52E4\u7D00\u9304<small id="attTag" style="display:none;font-size:12px;font-weight:normal;opacity:.8;margin-top:2px"></small></button><button id="btnTrial" type="button">本月薪資試算<small style="display:block;font-size:12px;font-weight:normal;opacity:.75;margin-top:2px">（出勤天數・缺卡）</small></button></div>
     <div class="row2" id="payRow"><button id="btnPay">\u85AA\u8CC7\u67E5\u8A62</button><button id="btnReport" class="main" style="color:#fff;visibility:hidden">\u5831\u73ED<small style="display:block;font-size:12px;font-weight:normal;opacity:.85;margin-top:2px">\uFF08\u8A18\u9304\u73FE\u5728\u4F4D\u7F6E\uFF09</small></button></div>
     <div class="row2" id="bossRow" style="display:none"><button id="btnBoss">\u90E8\u9580\u51FA\u52E4</button><button style="visibility:hidden" tabindex="-1" aria-hidden="true">\u3000</button></div>
     <div class="row2" id="msgRow"><button id="msgBtn" type="button">\u554F\u984C\u53CD\u6620<small style="display:block;font-size:12px;font-weight:normal;opacity:.75;margin-top:2px">\uFF08\u8A0A\u606F\u30FB\u56DE\u8986\uFF09</small><span id="msgDot" style="display:none;margin-left:5px;font-size:11px;color:#fff;background:var(--bad);border-radius:8px;padding:0 5px;vertical-align:top"></span></button><button id="btnBal">\u5047\u671F\u9918\u984D</button></div>
@@ -919,9 +919,19 @@ if (/\\bLine\\//i.test(navigator.userAgent) && location.search.indexOf('openExte
     if (!fx || fx.sup || !fx.active) { t.style.display = 'none'; return; }
     var left = Math.max(0, fx.limit - fx.used); t.style.display = 'block'; t.textContent = left ? '（本月剩 ' + left + ' 次）' : '（本月已用完）'; t.style.color = left ? '' : 'var(--bad, #b91c1c)';
   }
+  /* 我的出勤紀錄按鈕下方小字：本月出勤天數，有缺天、缺下班卡、早退就標 ⚠️（陳軒朋 12/10「下面新增 本月出勤天數」）；5 分鐘內不重抓 */
+  var attTagMs = 0;
+  function attTagShow() {
+    var t = $('attTag'); if (!t || Date.now() - attTagMs < 300e3) return; attTagMs = Date.now();
+    api('/api/my-attendance?month=' + new Date(now() + 8 * 3600e3).toISOString().slice(0, 7)).then(function (d) {
+      var u = d && d.duty; if (!u || u.cat === '\u4E0D\u5217\u8A08') { t.style.display = 'none'; return; }
+      var at = u.att != null ? u.att : u.worked + (u.leave || 0), bad = (u.absent || 0) + (u.noout || 0) + (u.early || 0);
+      t.style.display = 'block'; t.textContent = '\uFF08\u672C\u6708\u51FA\u52E4 ' + at + ' \u5929' + (bad ? '\u30FB\u26A0\uFE0F \u6709\u7570\u5E38' : '') + '\uFF09'; t.style.color = bad ? 'var(--bad, #b91c1c)' : '';
+    }).catch(function () { attTagMs = 0; });
+  }
   function loadMy() {
     api('/api/my').then(function (d) {
-      if (d.error) return; my = d; fixTagShow();
+      if (d.error) return; my = d; fixTagShow(); attTagShow();
       var sp = d.sup; $('supCard').style.display = sp && sp.show ? '' : 'none';
       if (sp && sp.show) {
         var sl = $('supList'); sl.innerHTML = ''; $('supN').textContent = '\uFF08\u9072\u5230\uFF0F\u7121\u5361 ' + sp.notices.length + '\u3001\u7533\u8ACB ' + sp.reqs.length + '\uFF09';
@@ -1614,7 +1624,7 @@ if (/\\bLine\\//i.test(navigator.userAgent) && location.search.indexOf('openExte
 <div id="news" role="status" aria-live="polite"></div>
 <script>
 (function () {
-  var NEWS = { id: "2026-12-10b", times: 3, lines: ["出勤規則說明（12/10 下午更新）", "補卡可以補到 12/1：補卡畫面點「更早」再選日期（12/7 以前的日子不算每月 3 次）", "物業（總幹事、秘書）一週上 5 天、休哪 2 天都可以；一天 9 小時，不限上班時段，前後合計差 30 分內（±15，最少 8 小時 30 分）", "平日休假不會直接算曠職，一週上不滿 5 天（含請假）才算"] };
+  var NEWS = { id: "2026-12-10c", times: 3, lines: ["出勤規則說明（12/10 下午更新）", "「我的出勤紀錄」按鈕下面會顯示本月出勤幾天；有缺天、缺下班卡會標 ⚠️，點「本月薪資試算」看是哪幾天", "補卡可以補到 12/1：補卡畫面點「更早」再選日期（12/7 以前的日子不算每月 3 次）", "物業（總幹事、秘書）一週上 5 天、休哪 2 天都可以；一天 9 小時，不限上班時段，前後合計差 30 分內（±15，最少 8 小時 30 分）", "平日休假不會直接算曠職，一週上不滿 5 天（含請假）才算"] };
   function get(k) { try { return localStorage.getItem(k); } catch (e) { return null; } }
   function set(k, v) { try { localStorage.setItem(k, v); } catch (e) {} }
   var seen = (get('news_seen') || '').split('|'), cnt = seen[0] === NEWS.id ? (+seen[1] || 0) : 0;
