@@ -2054,7 +2054,7 @@ var ADMIN_HTML = `<!DOCTYPE html>
         <p class="muted" style="margin:6px 0">原本寫死在程式裡的規則都在這裡改；改完按儲存，下一次計算就照新規則。工時、補休、夜間加班、報班、加退保、登入、人員資料的規則在各自頁面。</p>
         <div class="row"><label>遲到／早退：幾分鐘內只提醒<input type="number" id="rgWm" style="width:64px"></label><label>每月前幾次只提醒<input type="number" id="rgWt" style="width:64px"></label><label>從哪天開始算<input type="date" id="rgRf"></label></div>
         <div class="row"><label>補卡每月幾次<input type="number" id="rgFl" style="width:64px"></label><label>補卡次數從哪天的卡開始算<input type="date" id="rgFf"></label><label title="App 補卡除了最近 7 天，也可以補到這天（陳軒朋 12/10：可以補 1 號開始的）；空白＝只能補最近 7 天">補卡最早可以補到<input type="date" id="rgFb"></label></div>
-        <div class="row"><label>打卡後幾秒內不能改成另一種卡<input type="number" id="rgPl" style="width:70px"></label><label>請假（非整天）最小單位<input type="number" step="0.5" id="rgLu" style="width:60px"> 小時（1＝只能請整數小時，0＝不限）</label><label>出勤計算<select id="rgDo"><option value="1">只看出勤天數（有打卡就算一天，不算早退、不對照班表）</option><option value="0">照工時算早退、缺下班卡</option></select></label><label>保全出勤規範<select id="rgGc"><option value="1">檢查：做滿 12 小時、前後合計差 40 分內（±20）才符合，不符合標早退／缺下班卡（天數照算）</option><option value="0">不檢查</option></select></label><label>物業出勤規範<select id="rgPc"><option value="1">檢查：做滿 9 小時、前後合計差 30 分內（±15）才符合，不符合標早退／缺下班卡（只標出來）</option><option value="0">不檢查</option></select></label><label title="陳軒朋 12/10：目前內勤只有這幾位，其餘是長官、部門幹部（幹部規則未定）">內勤是哪幾位（員編，逗號分隔）<input id="rgOn" style="width:220px"></label><label>內勤出勤規範<select id="rgOc"><option value="1">檢查：照工時規則內勤的小時與緩衝，不符合標早退（只標出來，下班後當天就看得到）</option><option value="0">不檢查</option></select></label></div>
+        <div class="row"><label>打卡後幾秒內不能改成另一種卡<input type="number" id="rgPl" style="width:70px"></label><label>請假（非整天）最小單位<input type="number" step="0.5" id="rgLu" style="width:60px"> 小時（1＝只能請整數小時，0＝不限）</label><label>出勤計算<select id="rgDo"><option value="1">只看出勤天數（有打卡就算一天，不算早退、不對照班表）</option><option value="0">照工時算早退、缺下班卡</option></select></label><label>保全出勤規範<select id="rgGc"><option value="1">檢查：做滿 12 小時、前後合計差 40 分內（±20）才符合，不符合標早退／缺下班卡（天數照算）</option><option value="0">不檢查</option></select></label><label>物業出勤規範<select id="rgPc"><option value="1">檢查：做滿 9 小時、前後合計差 30 分內（±15）才符合，不符合標早退／缺下班卡（只標出來）</option><option value="0">不檢查</option></select></label><label title="陳軒朋 12/10：目前內勤只有這幾位，其餘是長官、部門幹部（幹部規則未定）">內勤是哪幾位（員編，逗號分隔）<input id="rgOn" style="width:220px"></label><label title="陳軒朋 12/10「只是我個人了解 現場合理乎」「不用告知所有人」：內勤早退與「如果照分鐘扣」只有這幾位在 App 看得到，後台照常">App 上誰看得到內勤早退／照分鐘扣試算（員編）<input id="rgOs" style="width:120px"></label><label>內勤出勤規範<select id="rgOc"><option value="1">檢查：照工時規則內勤的小時與緩衝，不符合標早退（只標出來，下班後當天就看得到）</option><option value="0">不檢查</option></select></label></div>
         <div class="row"><label style="flex:1">只收「有人找我」的通知（員編，逗號分開；系統提醒如綁定錯誤、人員資料、自動出編不顯示）<input id="rgNq" style="width:100%"></label></div>
         <div class="row"><label style="flex:1">幹部判定：職稱含<input id="rgSt" style="width:100%"></label></div>
         <div class="row"><label style="flex:1">幹部判定：部門含<input id="rgSd" style="width:100%"></label></div>
@@ -3877,7 +3877,7 @@ var ADMIN_HTML = `<!DOCTYPE html>
     this.value = '';
   };
   /* 工時規則編輯（陳軒朋 12/08：規則寫在後台，可以修改編輯） */
-  var RGF = [['rgWm', 'warnMin', 1], ['rgWt', 'warnTimes', 1], ['rgRf', 'ruleFrom'], ['rgFl', 'fixLimit', 1], ['rgFf', 'fixFrom'], ['rgFb', 'fixBack'], ['rgPl', 'punchLockSec', 1], ['rgLu', 'leaveUnitH', 1], ['rgDo', 'daysOnly', 1], ['rgGc', 'guardCheck', 1], ['rgPc', 'propCheck', 1], ['rgOc', 'officeCheck', 1], ['rgOn', 'officeNos'], ['rgNq', 'ntcQuiet'], ['rgSt', 'supTitles'], ['rgSd', 'supDepts'], ['rgNr', 'noRules']];
+  var RGF = [['rgWm', 'warnMin', 1], ['rgWt', 'warnTimes', 1], ['rgRf', 'ruleFrom'], ['rgFl', 'fixLimit', 1], ['rgFf', 'fixFrom'], ['rgFb', 'fixBack'], ['rgPl', 'punchLockSec', 1], ['rgLu', 'leaveUnitH', 1], ['rgDo', 'daysOnly', 1], ['rgGc', 'guardCheck', 1], ['rgPc', 'propCheck', 1], ['rgOc', 'officeCheck', 1], ['rgOn', 'officeNos'], ['rgOs', 'officeShow'], ['rgNq', 'ntcQuiet'], ['rgSt', 'supTitles'], ['rgSd', 'supDepts'], ['rgNr', 'noRules']];
   function rgFill(c) { RGF.forEach(function (f) { $(f[0]).value = c[f[1]] == null ? '' : c[f[1]]; }); }
   function rgLoad() { api('/rules-cfg').then(function (d) { RG_DEF = d.def; rgFill(d.cfg); }).catch(err('rgMsg')); }
   var RG_DEF = null;
@@ -6678,7 +6678,7 @@ async function lawCheck(env, month) {
 __name(lawCheck, "lawCheck");
 var RULE_FROM = "2026-12-07", WARN_MIN = 15, WARN_TIMES = 3, PUNCH_LOCK_SEC = 20;
 /* 其他規則（陳軒朋 12/08「所有規則後台可編輯」）：settings.rules_cfg，後台「出勤月結 → 其他規則（可編輯）」改；每次請求讀一次（60 秒快取） */
-var RULES_DEF = { ntcQuiet: "Q103", leaveUnitH: 1, daysOnly: 1, guardCheck: 1, propCheck: 1, officeCheck: 1, officeNos: "Q052,Q094,Q109,Q103", ruleFrom: "2026-12-07", warnMin: 15, warnTimes: 3, fixLimit: 3, fixFrom: "2026-12-08", fixBack: "2026-12-01", punchLockSec: 20, supTitles: "副總|經理|協理|襄理|督導|副理|幹部|主任|主管|處長|總經理|營運長|技術長|管理長", supDepts: "幹部|內勤|後勤|總管理處|財務|稽核|行政|人資|董事長", noRules: "ccx=秘書|財秘|行秘\ncct=總幹事|社區經理\nw=機動\nt=夜班|安管\nq=總公司|內勤|協理|幹部|經理|副理|襄理|行政|督導|會計|人資|助理|專員|主任|處長|副總|課長|組長|主管\nx=日班|保全|管理員|特勤|警衛|門禁" };
+var RULES_DEF = { ntcQuiet: "Q103", leaveUnitH: 1, daysOnly: 1, guardCheck: 1, propCheck: 1, officeCheck: 1, officeNos: "Q052,Q094,Q109,Q103", officeShow: "Q103", ruleFrom: "2026-12-07", warnMin: 15, warnTimes: 3, fixLimit: 3, fixFrom: "2026-12-08", fixBack: "2026-12-01", punchLockSec: 20, supTitles: "副總|經理|協理|襄理|督導|副理|幹部|主任|主管|處長|總經理|營運長|技術長|管理長", supDepts: "幹部|內勤|後勤|總管理處|財務|稽核|行政|人資|董事長", noRules: "ccx=秘書|財秘|行秘\ncct=總幹事|社區經理\nw=機動\nt=夜班|安管\nq=總公司|內勤|協理|幹部|經理|副理|襄理|行政|督導|會計|人資|助理|專員|主任|處長|副總|課長|組長|主管\nx=日班|保全|管理員|特勤|警衛|門禁" };
 var rulesCache = { ms: 0, v: null };
 async function loadRules(DB, force) {
   if (!force && rulesCache.v && Date.now() - rulesCache.ms < 6e4) return rulesCache.v;
@@ -7746,13 +7746,13 @@ async function apiMyAttendance(req, env, url) {
   const emp = await currentEmployee(req, env);
   if (!emp || !emp.active)
     return json({ error: "\u8ACB\u5148\u7D81\u5B9A" }, 401);
-  return json(await attendanceFor(env, emp, url.searchParams.get("month")));
+  return json(await attendanceFor(env, emp, url.searchParams.get("month"), true));
 }
 __name(apiMyAttendance, "apiMyAttendance");
 /* 個人出勤統計（陳軒朋 12/09）：員工 App「我的出勤紀錄」上方顯示。物業、內勤＝週一到五（國定假日除外）算應上班天數；保全＝有出勤才算天數。
    做不滿（每班小時 − 容許分鐘）記早退；物業／內勤平日整天沒打卡記未打卡（曠職）；有上班沒下班記缺下班卡。請假、免打卡註記、補休抵缺勤不算。
    只從工時規則生效日（duty_rules.from）起列計，且只算到昨天；系統計算僅供參考，不帶進薪資。 */
-async function dutySummary(env, emp, month, days) {
+async function dutySummary(env, emp, month, days, app) {
   const DB = env.DB, R = await dutyRules(DB), today = twDate(Date.now());
   let D = await dutyOf(DB, emp); const D0 = D;
   const from = month + "-01", last = addDays(addDays(from, 32).slice(0, 8) + "01", -1), end = last < today ? last : today;
@@ -7778,7 +7778,9 @@ async function dutySummary(env, emp, month, days) {
   const cadre = !!supR && !/^部門：/.test(supR) && !(/^自填：/.test(supR) && !SUP_TITLE_RE.test(supR.slice(3)));
   /* 目前內勤只有 rules_cfg.officeNos 這幾位（陳軒朋 12/10：涂白龍、周奕庭、陳心慧、陳軒朋；其餘長官及部門幹部，幹部規則未定）；名單空白才改用上面的幹部判斷 */
   const oNos = String(RC.officeNos || "").toUpperCase().split(/[,，\s]+/).filter(Boolean), inOff = oNos.length ? oNos.includes(String(emp.emp_no || "").toUpperCase()) : !cadre;
-  const oChk = !!(D0 && D0.role === "office" && inOff && Number(RC.officeCheck ?? 1) === 1), oNeed = oChk ? (D0.hours || 8) * 60 : 0, oTol = oChk ? (D0.tol || 0) : 0;
+  /* App 上只有 rules_cfg.officeShow（預設 Q103 陳軒朋）看得到內勤早退與照分鐘扣試算；其他人、所有人都不告知（陳軒朋 12/10）；後台（app 未帶）照常 */
+  const showMe = !app || String(RC.officeShow || "").toUpperCase().split(/[,，\s]+/).filter(Boolean).includes(String(emp.emp_no || "").toUpperCase());
+  const oChk = !!(D0 && D0.role === "office" && inOff && showMe && Number(RC.officeCheck ?? 1) === 1), oNeed = oChk ? (D0.hours || 8) * 60 : 0, oTol = oChk ? (D0.tol || 0) : 0;
   const pf = await DB.prepare("SELECT hire_date FROM profiles WHERE emp_id = ?").bind(emp.id).first().catch(() => null);
   const start = [from, R.from || from, pf && /^\d{4}-\d{2}-\d{2}$/.test(pf.hire_date || "") ? pf.hire_date : from].sort().pop();
   /* 打卡：App（含同員編其他帳號）＋人易；夜班下班卡可能在隔天，上班後 16 小時內的第一張下班卡算同一班 */
@@ -7835,6 +7837,7 @@ async function dutySummary(env, emp, month, days) {
     for (const [k, c] of wkC) { const req = Math.max(0, Math.min(WD, c.ev - WR) - c.hol), miss = req - c.cr; if (miss > 0) { out.absent += miss; out.flags[c.last] = (out.flags[c.last] ? out.flags[c.last] + "；" : "") + k.slice(5).replace("-", "/") + " 那週上班 " + c.cr + " 天，應 " + req + " 天，少 " + miss + " 天（曠職）"; } } }
   out.att = out.worked + out.leave;
   if ((gChk && daysOnly) || oChk) out.flagOnly = true;
+  out.showIf = showMe;
   if (gChk) out.rule = D.label + "：" + (D.role === "guard" ? "上幾天算幾天；" : "") + "每班 " + D.hours + " 小時，緩衝時間 ±" + tolM / 2 + " 分（前後合計 " + tolM + " 分，最少 " + Math.floor((needM - tolM) / 60) + " 小時 " + ((needM - tolM) % 60) + " 分）符合規範，不符合會標出來" + (fw ? "；一週上 " + (R.prop.weekDays || 5) + " 天、休哪天不限" : "");
   else if (daysOnly && D.role !== "sup" && D.role !== "office") out.rule = D.label + "：只看出勤天數，有打卡就算一天（不算早退、不對照班表）" + (fw ? "，一週上 " + (R.prop.weekDays || 5) + " 天、休哪天不限" : wk ? "，週一到週五" : "");
   out.unpaidDays = Math.round(lvPay.unpaid * 100) / 100; out.halfDays = Math.round(lvPay.half * 100) / 100; out.paidLeaveDays = Math.round(lvPay.paid * 100) / 100;
@@ -7860,12 +7863,12 @@ async function dutyPayTrial(env, emp, u) {
     const gross = days < N ? B / N * days : B + Math.min(days - N, F - N) * ext;
     /* 不符合規範（早退）先只標出來、不扣錢，給主管看 */
     const earned = Math.round(gross);
-    return { guard: true, earlyIf: Math.round(hour * (u.earlyMin || 0) / 60), month: pay.month, src: pay.src, self: !!pay.self, div, hrs, day: Math.round(B / N), ext: Math.round(ext), base: B, normDays: N, fullDays: F, days, hour: Math.round(hour), absAmt: 0, earlyAmt: 0, earlyFlag: u.earlyMin || 0, unpaidAmt: 0, halfAmt: 0, ded: 0, net: earned }; }
+    return { guard: true, earlyIf: u.showIf ? Math.round(hour * (u.earlyMin || 0) / 60) : 0, month: pay.month, src: pay.src, self: !!pay.self, div, hrs, day: Math.round(B / N), ext: Math.round(ext), base: B, normDays: N, fullDays: F, days, hour: Math.round(hour), absAmt: 0, earlyAmt: 0, earlyFlag: u.earlyMin || 0, unpaidAmt: 0, halfAmt: 0, ded: 0, net: earned }; }
   /* 只標出來的早退另外算「如果照分鐘扣」多少，給本人參考合不合理（陳軒朋 12/10） */
-  return { earlyIf: u.flagOnly ? Math.round(hour * (u.earlyMin || 0) / 60) : 0, month: pay.month, src: pay.src, self: !!pay.self, div, hrs, day: Math.round(day), hour: Math.round(hour), absAmt, earlyAmt, unpaidAmt, halfAmt, ded: absAmt + earlyAmt + unpaidAmt + halfAmt, net: Math.round(pay.month - absAmt - earlyAmt - unpaidAmt - halfAmt) };
+  return { earlyIf: u.flagOnly && u.showIf ? Math.round(hour * (u.earlyMin || 0) / 60) : 0, month: pay.month, src: pay.src, self: !!pay.self, div, hrs, day: Math.round(day), hour: Math.round(hour), absAmt, earlyAmt, unpaidAmt, halfAmt, ded: absAmt + earlyAmt + unpaidAmt + halfAmt, net: Math.round(pay.month - absAmt - earlyAmt - unpaidAmt - halfAmt) };
 }
 __name(dutyPayTrial, "dutyPayTrial");
-async function attendanceFor(env, emp, m) {
+async function attendanceFor(env, emp, m, app) {
   const DB = env.DB, today = twDate(Date.now());
   const month = /^\d{4}-\d{2}$/.test(m || "") ? m : today.slice(0, 7);
   const from = month + "-01", last = new Date(Date.UTC(+month.slice(0, 4), +month.slice(5, 7), 0)).getUTCDate(), to = month + "-" + String(last).padStart(2, "0");
@@ -7897,7 +7900,7 @@ async function attendanceFor(env, emp, m) {
   }
   for (const r of (await DB.prepare("SELECT ms, place, gps_site, gps_addr, lat FROM reports WHERE emp_id = ? AND ms >= ? AND ms < ? ORDER BY ms").bind(emp.id, d0, d1).all()).results)
     day(twDate(r.ms)).reports.push({ time: twClock(r.ms), place: r.place || "", at: r.gps_site || r.gps_addr || (r.lat != null ? "\u6709\u5B9A\u4F4D" : "\u6C92\u6709\u5B9A\u4F4D") });
-  let duty = null; try { duty = await dutySummary(env, emp, month, Object.values(days)); } catch (e) {}
+  let duty = null; try { duty = await dutySummary(env, emp, month, Object.values(days), app); } catch (e) {}
   if (duty) for (const d of Object.keys(duty.flags)) { const x = day(d); x.flag = duty.flags[d]; }
   if (duty) try { duty.pay = await dutyPayTrial(env, emp, duty); } catch (e) {}
   const list = Object.values(days).filter((x) => x.date <= today).sort((a, b) => a.date < b.date ? 1 : -1);
