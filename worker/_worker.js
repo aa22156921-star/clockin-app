@@ -3481,7 +3481,11 @@ var ADMIN_HTML = `<!DOCTYPE html>
       if (r.gross != null) { g += r.gross; n += r.net; lb += r.labor; hl += r.health; } else miss++; tb.appendChild(tr); });
     $('shBox').style.display = SH.length ? '' : 'none';
     $('shSum').innerHTML = ''; [['人數', L.length], ['應領合計', pyMoney(g)], ['勞保自付', pyMoney(lb)], ['健保自付', pyMoney(hl)], ['實發合計', pyMoney(n)], ['沒有薪資資料', miss]].forEach(function (x) { var d = el('div', x[0]); d.prepend(el('b', String(x[1]))); $('shSum').appendChild(d); }); }
-  $('shRun').onclick = function () { var mo = $('shMonth').value; if (!mo) return; SH = []; SH_MO = mo; $('shRun').disabled = true; var go = function (off) { msg('shMsg', '計算中… ' + off + ' 人'); api('/pay-sheet?month=' + mo + '&offset=' + off + '&limit=25').then(function (d) { SH = SH.concat(d.rows); if (d.next != null) return go(d.next); SH.sort(function (a, b) { return String(a.dept || '～').localeCompare(String(b.dept || '～')) || a.name.localeCompare(b.name); }); shDraw(); msg('shMsg', '完成：' + SH.length + ' 人（' + mo + '）', 'ok'); $('shRun').disabled = false; }).catch(function (x) { $('shRun').disabled = false; shDraw(); err('shMsg')(x); }); }; go(0); };
+  $('shRun').onclick = function () { var mo = $('shMonth').value; if (!mo) return; SH = []; SH_MO = mo; $('shRun').disabled = true; var t0 = Date.now(), LIM = 10, PAR = 5, total = null, nextOff = 0, done = 0, live = 0, failed = false;
+    var fin = function () { SH.sort(function (a, b) { return String(a.dept || '～').localeCompare(String(b.dept || '～')) || a.name.localeCompare(b.name); }); shDraw(); msg('shMsg', '完成：' + SH.length + ' 人（' + mo + '），花了 ' + Math.round((Date.now() - t0) / 1000) + ' 秒', 'ok'); $('shRun').disabled = false; };
+    var one = function (off, tries) { live++; return api('/pay-sheet?month=' + mo + '&offset=' + off + '&limit=' + LIM).then(function (d) { live--; if (total == null) { total = d.total; nextOff = LIM; } SH = SH.concat(d.rows); done = Math.min(total, done + LIM); msg('shMsg', '計算中… ' + done + '／' + total + ' 人'); pump(); }).catch(function (x) { live--; if (tries < 2 && x.message !== '401') return one(off, tries + 1); if (!failed) { failed = true; $('shRun').disabled = false; shDraw(); err('shMsg')(x); } }); };
+    var pump = function () { if (failed) return; while (live < PAR && total != null && nextOff < total) { one(nextOff, 0); nextOff += LIM; } if (!live && total != null && nextOff >= total) fin(); };
+    msg('shMsg', '計算中…'); one(0, 0); };
   $('shQ').oninput = shDraw; $('shOnly').onchange = shDraw;
   var SH_H = ['案場', '姓名', '員編', '類別', '月薪', '日薪', '出勤天數', '請假', '缺曠', '扣款', '應領', '投保級距', '勞保自付', '健保自付', '勞退自提', '實發', '銀行', '分行', '帳號', '注意事項', '算式'];
   function shAoa() { return shList().map(function (r) { return [r.dept, r.name, r.emp_no, r.cat, r.month, r.daily, r.worked, r.leave || '', r.absent || '', r.ded || '', r.gross, r.grade || '', r.labor || '', r.health || '', r.pension || '', r.net, r.bank, r.branch, r.account, shWarn(r).join('、'), r.how].map(function (v) { return v == null ? '' : v; }); }); }
@@ -11366,20 +11370,27 @@ async function adminRoutes(req, env, url, p, M, DB, b) {
     /* 薪資總表（出具前檢視，陳軒朋 12/10「全部計算 → 印出來給幹部主管、總管理、財務比對 → 出納」）：
        應領＝個人出勤統計同一套試算（dutySummary＋dutyPayTrial；純日薪的人＝日薪 × 出勤天數），再扣勞保、健保、勞退自提；帶銀行帳號。只產出給人檢視的表，不自動發薪 */
     const mo = /^\d{4}-\d{2}$/.test(url.searchParams.get("month") || "") ? url.searchParams.get("month") : twDate(Date.now()).slice(0, 7);
-    const off = Math.max(0, +url.searchParams.get("offset") || 0), lim = Math.min(40, Math.max(1, +url.searchParams.get("limit") || 25));
+    const off = Math.max(0, +url.searchParams.get("offset") || 0), lim = Math.min(40, Math.max(1, +url.searchParams.get("limit") || 10));
     const all = (await DB.prepare("SELECT id, name, emp_no, site_id, nueip_uid, supervisor, active FROM employees WHERE active = 1 ORDER BY id").all()).results;
     const R = await dutyRules(DB), rows = [];
     const IG = {};
     try { for (const x of (await DB.prepare("SELECT kind, salary, emp_amt, er_amt FROM ins_grade WHERE year = (SELECT MAX(year) FROM ins_grade WHERE year <= ?) ORDER BY kind, salary").bind(+mo.slice(0, 4)).all()).results) (IG[x.kind] = IG[x.kind] || []).push(x); } catch (e) {}
     const look = (k, s0, col) => { const T = IG[k] || []; if (!T.length || !s0) return null; const h = T.find((x) => x.salary > 0 && x.salary >= s0) || T[T.length - 1]; return { salary: h.salary, amt: h[col || "emp_amt"] }; };
-    for (const e of all.slice(off, off + lim)) {
+    /* 加快（陳軒朋 12/11「跑好久」）：薪資結構、核算名冊、人員資料一次載入，不逐人查；每批內的人同時算；前端再同時跑幾批 */
+    const psM = new Map(), gM = new Map(), piM = new Map();
+    for (const x of (await DB.prepare("SELECT name, period, dept, title, base, daily, total, grade, bank, branch, account FROM pay_struct ORDER BY period DESC").all().catch(() => ({ results: [] }))).results) if (!psM.has(x.name)) psM.set(x.name, x);
+    for (const x of (await DB.prepare("SELECT name, grade, health_grade, dependents, labor_x, health_x, health_fix, pension_self FROM pay_calc_member WHERE grade IS NOT NULL ORDER BY period DESC").all().catch(() => ({ results: [] }))).results) if (!gM.has(x.name)) gM.set(x.name, x);
+    for (const x of (await DB.prepare("SELECT emp_id, labor_ins, health_ins, site, title FROM profiles").all().catch(() => ({ results: [] }))).results) piM.set(x.emp_id, x);
+    const batch = all.slice(off, off + lim), pre = await Promise.all(batch.map(async (e) => {
       let u = null; try { u = await dutySummary(env, e, mo, []); } catch (x) { u = { cat: "錯誤", note: String(x.message || x).slice(0, 80) }; }
+      let pt = null; if (u) try { pt = await dutyPayTrial(env, e, u); } catch (x) {}
+      return { u, pt };
+    }));
+    for (let bi = 0; bi < batch.length; bi++) {
+      const e = batch[bi], u = pre[bi].u, pt = pre[bi].pt;
       if (!u) continue;
-      let pt = null; try { pt = await dutyPayTrial(env, e, u); } catch (x) {}
       const nm = baseName(e.name);
-      const ps = await DB.prepare("SELECT period, dept, title, base, daily, total, grade, bank, branch, account, note FROM pay_struct WHERE name = ? ORDER BY period DESC LIMIT 1").bind(nm).first().catch(() => null);
-      const g = await DB.prepare("SELECT grade, health_grade, dependents, labor_x, health_x, health_fix, pension_self FROM pay_calc_member WHERE name = ? AND grade IS NOT NULL ORDER BY period DESC LIMIT 1").bind(nm).first().catch(() => null);
-      const pi = await DB.prepare("SELECT labor_ins, health_ins, site, title FROM profiles WHERE emp_id = ?").bind(e.id).first().catch(() => null);
+      const ps = psM.get(nm) || null, g = gM.get(nm) || null, pi = piM.get(e.id) || null;
       const days = (u.worked || 0) + (u.paidLeaveDays || 0) + (u.halfDays || 0) / 2;
       let gross = null, how = "", month = pt && !pt.none ? pt.month : null, src = pt && !pt.none ? pt.src : "";
       const dailyOnly = ps && ps.daily > 0 && !(ps.base > 0) && !(ps.total > 0);
