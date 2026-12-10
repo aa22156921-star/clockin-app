@@ -2128,7 +2128,9 @@ var ADMIN_HTML = `<!DOCTYPE html>
           <button class="sm" id="pcAdd">\u52A0\u5165</button><button class="primary sm" id="pcSync">\u5F9E\u6253\u5361\u5E36\u5165\u51FA\u52E4</button><span class="muted" id="pcMsg">\u672C\u85AA\u3001\u52A0\u7D66\u53D6\u81EA\u85AA\u8CC7\u7D1A\u8DDD\uFF1B\u6838\u7B97\u65E5\u6578\u9810\u8A2D\u7528\u6253\u5361\u51FA\u52E4\uFF08\u6B63\u5E38\uFF0B\u7F3A\u5361\u5929\u6578\uFF09\uFF0C\u6709\u624B\u586B\u5C31\u4EE5\u624B\u586B\u70BA\u6E96\u3002</span></div>
         <details id="pyDeptBox" open style="margin-top:8px"><summary style="cursor:pointer;font-weight:700">各部門合計（點部門名稱只看那個部門的個人明細）</summary><div class="scroll" id="pyDeptSum"></div></details><div class="scroll" style="margin-top:8px"><table><thead><tr><th>\u59D3\u540D</th><th>\u90E8\u9580\uFF0F\u6848\u5834</th><th>\u8077\u7A31</th><th>\u672C\u85AA</th><th>\u65E5\u85AA</th><th>\u52A0\u7D66\u5408\u8A08</th><th>\u6392\u73ED</th><th>\u6253\u5361\u51FA\u52E4</th><th>\u8ACB\u5047</th><th>\u6838\u7B97\u65E5\u6578</th><th>\u6838\u7B97\u898F\u5247</th><th>\u6838\u7B97\u7D50\u679C\uFF08\u61C9\u767C\uFF09</th><th>勞保級距</th><th>勞保自付</th><th>健保自付</th><th>勞退自提</th><th>實發（應發−勞健保）</th><th></th></tr></thead><tbody id="pyCRows"></tbody></table></div>
       </div>
-      <div class="card" id="pyLevelCard"><div class="scroll"><table><thead><tr><th>\u59D3\u540D</th><th>\u90E8\u9580\uFF0F\u6848\u5834</th><th>\u8077\u7A31</th><th>\u72C0\u614B</th><th>\u672C\u85AA</th><th>\u65E5\u85AA</th><th>\u8077\u52D9\u52A0\u7D66</th><th>\u5168\u52E4</th><th>\u7E3E\u6548</th><th>\u4F19\u98DF\uFF0F\u5176\u4ED6</th><th>\u4E0A\u73ED\u65E5\u6578</th><th>\u5BE6\u9818</th><th>\u52DE\u4FDD\u7D1A\u8DDD</th><th>\u5099\u8A3B</th></tr></thead><tbody id="pyRows"></tbody></table></div></div>
+      <div class="card" id="pyLevelCard"><div class="row"><button class="sm" id="psNew">＋新增人員</button><span class="muted">每列最右邊「修改」可以改本薪、日薪、加給、級距、帳號等；每次修改都會記在操作紀錄（誰、改了什麼、原本多少）。</span></div>
+        <div id="psForm" style="display:none;margin:10px 0;padding:14px;border:1px solid #d6dde3;border-radius:12px"><b id="psTitle"></b><div class="row" id="psFields" style="margin-top:8px"></div><div class="row" style="margin-top:10px"><button class="primary" id="psSave">儲存</button><button id="psCancel">取消</button><span class="muted" id="psMsg"></span></div></div>
+        <div class="scroll"><table><thead><tr><th>\u59D3\u540D</th><th>\u90E8\u9580\uFF0F\u6848\u5834</th><th>\u8077\u7A31</th><th>\u72C0\u614B</th><th>\u672C\u85AA</th><th>\u65E5\u85AA</th><th>\u8077\u52D9\u52A0\u7D66</th><th>\u5168\u52E4</th><th>\u7E3E\u6548</th><th>\u4F19\u98DF\uFF0F\u5176\u4ED6</th><th>\u4E0A\u73ED\u65E5\u6578</th><th>\u5BE6\u9818</th><th>\u52DE\u4FDD\u7D1A\u8DDD</th><th>\u5099\u8A3B</th><th></th></tr></thead><tbody id="pyRows"></tbody></table></div></div>
     </section>
 
 <!-- \u51FA\u52E4\u5831\u8868 -->
@@ -3196,17 +3198,17 @@ var ADMIN_HTML = `<!DOCTYPE html>
       var c1 = td(tr, r.days == null ? '' : String(r.days)); c1.style.textAlign = 'right';
       var c2 = td(tr, pyMoney(r.net)); c2.style.textAlign = 'right'; c2.style.fontWeight = '600';
       var c3 = td(tr, pyMoney(r.grade)); c3.style.textAlign = 'right';
-      td(tr, r.note || '');
+      td(tr, r.note || ''); var eb = el('button', '修改', 'sm'); eb.onclick = function () { psOpen(r); }; td(tr, eb);
       if (r.net != null) { sum += r.net; cnt++; }
       tb.appendChild(tr);
     });
-    if (!list.length) { var tr = el('tr'); var c = td(tr, PAY.length ? '\u627E\u4E0D\u5230' : '\u9019\u500B\u6708\u4EFD\u9084\u6C92\u6709\u8CC7\u6599'); c.colSpan = 14; c.className = 'muted'; tb.appendChild(tr); }
+    if (!list.length) { var tr = el('tr'); var c = td(tr, PAY.length ? '\u627E\u4E0D\u5230' : '\u9019\u500B\u6708\u4EFD\u9084\u6C92\u6709\u8CC7\u6599'); c.colSpan = 15; c.className = 'muted'; tb.appendChild(tr); }
     pyStats([['\u4EBA\u6578', list.length], ['\u5BE6\u9818\u5408\u8A08', pyMoney(Math.round(sum))], ['\u5E73\u5747\u5BE6\u9818', cnt ? pyMoney(Math.round(sum / cnt)) : '\u2014']]);
   }
   function pyView(v) {
     PYV = v; $('pyTabLv').className = v === 'lv' ? 'primary' : ''; $('pyTabCa').className = v === 'ca' ? 'primary' : '';
     $('pyLevelCard').style.display = v === 'lv' ? '' : 'none'; $('pyCalcCard').style.display = v === 'ca' ? '' : 'none'; $('pyRuleCard').style.display = v === 'ca' ? '' : 'none';
-    $('pyHint').textContent = v === 'lv' ? '\u85AA\u8CC7\u7D1A\u8DDD\uFF1A\u6BCF\u4EBA\u7684\u672C\u85AA\u3001\u52A0\u7D66\u3001\u5168\u52E4\u3001\u7E3E\u6548\u3001\u65E5\u6578\u3001\u5BE6\u9818\u3001\u52DE\u4FDD\u7D1A\u8DDD\uFF0C\u4F9D\u4E3B\u7BA1\u63D0\u4F9B\u7684 9\u300110 \u6708\u8CC7\u6599\u9304\u5165\uFF0C\u53EA\u80FD\u770B\u3001\u4E0D\u80FD\u6539\u3002'
+    $('pyHint').textContent = v === 'lv' ? '\u85AA\u8CC7\u7D1A\u8DDD\uFF1A\u6BCF\u4EBA\u7684\u672C\u85AA\u3001\u52A0\u7D66\u3001\u5168\u52E4\u3001\u7E3E\u6548\u3001\u65E5\u6578\u3001\u5BE6\u9818\u3001\u52DE\u4FDD\u7D1A\u8DDD\uFF0C依主管提供的資料錄入，可以按「修改」更正（會留紀錄）。'
       : '\u7D50\u7B97\u7CFB\u7D71\uFF1A\u6BCF\u500B\u6708\u4E00\u4EFD\u6838\u7B97\u540D\u518A\uFF0811 \u6708\u5148\u5E36\u5165 10 \u6708\u4ECD\u5728\u8077\u7684\u4EBA\uFF0C\u53EF\u52A0\u4EBA\u3001\u79FB\u9664\uFF09\uFF0C\u4EE5\u85AA\u8CC7\u7D1A\u8DDD\u7684\u672C\u85AA\u3001\u52A0\u7D66\u70BA\u57FA\u790E\uFF0C\u5957\u7528\u6BCF\u500B\u4EBA\u7684\u898F\u5247\u7B97\u51FA\u61C9\u767C\uFF08\u672A\u6263\u52DE\u5065\u4FDD\u3001\u672A\u6263\u8ACB\u5047\uFF09\u3002\u6ED1\u9F20\u79FB\u5230\u91D1\u984D\u4E0A\u53EF\u770B\u7B97\u5F0F\u3002';
     pyOpts(); payRows();
   }
@@ -3459,6 +3461,17 @@ var ADMIN_HTML = `<!DOCTYPE html>
   };
   $('pyTabLv').onclick = function () { pyView('lv'); }; $('pyTabCa').onclick = function () { pyView('ca'); };
   $('pyLoad').onclick = pyLoadAll;
+  /* 薪資結構後台可修改（陳軒朋 12/10「日薪 月薪 本薪 變成後台能修改 編輯 已有的資訊」） */
+  var PS_F = [['name', '姓名', 8, 't'], ['dept', '部門／案場', 12, 't'], ['title', '職稱', 10, 't'], ['status', '狀態', 6, 't'], ['base', '本薪(月)', 7], ['daily', '日薪', 6], ['duty', '職務加給', 6], ['full_att', '全勤', 6], ['perf', '績效／專案', 6], ['other', '伙食／其他', 6], ['total', '月薪結構合計', 7], ['grade', '勞保投保級距', 7], ['days', '上班日數', 4], ['net', '實領', 7], ['bank', '銀行', 10, 't'], ['branch', '分行', 10, 't'], ['account', '帳號', 16, 't'], ['note', '備註', 30, 't']], PS_ID = 0;
+  function psOpen(r) { PS_ID = r ? r.id : 0; $('psTitle').textContent = (r ? '修改：' + r.name : '新增人員') + '（' + PY_SEL.lv + '）'; var box = $('psFields'); box.innerHTML = '';
+    PS_F.forEach(function (f) { var lb = el('label', f[1]), ip = el('input'); ip.id = 'psF_' + f[0]; ip.size = f[2]; if (!f[3]) ip.inputMode = 'decimal'; ip.value = r && r[f[0]] != null ? r[f[0]] : (!r && f[0] === 'status' ? '在職' : ''); lb.appendChild(ip); box.appendChild(lb); });
+    var sumIds = ['base', 'duty', 'full_att', 'perf', 'other']; sumIds.forEach(function (k) { $('psF_' + k).oninput = function () { var t = 0; sumIds.forEach(function (x) { t += Number($('psF_' + x).value) || 0; }); if (Number($('psF_base').value) > 0) $('psF_total').value = Math.round(t); }; });
+    $('psMsg').textContent = '改本薪或加給時，「月薪結構合計」會自動加總（也可以自己改）；試算用的月薪就是這個合計。'; $('psForm').style.display = ''; $('psForm').scrollIntoView({ block: 'center' }); }
+  $('psNew').onclick = function () { psOpen(null); }; $('psCancel').onclick = function () { $('psForm').style.display = 'none'; };
+  $('psSave').onclick = function () { var d = {}; PS_F.forEach(function (f) { var v = $('psF_' + f[0]).value.trim(); d[f[0]] = f[3] ? v : (v === '' ? null : Number(v)); });
+    for (var i = 0; i < PS_F.length; i++) if (!PS_F[i][3] && d[PS_F[i][0]] != null && !isFinite(d[PS_F[i][0]])) return alert(PS_F[i][1] + ' 要填數字');
+    if (!d.name) return alert('要填姓名'); $('psSave').disabled = true;
+    api('/paystruct/save', { period: PY_SEL.lv, id: PS_ID, data: d }).then(function (x) { $('psForm').style.display = 'none'; return loadLevel().then(function () { pyOpts(); payRows(); alert(x.changed ? '已儲存：' + x.changed : '沒有變更'); }); }).catch(function (x) { alert(x.message); }).then(function () { $('psSave').disabled = false; }); };
   $('pyXls').onclick = function () { var pd = PY_SEL.lv || ''; if (!pd) return alert('沒有月份'); Promise.all([loadXLSX(), api('/paystruct/export?period=' + encodeURIComponent(pd))]).then(function (res) { var d = res[1];
       var H = [['姓名', 'name'], ['身分證號', 'idno'], ['部門／案場', 'dept'], ['職稱', 'title'], ['狀態', 'status'], ['到職日', 'hire_date'], ['離職日', 'leave_date'], ['本薪(月)', 'base'], ['日薪', 'daily'], ['職務加給', 'duty'], ['全勤', 'full_att'], ['績效／專案', 'perf'], ['伙食／其他', 'other'], ['月薪結構合計', 'total'], ['勞保投保級距', 'grade'], ['上班日數', 'days'], ['實領', 'net'], ['銀行', 'bank'], ['分行', 'branch'], ['帳號', 'account'], ['與上月本薪是否不同', 'diff10'], ['備註', 'note'], ['不確定事項', 'unsure']];
       var rows = d.rows.map(function (r) { var nt = String(r.note || ''), i = nt.indexOf('待確認：'); r.unsure = i >= 0 ? nt.slice(i + 4) : ''; r.note = i >= 0 ? nt.slice(0, i).replace(/｜$/, '') : nt; return H.map(function (h) { var v = r[h[1]]; return v == null ? '' : v; }); });
@@ -10842,6 +10855,32 @@ async function adminRoutes(req, env, url, p, M, DB, b) {
       await DB.batch(st.slice(i, i + 100));
     return json({ ok: true, n: st.length });
   }
+  if (p === "/paystruct/save" && M === "POST") {
+    /* 後台修改／新增薪資結構（陳軒朋 12/10）：只改白名單欄位，每次修改把舊值、新值記進操作紀錄 */
+    const period = String(b.period || ""), d = b.data || {}, id = Number(b.id) || 0;
+    if (!/^\d{4}-\d{2}$/.test(period)) return json({ error: "月份不對" }, 400);
+    const TX = ["name", "dept", "title", "status", "bank", "branch", "account", "note"], NM = ["base", "daily", "duty", "full_att", "perf", "other", "total", "grade", "days", "net"], v = {};
+    for (const k of TX) v[k] = String(d[k] == null ? "" : d[k]).trim().slice(0, 500) || null;
+    for (const k of NM) { const n = d[k] == null || d[k] === "" ? null : Number(d[k]); if (n != null && (!isFinite(n) || n < 0 || n > 1e7)) return json({ error: k + " 數字不對" }, 400); v[k] = n; }
+    if (!v.name) return json({ error: "要填姓名" }, 400);
+    if (!v.dept) v.dept = "（未標案場）";
+    const keys = TX.concat(NM), LB = { name: "姓名", dept: "案場", title: "職稱", status: "狀態", bank: "銀行", branch: "分行", account: "帳號", note: "備註", base: "本薪", daily: "日薪", duty: "職務加給", full_att: "全勤", perf: "績效", other: "其他", total: "月薪結構合計", grade: "投保級距", days: "上班日數", net: "實領" };
+    const dup = await DB.prepare("SELECT id FROM pay_struct WHERE period = ? AND name = ? AND dept = ? AND id != ?").bind(period, v.name, v.dept, id).first();
+    if (dup) return json({ error: "這個月份已經有「" + v.name + "／" + v.dept + "」" }, 400);
+    if (id) {
+      const old = await DB.prepare("SELECT * FROM pay_struct WHERE id = ? AND period = ?").bind(id, period).first();
+      if (!old) return json({ error: "找不到這筆" }, 404);
+      const ch = keys.filter((k) => (old[k] == null ? null : old[k]) !== v[k] && String(old[k] == null ? "" : old[k]) !== String(v[k] == null ? "" : v[k]));
+      if (!ch.length) return json({ ok: true, changed: "" });
+      await DB.prepare("UPDATE pay_struct SET " + ch.map((k) => k + " = ?").join(", ") + " WHERE id = ?").bind(...ch.map((k) => v[k]), id).run();
+      const txt = ch.map((k) => LB[k] + " " + (old[k] == null ? "（空）" : old[k]) + " → " + (v[k] == null ? "（空）" : v[k])).join("；");
+      await audit(env, "管理員", "修改薪資結構", period + "｜" + old.name + "｜" + txt.slice(0, 900));
+      return json({ ok: true, changed: txt });
+    }
+    await DB.prepare("INSERT INTO pay_struct (period, " + keys.join(", ") + ") VALUES (?" + ", ?".repeat(keys.length) + ")").bind(period, ...keys.map((k) => v[k])).run();
+    await audit(env, "管理員", "新增薪資結構", period + "｜" + v.name + "｜" + v.dept + "｜本薪 " + (v.base == null ? "—" : v.base) + "｜日薪 " + (v.daily == null ? "—" : v.daily) + "｜合計 " + (v.total == null ? "—" : v.total));
+    return json({ ok: true, changed: "新增 " + v.name });
+  }
   if (p === "/paystruct/export" && M === "GET") {
     /* 薪資結構整份下載（含身分證、到離職日、銀行帳號），格式同匯入的 Excel（陳軒朋 12/10「包含帳號都要留記，後台有一份能出具的 excel」） */
     const period = url.searchParams.get("period") || "";
@@ -10853,7 +10892,7 @@ async function adminRoutes(req, env, url, p, M, DB, b) {
     const periods = (await DB.prepare("SELECT DISTINCT period FROM pay_struct ORDER BY period DESC").all().catch(() => ({ results: [] }))).results.map((r) => r.period);
     const want = url.searchParams.get("period");
     const period = periods.includes(want) ? want : periods[0] || null;
-    const rows = period ? (await DB.prepare(`SELECT name, dept, title, status, base, daily, duty, full_att, perf, other, days, net, grade, note
+    const rows = period ? (await DB.prepare(`SELECT id, name, dept, title, status, base, daily, duty, full_att, perf, other, days, net, grade, note, total, bank, branch, account
       FROM pay_struct WHERE period = ? ORDER BY dept, name`).bind(period).all()).results : [];
     const names = (await DB.prepare("SELECT DISTINCT name FROM pay_struct ORDER BY name").all()).results.map((r) => r.name);
     return json({ periods, period, rows, names });
