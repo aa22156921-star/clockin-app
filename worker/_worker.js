@@ -7849,7 +7849,7 @@ async function dutySummary(env, emp, month, days, app) {
   { const big = +last.slice(8) === 31, lim = D.role === "guard" ? (+(R.guard && R.guard.fullDays) || 24) : D.role === "prop" ? (big ? (+(R.prop && R.prop.monthDaysBig) || 23) : (+(R.prop && R.prop.monthDays) || 22)) : 0;
     if (D.role === "prop") out.dayDiv = lim;
     if (lim) { out.std = "每月 " + lim + " 天"; if (wDates.length > lim) { const over = wDates.slice(lim); out.extra = over.length; out.otOk = over.filter((x) => otAll.has(x)).length; out.multi = out.extra - out.otOk; } } }
-  if (D.role !== "guard") { if (out.dayDiv) out.mStd = out.dayDiv; else { let n = 0; for (let x = last.slice(0, 8) + "01"; x <= last; x = addDays(x, 1)) { const w = new Date(x + "T00:00:00Z").getUTCDay(); if (w !== 0 && w !== 6 && !LEAVE_HOLIDAYS.has(x)) n++; } out.mStd = n; } }
+  if (D.role !== "guard") out.mStd = +last.slice(8); /* 內勤、物業：已出勤 N／當月日曆天（30 或 31），陳軒朋 12/10「就 10/30 就好 或 10/31」 */
   out.att = out.worked + out.leave;
   if ((gChk && daysOnly) || oChk) out.flagOnly = true;
   if (oChk) out.rule = "內勤：每天 " + oNeed / 60 + " 小時（含午休），不限上下班時段，緩衝時間 ±" + oTol / 2 + " 分（最少 " + Math.floor((oNeed - oTol) / 60) + " 小時" + ((oNeed - oTol) % 60 ? " " + (oNeed - oTol) % 60 + " 分" : "") + "）；沒打下班卡以最後一筆報班當下班；從上班卡算起，不算遲到";
