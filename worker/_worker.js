@@ -1015,7 +1015,8 @@ if (/\\bLine\\//i.test(navigator.userAgent) && location.search.indexOf('openExte
       line(u.need != null ? '到今天為止，這個月應到班 ' + u.need + ' 天（缺天只算到昨天）' : '到昨天為止，保全照出勤天數計薪，少打卡就少算一天');
       /* 一行看完：已出勤、正常、缺曠、遲到、早退（陳軒朋 12/10「保全 已出勤幾日 正常 缺曠 遲 早」）；工時制從上班卡算起，不算遲到 */
       line('已出勤 ' + (u.worked || 0) + ' 日｜正常 ' + (u.ok || 0) + '｜缺曠 ' + (u.absent || 0) + '｜遲到 不計｜早退 ' + (u.early || 0) + (u.noout ? '｜缺下班卡 ' + u.noout : ''), 'font-size:15px;font-weight:700');
-      if (u.tol && u.hours && u.role !== 'sup') line('每班 ' + u.hours + ' 小時，緩衝時間 ±' + u.tol / 2 + ' 分（前後合計 ' + u.tol + ' 分）：差在緩衝內都算正常', 'font-size:14px;opacity:.8');
+      /* 不展示照分鐘扣多少，只看有沒有早退／遲到，順帶說明本身規則（陳軒朋 12/10） */
+      if (u.rule) line('你的規則：' + u.rule + (u.flagOnly ? '。不符合只標出來，不扣錢' : ''), 'font-size:14px;opacity:.8');
       var miss = u.absent || 0;
       if (miss || u.noout || u.early) {
         line((miss ? '缺 ' + miss + ' 天（沒有打卡紀錄）' : '') + (u.noout ? (miss ? '、' : '') + '缺下班卡 ' + u.noout + ' 次' : '') + (u.early ? ((miss || u.noout) ? '、' : '') + '早退 ' + u.early + ' 次' : ''), 'color:var(--bad, #B42318);font-weight:700');
@@ -1031,7 +1032,6 @@ if (/\\bLine\\//i.test(navigator.userAgent) && location.search.indexOf('openExte
         if (p.unpaidAmt) line('－ 事假 ' + u.unpaidDays + ' 天：' + p.unpaidAmt.toLocaleString() + ' 元（事假不給薪）');
         if (p.halfAmt) line('－ 病假 ' + u.halfDays + ' 天：' + p.halfAmt.toLocaleString() + ' 元（病假半薪）');
         if (p.earlyAmt) line('－ 早退 ' + u.earlyMin + ' 分：' + p.earlyAmt.toLocaleString() + ' 元');
-        if (!p.earlyAmt && p.earlyIf) line('早退 ' + u.earlyMin + ' 分：目前只標出來、不扣錢；如果照分鐘扣約 ' + p.earlyIf.toLocaleString() + ' 元（一小時＝一天 ÷ ' + p.hrs + ' 小時＝' + p.hour.toLocaleString() + ' 元）', 'font-size:14px;opacity:.85');
         line('＝ 目前試算 ' + p.net.toLocaleString() + ' 元' + (p.guard ? '（到昨天）' : ''), 'font-weight:700;font-size:20px');
       } else line('（系統沒有你的薪資資料，請在下面填入月薪結構）', 'font-weight:700');
       line('※ 還沒扣勞保、健保、所得稅等，只是依目前打卡紀錄試算，實際以薪資單為準。', 'font-size:13px;opacity:.75');
@@ -7839,8 +7839,9 @@ async function dutySummary(env, emp, month, days, app) {
     for (const [k, c] of wkC) { const req = Math.max(0, Math.min(WD, c.ev - WR) - c.hol), miss = req - c.cr; if (miss > 0) { out.absent += miss; out.flags[c.last] = (out.flags[c.last] ? out.flags[c.last] + "；" : "") + k.slice(5).replace("-", "/") + " 那週上班 " + c.cr + " 天，應 " + req + " 天，少 " + miss + " 天（曠職）"; } } }
   out.att = out.worked + out.leave;
   if ((gChk && daysOnly) || oChk) out.flagOnly = true;
+  if (oChk) out.rule = "內勤：每天 " + oNeed / 60 + " 小時（含午休），不限上下班時段，緩衝時間 ±" + oTol / 2 + " 分（最少 " + Math.floor((oNeed - oTol) / 60) + " 小時" + ((oNeed - oTol) % 60 ? " " + (oNeed - oTol) % 60 + " 分" : "") + "）；沒打下班卡以最後一筆報班當下班；從上班卡算起，不算遲到";
   out.showIf = showMe;
-  if (gChk) out.rule = D.label + "：" + (D.role === "guard" ? "上幾天算幾天；" : "") + "每班 " + D.hours + " 小時，緩衝時間 ±" + tolM / 2 + " 分（前後合計 " + tolM + " 分，最少 " + Math.floor((needM - tolM) / 60) + " 小時 " + ((needM - tolM) % 60) + " 分）符合規範，不符合會標出來" + (fw ? "；一週上 " + (R.prop.weekDays || 5) + " 天、休哪天不限" : "");
+  if (gChk) out.rule = D.label + "：" + (D.role === "guard" ? "上幾天算幾天；" : "") + "每班 " + D.hours + " 小時，緩衝時間 ±" + tolM / 2 + " 分（前後合計 " + tolM + " 分，最少 " + Math.floor((needM - tolM) / 60) + " 小時 " + ((needM - tolM) % 60) + " 分）符合規範，不符合會標出來；從上班卡算起，不算遲到" + (fw ? "；一週上 " + (R.prop.weekDays || 5) + " 天、休哪天不限" : "");
   else if (daysOnly && D.role !== "sup" && D.role !== "office") out.rule = D.label + "：只看出勤天數，有打卡就算一天（不算早退、不對照班表）" + (fw ? "，一週上 " + (R.prop.weekDays || 5) + " 天、休哪天不限" : wk ? "，週一到週五" : "");
   out.unpaidDays = Math.round(lvPay.unpaid * 100) / 100; out.halfDays = Math.round(lvPay.half * 100) / 100; out.paidLeaveDays = Math.round(lvPay.paid * 100) / 100;
   return out;
