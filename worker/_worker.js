@@ -926,7 +926,7 @@ if (/\\bLine\\//i.test(navigator.userAgent) && location.search.indexOf('openExte
     api('/api/my-attendance?month=' + new Date(now() + 8 * 3600e3).toISOString().slice(0, 7)).then(function (d) {
       var u = d && d.duty; if (!u || u.cat === '\u4E0D\u5217\u8A08') { t.style.display = 'none'; return; }
       var at = u.att != null ? u.att : u.worked + (u.leave || 0), bad = (u.absent || 0) + (u.noout || 0) + (u.early || 0);
-      t.style.display = 'block'; t.textContent = '\uFF08\u672C\u6708\u51FA\u52E4 ' + at + ' \u5929' + (bad ? '\u30FB\u26A0\uFE0F \u6709\u7570\u5E38' : '') + '\uFF09'; t.style.color = bad ? 'var(--bad, #b91c1c)' : '';
+      t.style.display = 'block'; t.textContent = '\uFF08\u672C\u6708\u5DF2\u5230\u73ED ' + at + (u.need != null ? '\uFF0F\u61C9\u5230 ' + u.need : '') + ' \u5929' + (bad ? '\u30FB\u26A0\uFE0F \u6709\u7570\u5E38' : '') + '\uFF09'; t.style.color = bad ? 'var(--bad, #b91c1c)' : '';
     }).catch(function () { attTagMs = 0; });
   }
   function loadMy() {
@@ -1012,7 +1012,10 @@ if (/\\bLine\\//i.test(navigator.userAgent) && location.search.indexOf('openExte
       var u = d.duty, line = function (t, st) { var x = el('div', t); if (st) x.style.cssText = st; bx.appendChild(x); return x; };
       if (!u || u.cat === '不列計') { line('你的職務不列計出勤天數（只記錄），請以薪資單為準。'); bx.appendChild(close); return; }
       var at = (u.att != null ? u.att : u.worked + (u.leave || 0)); line('已出勤 ' + at + ' 天' + (u.leave ? '（含請假 ' + u.leave + ' 天）' : ''), 'font-weight:700;font-size:20px');
-      line('到昨天為止' + (u.need != null ? '，這個月應上班 ' + u.need + ' 天' : '，保全照出勤天數計薪，少打卡就少算一天'));
+      line(u.need != null ? '到今天為止，這個月應到班 ' + u.need + ' 天（缺天只算到昨天）' : '到昨天為止，保全照出勤天數計薪，少打卡就少算一天');
+      /* 一行看完：已出勤、正常、缺曠、遲到、早退（陳軒朋 12/10「保全 已出勤幾日 正常 缺曠 遲 早」）；工時制從上班卡算起，不算遲到 */
+      line('已出勤 ' + (u.worked || 0) + ' 日｜正常 ' + (u.ok || 0) + '｜缺曠 ' + (u.absent || 0) + '｜遲到 不計｜早退 ' + (u.early || 0) + (u.noout ? '｜缺下班卡 ' + u.noout : ''), 'font-size:15px;font-weight:700');
+      if (u.tol && u.hours && u.role !== 'sup') line('每班 ' + u.hours + ' 小時，緩衝時間 ±' + u.tol / 2 + ' 分（前後合計 ' + u.tol + ' 分）：差在緩衝內都算正常', 'font-size:14px;opacity:.8');
       var miss = u.absent || 0;
       if (miss || u.noout || u.early) {
         line((miss ? '缺 ' + miss + ' 天（沒有打卡紀錄）' : '') + (u.noout ? (miss ? '、' : '') + '缺下班卡 ' + u.noout + ' 次' : '') + (u.early ? ((miss || u.noout) ? '、' : '') + '早退 ' + u.early + ' 次' : ''), 'color:var(--bad, #B42318);font-weight:700');
@@ -1624,7 +1627,7 @@ if (/\\bLine\\//i.test(navigator.userAgent) && location.search.indexOf('openExte
 <div id="news" role="status" aria-live="polite"></div>
 <script>
 (function () {
-  var NEWS = { id: "2026-12-10c", times: 3, lines: ["出勤規則說明（12/10 下午更新）", "「我的出勤紀錄」按鈕下面會顯示本月出勤幾天；有缺天、缺下班卡會標 ⚠️，點「本月薪資試算」看是哪幾天", "補卡可以補到 12/1：補卡畫面點「更早」再選日期（12/7 以前的日子不算每月 3 次）", "物業（總幹事、秘書）一週上 5 天、休哪 2 天都可以；一天 9 小時，不限上班時段，前後合計差 30 分內（±15，最少 8 小時 30 分）", "平日休假不會直接算曠職，一週上不滿 5 天（含請假）才算"] };
+  var NEWS = { id: "2026-12-10c", times: 3, lines: ["出勤規則說明（12/10 下午更新）", "「我的出勤紀錄」按鈕下面會顯示本月已到班幾天（物業、內勤另顯示應到幾天）；有缺天、缺下班卡會標 ⚠️，點「本月薪資試算」看是哪幾天", "「本月薪資試算」一行看完：已出勤幾日、正常、缺曠、遲到（不計）、早退；上下班有緩衝時間（保全 ±20 分、物業 ±15 分），差在緩衝內都算正常", "補卡可以補到 12/1：補卡畫面點「更早」再選日期（12/7 以前的日子不算每月 3 次）", "物業（總幹事、秘書）一週上 5 天、休哪 2 天都可以；一天 9 小時，不限上班時段，前後合計差 30 分內（±15，最少 8 小時 30 分）", "平日休假不會直接算曠職，一週上不滿 5 天（含請假）才算"] };
   function get(k) { try { return localStorage.getItem(k); } catch (e) { return null; } }
   function set(k, v) { try { localStorage.setItem(k, v); } catch (e) {} }
   var seen = (get('news_seen') || '').split('|'), cnt = seen[0] === NEWS.id ? (+seen[1] || 0) : 0;
@@ -7793,7 +7796,7 @@ async function dutySummary(env, emp, month, days) {
   const voidD = new Set(); try { for (const r of (await DB.prepare("SELECT date FROM att_exempt WHERE emp_id = ? AND part = 'void' AND date BETWEEN ? AND ?").bind(emp.id, from, end).all()).results) voidD.add(r.date); } catch (e) {}
   /* 內勤、幹部假日報班（陳軒朋 12/09「我的假日報班不要算出勤，除非加班；內勤是」）：週末、國定假日只有報班／簽到、沒有打上下班卡時，不算出勤；那天有核准的加班申請才算 */
   const otD = new Set(); if (D.role === "office" || D.role === "sup") try { for (const r of (await DB.prepare("SELECT date FROM requests WHERE emp_id IN (SELECT value FROM json_each(?)) AND kind = 'ot' AND status = 'approved' AND date BETWEEN ? AND ?").bind(JSON.stringify(ids), from, end).all()).results) otD.add(r.date); } catch (e) {}
-  const out = { cat: D.label, role: D.role, hours: D.hours, rule: D.role === "office" ? "" : D.role === "sup" ? "幹部：不看上下班時數，平日有任何紀錄（打卡、簽到、報班）就算有上班；沒請假又整天沒紀錄才算曠職" : D.label + "：每班 " + D.hours + " 小時，容許 " + tolM + " 分鐘" + (fw ? "，一週上 " + (R.prop.weekDays || 5) + " 天、休哪天不限" : wk ? "，週一到週五" : "，有出勤才算天數"), need: wk ? 0 : null, worked: 0, ok: 0, leave: 0, absent: 0, early: 0, earlyMin: 0, noout: 0, flags: {}, from: start };
+  const out = { cat: D.label, role: D.role, hours: D.hours, tol: tolM, rule: D.role === "office" ? "" : D.role === "sup" ? "幹部：不看上下班時數，平日有任何紀錄（打卡、簽到、報班）就算有上班；沒請假又整天沒紀錄才算曠職" : D.label + "：每班 " + D.hours + " 小時，容許 " + tolM + " 分鐘" + (fw ? "，一週上 " + (R.prop.weekDays || 5) + " 天、休哪天不限" : wk ? "，週一到週五" : "，有出勤才算天數"), need: wk ? 0 : null, worked: 0, ok: 0, leave: 0, absent: 0, early: 0, earlyMin: 0, noout: 0, flags: {}, from: start };
   for (let d = from; d <= end; d = addDays(d, 1)) {
     const w = new Date(d + "T00:00:00Z").getUTCDay(), workday = w !== 0 && w !== 6 && !LEAVE_HOLIDAYS.has(d);
     if (wk && workday) out.need++;
@@ -7825,7 +7828,7 @@ async function dutySummary(env, emp, month, days) {
     for (const [k, c] of wkC) { const req = Math.max(0, Math.min(WD, c.ev - WR) - c.hol), miss = req - c.cr; if (miss > 0) { out.absent += miss; out.flags[c.last] = (out.flags[c.last] ? out.flags[c.last] + "；" : "") + k.slice(5).replace("-", "/") + " 那週上班 " + c.cr + " 天，應 " + req + " 天，少 " + miss + " 天（曠職）"; } } }
   out.att = out.worked + out.leave;
   if (gChk && daysOnly) out.flagOnly = true;
-  if (gChk) out.rule = D.label + "：" + (D.role === "guard" ? "上幾天算幾天；" : "") + "每班 " + D.hours + " 小時，前後合計差 " + tolM + " 分內（±" + tolM / 2 + "，最少 " + Math.floor((needM - tolM) / 60) + " 小時 " + ((needM - tolM) % 60) + " 分）符合規範，不符合會標出來" + (fw ? "；一週上 " + (R.prop.weekDays || 5) + " 天、休哪天不限" : "");
+  if (gChk) out.rule = D.label + "：" + (D.role === "guard" ? "上幾天算幾天；" : "") + "每班 " + D.hours + " 小時，緩衝時間 ±" + tolM / 2 + " 分（前後合計 " + tolM + " 分，最少 " + Math.floor((needM - tolM) / 60) + " 小時 " + ((needM - tolM) % 60) + " 分）符合規範，不符合會標出來" + (fw ? "；一週上 " + (R.prop.weekDays || 5) + " 天、休哪天不限" : "");
   else if (daysOnly && D.role !== "sup" && D.role !== "office") out.rule = D.label + "：只看出勤天數，有打卡就算一天（不算早退、不對照班表）" + (fw ? "，一週上 " + (R.prop.weekDays || 5) + " 天、休哪天不限" : wk ? "，週一到週五" : "");
   out.unpaidDays = Math.round(lvPay.unpaid * 100) / 100; out.halfDays = Math.round(lvPay.half * 100) / 100; out.paidLeaveDays = Math.round(lvPay.paid * 100) / 100;
   return out;
