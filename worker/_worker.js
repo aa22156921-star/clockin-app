@@ -7790,9 +7790,9 @@ async function dutySummary(env, emp, month, days, app) {
   const ck = new Set(pg.filter((p) => p.kind === "check").map((p) => twDate(p.ms)));
   const nm = new Map();
   if (emp.emp_no) try { for (const x of (await DB.prepare("SELECT date, nueip_in, nueip_out FROM nueip_diff WHERE UPPER(emp_no) = UPPER(?) AND date BETWEEN ? AND ?").bind(emp.emp_no, from, end).all()).results) nm.set(x.date + "|" + String(emp.emp_no).toUpperCase(), x); } catch (e) {}
-  const lv = new Map(), ex = new Map(), rp = new Set(), np = new Set();
+  const lv = new Map(), ex = new Map(), rp = new Set(), np = new Set(), repMs = [];
   /* 內勤在外報班（含 LINE 報班）也算有上班（陳軒朋 12/09） */
-  if (D.role === "office" || D.role === "sup") try { for (const r of (await DB.prepare("SELECT ms FROM reports WHERE emp_id IN (SELECT value FROM json_each(?)) AND ms >= ? AND ms < ? AND COALESCE(verdict, 'ok') = 'ok'").bind(JSON.stringify(ids), d0, d1).all()).results) rp.add(twDate(r.ms)); } catch (e) {}
+  if (D.role === "office" || D.role === "sup") try { for (const r of (await DB.prepare("SELECT ms FROM reports WHERE emp_id IN (SELECT value FROM json_each(?)) AND ms >= ? AND ms < ? AND COALESCE(verdict, 'ok') = 'ok'").bind(JSON.stringify(ids), d0, d1).all()).results) { rp.add(twDate(r.ms)); repMs.push(r.ms); } } catch (e) {}
   if (emp.emp_no) try { for (const r of (await DB.prepare("SELECT DISTINCT date FROM nueip_punch_log WHERE UPPER(emp_no) = UPPER(?) AND date BETWEEN ? AND ?").bind(emp.emp_no, from, end).all()).results) np.add(r.date); } catch (e) {}
   /* 請假：事假不給薪、病假（生理假）半薪、其他假給薪（陳軒朋 12/09：請假也算出勤天數，但事假要扣錢） */
   const lvPay = { unpaid: 0, half: 0, paid: 0 };
@@ -7821,7 +7821,9 @@ async function dutySummary(env, emp, month, days, app) {
     const has = !!(inMs || outMs || rp.has(d) || np.has(d) || ck.has(d)), lvM = lv.get(d) || 0, exD = ex.get(d) || 0;
     if (has) out.worked++;
     if (fw && d >= start && d < today) { const k = addDays(d, -((w + 6) % 7)), c = wkC.get(k) || { ev: 0, hol: 0, cr: 0, last: d }; c.ev++; if (w !== 0 && w !== 6 && LEAVE_HOLIDAYS.has(d)) c.hol++; c.cr += has || lvM >= needM || exD >= 1 ? 1 : exD >= 0.5 ? 0.5 : 0; c.last = d; wkC.set(k, c); }
-    if (D.role === "sup") { if (lvM >= needM || exD >= 1) { if (!has) out.leave++; continue; } const oToday = oChk && d === today && inMs && outMs; if (d < start || (d >= today && !oToday) || !workday) continue; if (has) { if (oChk && inMs && outMs) { const nd = oNeed - Math.min(lvM, oNeed) - (exD >= 0.5 ? oNeed / 2 : 0), wm = Math.round((outMs - inMs) / 6e4), sh = nd - wm; if (sh > oTol) { out.early++; out.earlyMin += sh; out.flags[d] = "早退 " + sh + " 分（做了 " + Math.floor(wm / 60) + " 小時 " + (wm % 60) + " 分，內勤 " + oNeed / 60 + " 小時、緩衝 ±" + oTol / 2 + " 分）"; continue; } } out.ok++; continue; } if (lvM) continue; let ng = null; try { ng = await nightGrant(DB, JSON.stringify(ids), d, await supRule(DB)); } catch (e) {} if (ng && ng.days >= 1) { out.leave++; out.flags[d] = "前一晚夜間有記錄，白天免出勤"; continue; } if (ng && ng.days > 0) { out.absent += 0.5; out.flags[d] = "前一晚夜間有記錄上午免出勤，下午沒有紀錄（曠職半天）"; continue; } out.absent++; out.flags[d] = "整天沒有紀錄（曠職）"; continue; }
+    if (D.role === "sup") { if (lvM >= needM || exD >= 1) { if (!has) out.leave++; continue; } /* 內勤沒打下班卡、在外報班：當天上班卡之後最後一筆報班當下班時間，一樣看緩衝（陳軒朋 12/10「我報班 時數有沒有 ±1 是否到扣錢標準」） */
+      const oRep = oChk && inMs && !outMs ? repMs.filter((m) => m > inMs && m <= inMs + 16 * 36e5).pop() || null : null, oEnd = outMs || oRep;
+      const oToday = oChk && d === today && inMs && oEnd; if (d < start || (d >= today && !oToday) || !workday) continue; if (has) { if (oChk && inMs && oEnd) { const nd = oNeed - Math.min(lvM, oNeed) - (exD >= 0.5 ? oNeed / 2 : 0), wm = Math.round((oEnd - inMs) / 6e4), sh = nd - wm; if (sh > oTol) { out.early++; out.earlyMin += sh; out.flags[d] = "早退 " + sh + " 分（做了 " + Math.floor(wm / 60) + " 小時 " + (wm % 60) + " 分" + (oRep ? "，以 " + twClock(oRep) + " 報班當下班" : "") + "，內勤 " + oNeed / 60 + " 小時、緩衝 ±" + oTol / 2 + " 分）"; continue; } } out.ok++; continue; } if (lvM) continue; let ng = null; try { ng = await nightGrant(DB, JSON.stringify(ids), d, await supRule(DB)); } catch (e) {} if (ng && ng.days >= 1) { out.leave++; out.flags[d] = "前一晚夜間有記錄，白天免出勤"; continue; } if (ng && ng.days > 0) { out.absent += 0.5; out.flags[d] = "前一晚夜間有記錄上午免出勤，下午沒有紀錄（曠職半天）"; continue; } out.absent++; out.flags[d] = "整天沒有紀錄（曠職）"; continue; }
     if (rp.has(d) && !inMs) { out.ok++; continue; }
     if (lvM >= needM || exD >= 1) { if (!has) out.leave++; continue; }
     if (d < start || d >= today) continue;
