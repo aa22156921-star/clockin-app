@@ -359,7 +359,7 @@ var EMPLOYEE_HTML = `<!DOCTYPE html>
     <h1 class="big">\u88DC\u5361</h1>
     <p class="muted" id="fLeft" style="margin:-6px 0 10px;display:none"></p>
     <div class="seg" id="fIo"><button data-v="in" class="on">\u4E0A\u73ED</button><button data-v="out">\u4E0B\u73ED</button></div>
-    <span class="lbl">\u54EA\u4E00\u5929</span><div class="seg" id="fDay"></div>
+    <span class="lbl">\u54EA\u4E00\u5929</span><div class="seg" id="fDay"></div><input type="date" id="fDayPick" class="fin" style="display:none;margin-top:6px">
     <span class="lbl">\u5E7E\u9EDE</span><input type="time" id="fTime" class="fin">
     <span class="lbl">\u539F\u56E0</span>
     <div class="chips" id="fWhy"><button>\u5FD8\u8A18\u6253\u5361</button><button>\u624B\u6A5F\u6C92\u96FB</button><button>\u6C92\u6709\u7DB2\u8DEF</button><button>\u5B9A\u4F4D\u5931\u6557</button><button>\u81E8\u6642\u652F\u63F4\u5176\u4ED6\u6848\u5834</button><button>\u5176\u4ED6</button></div>
@@ -1049,7 +1049,8 @@ if (/\\bLine\\//i.test(navigator.userAgent) && location.search.indexOf('openExte
     var day = segVal('fDay'), io = segVal('fIo'), sh = shiftOf(day);
     $('fTime').value = sh ? (io === 'in' ? sh.start : sh.end) : tw(now()).hm;
   }
-  seg('fIo', fixDefaultTime); seg('fDay', fixDefaultTime); seg('fWhy');
+  seg('fIo', fixDefaultTime); seg('fDay', function (b) { var pk = $('fDayPick'); pk.style.display = b.id === 'fDayOld' ? '' : 'none'; if (b.id === 'fDayOld' && !pk.value) { pk.value = pk.max; b.setAttribute('data-v', pk.value); } fixDefaultTime(); }); seg('fWhy');
+  $('fDayPick').onchange = function () { var o = $('fDayOld'); if (o && this.value) { o.setAttribute('data-v', this.value); o.textContent = '\u66F4\u65E9 ' + this.value.slice(5).replace('-', '/'); fixDefaultTime(); } };
   $('btnFix').onclick = function () {
     var box = $('fDay'); box.innerHTML = '';
     var base = my ? my.today : null;
@@ -1057,6 +1058,9 @@ if (/\\bLine\\//i.test(navigator.userAgent) && location.search.indexOf('openExte
       var ms = now() - i * 86400e3, x = tw(ms), iso = new Date(ms + 8 * 3600e3).toISOString().slice(0, 10);
       var b = el('button', (i === 0 ? '\u4ECA\u5929' : i === 1 ? '\u6628\u5929' : '\u524D\u5929') + ' ' + x.md); b.setAttribute('data-v', iso); if (i === 0) b.className = 'on'; box.appendChild(b);
     }
+    /* 更早的日子：點「更早」才出現選日期（陳軒朋 12/10：可以補 1 號開始的；最早到 my.fix.back） */
+    var pk = $('fDayPick'), bk = my && my.fix && my.fix.back, mx = new Date(now() - 3 * 86400e3 + 8 * 3600e3).toISOString().slice(0, 10); pk.style.display = 'none'; pk.value = '';
+    if (bk && bk <= mx) { pk.min = bk; pk.max = mx; var ob = el('button', '\u66F4\u65E9'); ob.id = 'fDayOld'; ob.setAttribute('data-v', mx); box.appendChild(ob); }
     $('fMsg').textContent = ''; $('fNote').value = ''; [].forEach.call($('fWhy').querySelectorAll('button'), function (x) { x.classList.remove('on'); });
     var fl = $('fLeft'), fx = my && my.fix; fl.style.display = 'none'; fl.style.color = '';
     if (fx && !fx.sup && fx.active) { fl.style.display = ''; fl.textContent = '本月補卡已用 ' + fx.used + '／' + fx.limit + ' 次' + (fx.used >= fx.limit ? '，已用完（補 12/8 以後的日子會被擋；12/7 以前的照常可以補）' : '（只算補 12/8 以後的日子）'); if (fx.used >= fx.limit) { fl.style.color = 'var(--bad, #b91c1c)'; fl.style.fontWeight = '700'; } }
@@ -1610,7 +1614,7 @@ if (/\\bLine\\//i.test(navigator.userAgent) && location.search.indexOf('openExte
 <div id="news" role="status" aria-live="polite"></div>
 <script>
 (function () {
-  var NEWS = { id: "2026-12-10a", times: 3, lines: ["出勤規則說明（12/10 更新）", "保全薪資試算照 84-1：本薪 38,200 是 20 天，不到 20 天按天數算（38,200 ÷ 20 × 天數）；第 21～24 天每天再加約定加班（（月薪 − 38,200）÷ 4，例 45,200 是一天 1,750）", "報班要填「地點」（在哪個社區／案場），沒填不能送出；「原因」寫做什麼（例：管委會例會）", "出勤只看天數：當天有打卡就算出勤一天，不另外算早退，也不對照排班", "「我的出勤紀錄」旁邊有「本月薪資試算」：看這個月已出勤幾天、缺幾天、目前試算薪資（還沒扣勞健保）；有漏打可以直接按「去補卡」", "通知收成左上角的小鈴鐺 🔔，數字是未讀幾則，點了才展開", "按「上班」或「下班」後會跳出確認，看一下時間沒錯再按「確定」，才會打卡；按「取消」就不會打卡", "上班、下班記得都打卡，每天的出勤才會完整記到；萬一忘了，可以用「補卡」補上", "統計是系統計算，僅供參考；覺得不對請按「問題反映」"] };
+  var NEWS = { id: "2026-12-10b", times: 3, lines: ["出勤規則說明（12/10 下午更新）", "補卡可以補到 12/1：補卡畫面點「更早」再選日期（12/7 以前的日子不算每月 3 次）", "物業（總幹事、秘書）一週上 5 天、休哪 2 天都可以；一天 9 小時，不限上班時段，前後合計差 30 分內（±15，最少 8 小時 30 分）", "平日休假不會直接算曠職，一週上不滿 5 天（含請假）才算"] };
   function get(k) { try { return localStorage.getItem(k); } catch (e) { return null; } }
   function set(k, v) { try { localStorage.setItem(k, v); } catch (e) {} }
   var seen = (get('news_seen') || '').split('|'), cnt = seen[0] === NEWS.id ? (+seen[1] || 0) : 0;
@@ -2035,7 +2039,7 @@ var ADMIN_HTML = `<!DOCTYPE html>
       <details class="card" id="rgCard"><summary style="font-weight:700;font-size:16px;cursor:pointer">其他規則（可編輯）</summary>
         <p class="muted" style="margin:6px 0">原本寫死在程式裡的規則都在這裡改；改完按儲存，下一次計算就照新規則。工時、補休、夜間加班、報班、加退保、登入、人員資料的規則在各自頁面。</p>
         <div class="row"><label>遲到／早退：幾分鐘內只提醒<input type="number" id="rgWm" style="width:64px"></label><label>每月前幾次只提醒<input type="number" id="rgWt" style="width:64px"></label><label>從哪天開始算<input type="date" id="rgRf"></label></div>
-        <div class="row"><label>補卡每月幾次<input type="number" id="rgFl" style="width:64px"></label><label>補卡次數從哪天的卡開始算<input type="date" id="rgFf"></label></div>
+        <div class="row"><label>補卡每月幾次<input type="number" id="rgFl" style="width:64px"></label><label>補卡次數從哪天的卡開始算<input type="date" id="rgFf"></label><label title="App 補卡除了最近 7 天，也可以補到這天（陳軒朋 12/10：可以補 1 號開始的）；空白＝只能補最近 7 天">補卡最早可以補到<input type="date" id="rgFb"></label></div>
         <div class="row"><label>打卡後幾秒內不能改成另一種卡<input type="number" id="rgPl" style="width:70px"></label><label>請假（非整天）最小單位<input type="number" step="0.5" id="rgLu" style="width:60px"> 小時（1＝只能請整數小時，0＝不限）</label><label>出勤計算<select id="rgDo"><option value="1">只看出勤天數（有打卡就算一天，不算早退、不對照班表）</option><option value="0">照工時算早退、缺下班卡</option></select></label><label>保全出勤規範<select id="rgGc"><option value="1">檢查：做滿 12 小時、前後合計差 40 分內（±20）才符合，不符合標早退／缺下班卡（天數照算）</option><option value="0">不檢查</option></select></label><label>物業出勤規範<select id="rgPc"><option value="1">檢查：做滿 9 小時、前後合計差 30 分內（±15）才符合，不符合標早退／缺下班卡（只標出來）</option><option value="0">不檢查</option></select></label></div>
         <div class="row"><label style="flex:1">只收「有人找我」的通知（員編，逗號分開；系統提醒如綁定錯誤、人員資料、自動出編不顯示）<input id="rgNq" style="width:100%"></label></div>
         <div class="row"><label style="flex:1">幹部判定：職稱含<input id="rgSt" style="width:100%"></label></div>
@@ -2057,7 +2061,7 @@ var ADMIN_HTML = `<!DOCTYPE html>
           <tr><td>物業</td><td><input type="checkbox" id="duPOn"></td><td><input id="duPL" size="5"></td><td><input type="number" id="duPH" style="width:64px"></td><td><select id="duPT"><option value="30">±15 分</option><option value="40">±20 分</option><option value="60">±30 分</option><option value="120">±60 分</option></select></td><td><input type="number" step="0.5" id="duPR" style="width:56px"></td><td><input type="number" step="0.5" id="duPC" style="width:56px"></td><td>員編開頭<input id="duPNo" size="8" placeholder="cc"> 或職稱含<input id="duPTi" size="18"></td><td></td></tr>
           <tr><td>內勤<div class="muted" style="font-size:12px">正常 9 小時（含午休），彈性：做滿下面小時就可以離開</div></td><td><input type="checkbox" id="duOOn"></td><td><input id="duOL" size="5"></td><td><input type="number" id="duOH" style="width:64px"></td><td><select id="duOT"><option value="30">±15 分</option><option value="40">±20 分</option><option value="60">±30 分</option><option value="120">±60 分</option></select></td><td><input type="number" step="0.5" id="duOR" style="width:56px"></td><td class="muted">同物業</td><td>打卡案場含<input id="duOS" size="8">（不含幹部）</td><td><label style="flex-direction:row;gap:4px"><input type="checkbox" id="duOW"> 只算週一到五</label><label style="flex-direction:row;gap:4px">超過<input type="number" id="duOA" style="width:56px">小時才算加班（9 小時含午休 1 小時，實際工時 8 小時，不算加班）</label></td></tr>
         </tbody></table></div>
-        <div class="row" style="margin-top:8px;align-items:center"><b>物業薪資規則</b><label>一週上班<input type="number" id="duPWd" style="width:48px"> 天</label><label>休<input type="number" id="duPWr" style="width:48px"> 天</label><label>一個月約<input type="number" id="duPMd" style="width:52px"> 個工作天（四週）</label><label>請事假等無薪假，一天扣 月薪 ÷<input type="number" id="duPDiv" style="width:52px"></label></div>
+        <div class="row" style="margin-top:8px;align-items:center"><b>物業薪資規則</b><label>一週上班<input type="number" id="duPWd" style="width:48px"> 天</label><label>休<input type="number" id="duPWr" style="width:48px"> 天</label><label title="勾選：一週任選幾天上班、休哪幾天都可以，一週上不滿才算曠職；不勾：固定週一到週五"><input type="checkbox" id="duPFw"> 休哪天不限（不固定週一到五）</label><label>一個月約<input type="number" id="duPMd" style="width:52px"> 個工作天（四週）</label><label>請事假等無薪假，一天扣 月薪 ÷<input type="number" id="duPDiv" style="width:52px"></label></div>
         <div class="row" style="align-items:center"><label>一天上班<input type="number" step="0.5" id="duPDw" style="width:52px"> 小時</label><label style="flex-direction:row;gap:4px"><input type="checkbox" id="duPHo"> 請假<input type="number" step="0.5" id="duPHf" style="width:52px"> ～<input type="number" step="0.5" id="duPHt" style="width:52px"> 小時算半天</label><span class="muted">不勾＝一律按小時扣（月薪÷30÷一天小時×時數）：8 小時就是一天，4 小時就是 4 小時，10 小時就是 10 小時</span></div>
         <p class="muted" id="duPEx" style="margin:4px 0 0"></p>
         <div class="row" style="margin-top:8px"><label>生效日<input type="date" id="duFrom"></label><label>交班可提早（分）<input type="number" id="duHo" style="width:70px"></label><button class="primary" id="duSave">儲存</button><span class="muted" id="duMsg"></span></div>
@@ -3859,7 +3863,7 @@ var ADMIN_HTML = `<!DOCTYPE html>
     this.value = '';
   };
   /* 工時規則編輯（陳軒朋 12/08：規則寫在後台，可以修改編輯） */
-  var RGF = [['rgWm', 'warnMin', 1], ['rgWt', 'warnTimes', 1], ['rgRf', 'ruleFrom'], ['rgFl', 'fixLimit', 1], ['rgFf', 'fixFrom'], ['rgPl', 'punchLockSec', 1], ['rgLu', 'leaveUnitH', 1], ['rgDo', 'daysOnly', 1], ['rgGc', 'guardCheck', 1], ['rgPc', 'propCheck', 1], ['rgNq', 'ntcQuiet'], ['rgSt', 'supTitles'], ['rgSd', 'supDepts'], ['rgNr', 'noRules']];
+  var RGF = [['rgWm', 'warnMin', 1], ['rgWt', 'warnTimes', 1], ['rgRf', 'ruleFrom'], ['rgFl', 'fixLimit', 1], ['rgFf', 'fixFrom'], ['rgFb', 'fixBack'], ['rgPl', 'punchLockSec', 1], ['rgLu', 'leaveUnitH', 1], ['rgDo', 'daysOnly', 1], ['rgGc', 'guardCheck', 1], ['rgPc', 'propCheck', 1], ['rgNq', 'ntcQuiet'], ['rgSt', 'supTitles'], ['rgSd', 'supDepts'], ['rgNr', 'noRules']];
   function rgFill(c) { RGF.forEach(function (f) { $(f[0]).value = c[f[1]] == null ? '' : c[f[1]]; }); }
   function rgLoad() { api('/rules-cfg').then(function (d) { RG_DEF = d.def; rgFill(d.cfg); }).catch(err('rgMsg')); }
   var RG_DEF = null;
@@ -3870,7 +3874,7 @@ var ADMIN_HTML = `<!DOCTYPE html>
   function duLoad() { rgLoad(); api('/duty-rules').then(function (d) {
     var g = d.guard, pr = d.prop, o = d.office;
     $('duGOn').checked = g.on !== false; $('duGL').value = g.label; $('duGH').value = g.hours; tolSel('duGT', g.tol); $('duGTi').value = g.titles || ''; $('duGNo').value = g.nos == null ? 'x|t|w' : g.nos; $('duGB').value = g.base == null ? 38200 : g.base; $('duGNd').value = g.normDays || 20; $('duGFd').value = g.fullDays || 24; $('duGS').value = g.starts || '';
-    $('duPWd').value = pr.weekDays || 5; $('duPWr').value = pr.weekRest == null ? 2 : pr.weekRest; $('duPMd').value = pr.monthDays || 22; $('duPDiv').value = pr.payDiv || 30; $('duPDw').value = pr.dayWork || 8; $('duPHf').value = pr.halfFrom == null ? 4 : pr.halfFrom; $('duPHt').value = pr.halfTo == null ? 4.5 : pr.halfTo; $('duPHo').checked = !!pr.halfOn; duPEx(); duPEx(); $('duPOn').checked = pr.on !== false; $('duPL').value = pr.label; $('duPH').value = pr.hours; tolSel('duPT', pr.tol); $('duPTi').value = pr.titles || ''; $('duPNo').value = pr.nos == null ? 'cc' : pr.nos;
+    $('duPWd').value = pr.weekDays || 5; $('duPWr').value = pr.weekRest == null ? 2 : pr.weekRest; $('duPFw').checked = pr.freeWeek !== false; $('duPMd').value = pr.monthDays || 22; $('duPDiv').value = pr.payDiv || 30; $('duPDw').value = pr.dayWork || 8; $('duPHf').value = pr.halfFrom == null ? 4 : pr.halfFrom; $('duPHt').value = pr.halfTo == null ? 4.5 : pr.halfTo; $('duPHo').checked = !!pr.halfOn; duPEx(); duPEx(); $('duPOn').checked = pr.on !== false; $('duPL').value = pr.label; $('duPH').value = pr.hours; tolSel('duPT', pr.tol); $('duPTi').value = pr.titles || ''; $('duPNo').value = pr.nos == null ? 'cc' : pr.nos;
     $('duOOn').checked = o.on !== false; $('duOL').value = o.label; $('duOH').value = o.hours; tolSel('duOT', o.tol); $('duOS').value = o.site || ''; $('duOW').checked = !!o.weekdays; $('duOA').value = o.otAfter || 9;
     [['G', g], ['P', pr], ['O', o]].forEach(function (x) { $('du' + x[0] + 'R').value = x[1].rest == null ? 0 : x[1].rest; if (x[0] !== 'O') $('du' + x[0] + 'C').value = x[1].comp || 8; });
     $('duFrom').value = d.from; $('duHo').value = d.handover; }).catch(function () {}); }
@@ -3893,7 +3897,7 @@ var ADMIN_HTML = `<!DOCTYPE html>
   $('duSave').onclick = function () {
     api('/duty-rules', { from: $('duFrom').value, handover: +$('duHo').value,
       guard: { on: $('duGOn').checked, label: $('duGL').value, hours: +$('duGH').value, tol: +$('duGT').value, rest: +$('duGR').value, comp: +$('duGC').value, titles: $('duGTi').value, nos: $('duGNo').value, base: +$('duGB').value, normDays: +$('duGNd').value, fullDays: +$('duGFd').value, starts: $('duGS').value },
-      prop: { on: $('duPOn').checked, label: $('duPL').value, hours: +$('duPH').value, tol: +$('duPT').value, rest: +$('duPR').value, comp: +$('duPC').value, titles: $('duPTi').value, nos: $('duPNo').value, weekDays: +$('duPWd').value, weekRest: +$('duPWr').value, monthDays: +$('duPMd').value, payDiv: +$('duPDiv').value, dayWork: +$('duPDw').value, halfFrom: +$('duPHf').value, halfTo: +$('duPHt').value, halfOn: $('duPHo').checked },
+      prop: { on: $('duPOn').checked, label: $('duPL').value, hours: +$('duPH').value, tol: +$('duPT').value, rest: +$('duPR').value, comp: +$('duPC').value, titles: $('duPTi').value, nos: $('duPNo').value, weekDays: +$('duPWd').value, weekRest: +$('duPWr').value, freeWeek: $('duPFw').checked, monthDays: +$('duPMd').value, payDiv: +$('duPDiv').value, dayWork: +$('duPDw').value, halfFrom: +$('duPHf').value, halfTo: +$('duPHt').value, halfOn: $('duPHo').checked },
       office: { on: $('duOOn').checked, label: $('duOL').value, hours: +$('duOH').value, tol: +$('duOT').value, rest: +$('duOR').value, site: $('duOS').value, weekdays: $('duOW').checked, otAfter: +$('duOA').value } })
       .then(function () { msg('duMsg', '已儲存，重新整理今日異常／月結就會照新規則算', 'ok'); duLoad(); }).catch(err('duMsg'));
   };
@@ -6660,7 +6664,7 @@ async function lawCheck(env, month) {
 __name(lawCheck, "lawCheck");
 var RULE_FROM = "2026-12-07", WARN_MIN = 15, WARN_TIMES = 3, PUNCH_LOCK_SEC = 20;
 /* 其他規則（陳軒朋 12/08「所有規則後台可編輯」）：settings.rules_cfg，後台「出勤月結 → 其他規則（可編輯）」改；每次請求讀一次（60 秒快取） */
-var RULES_DEF = { ntcQuiet: "Q103", leaveUnitH: 1, daysOnly: 1, guardCheck: 1, propCheck: 1, ruleFrom: "2026-12-07", warnMin: 15, warnTimes: 3, fixLimit: 3, fixFrom: "2026-12-08", punchLockSec: 20, supTitles: "副總|經理|協理|襄理|督導|副理|幹部|主任|主管|處長|總經理|營運長|技術長|管理長", supDepts: "幹部|內勤|後勤|總管理處|財務|稽核|行政|人資|董事長", noRules: "ccx=秘書|財秘|行秘\ncct=總幹事|社區經理\nw=機動\nt=夜班|安管\nq=總公司|內勤|協理|幹部|經理|副理|襄理|行政|督導|會計|人資|助理|專員|主任|處長|副總|課長|組長|主管\nx=日班|保全|管理員|特勤|警衛|門禁" };
+var RULES_DEF = { ntcQuiet: "Q103", leaveUnitH: 1, daysOnly: 1, guardCheck: 1, propCheck: 1, ruleFrom: "2026-12-07", warnMin: 15, warnTimes: 3, fixLimit: 3, fixFrom: "2026-12-08", fixBack: "2026-12-01", punchLockSec: 20, supTitles: "副總|經理|協理|襄理|督導|副理|幹部|主任|主管|處長|總經理|營運長|技術長|管理長", supDepts: "幹部|內勤|後勤|總管理處|財務|稽核|行政|人資|董事長", noRules: "ccx=秘書|財秘|行秘\ncct=總幹事|社區經理\nw=機動\nt=夜班|安管\nq=總公司|內勤|協理|幹部|經理|副理|襄理|行政|督導|會計|人資|助理|專員|主任|處長|副總|課長|組長|主管\nx=日班|保全|管理員|特勤|警衛|門禁" };
 var rulesCache = { ms: 0, v: null };
 async function loadRules(DB, force) {
   if (!force && rulesCache.v && Date.now() - rulesCache.ms < 6e4) return rulesCache.v;
@@ -6668,7 +6672,7 @@ async function loadRules(DB, force) {
   const v = { ...RULES_DEF, ...x };
   const D = (d) => /^\d{4}-\d{2}-\d{2}$/.test(d || ""), N = (n, lo, hi, dv) => Number.isFinite(+n) && +n >= lo && +n <= hi ? +n : dv, RE = (t, dv) => { try { return t ? new RegExp(t) : dv; } catch (e) { return dv; } };
   RULE_FROM = D(v.ruleFrom) ? v.ruleFrom : RULES_DEF.ruleFrom; WARN_MIN = N(v.warnMin, 0, 120, 15); WARN_TIMES = N(v.warnTimes, 0, 31, 3);
-  FIX_LIMIT = N(v.fixLimit, 0, 31, 3); FIX_FROM = D(v.fixFrom) ? v.fixFrom : RULES_DEF.fixFrom; PUNCH_LOCK_SEC = N(v.punchLockSec, 0, 600, 20);
+  FIX_LIMIT = N(v.fixLimit, 0, 31, 3); FIX_FROM = D(v.fixFrom) ? v.fixFrom : RULES_DEF.fixFrom; FIX_BACK = D(v.fixBack) ? v.fixBack : ""; PUNCH_LOCK_SEC = N(v.punchLockSec, 0, 600, 20);
   SUP_TITLE_RE = RE(v.supTitles, SUP_TITLE_RE); SUP_DEPT_RE = RE(v.supDepts, SUP_DEPT_RE);
   const nr = String(v.noRules || "").split(/\n+/).map((l) => l.split("=")).filter((a) => a.length === 2 && /^[a-z]{1,4}$/i.test(a[0].trim()) && a[1].trim()).map((a) => { try { return [a[0].trim().toLowerCase(), new RegExp(a[1].trim())]; } catch (e) { return null; } }).filter(Boolean);
   if (nr.length) NO_RULES = nr;
@@ -6677,7 +6681,7 @@ async function loadRules(DB, force) {
 }
 __name(loadRules, "loadRules");
 /* 補卡每月 3 次（只限案場同仁，幹部不限）：只算「補 12/8 以後日期」的補卡；補 12/7 以前（含 12/7）的日子不算、不限次數（陳軒朋 12/07：有人回補之前的，先開放） */
-var FIX_LIMIT = 3, FIX_FROM = "2026-12-08";
+var FIX_LIMIT = 3, FIX_FROM = "2026-12-08", FIX_BACK = "2026-12-01";
 var fixFromMs = /* @__PURE__ */ __name(() => twMs(FIX_FROM, "00:00"), "fixFromMs");
 async function fixUsed(DB, empId, date) {
   const m0 = date.slice(0, 8) + "01", m1 = date.slice(0, 8) + "31";
@@ -7209,7 +7213,7 @@ async function apiMy(req, env) {
     sites: (await activeSites(env)).map((x) => x.name),
     leaveTypes: types.length ? types : ["\u7279\u4F11", "\u4E8B\u5047", "\u75C5\u5047", "\u751F\u7406\u5047", "\u5BB6\u5EAD\u7167\u9867\u5047", "\u516C\u5047", "\u5A5A\u5047", "\u55AA\u5047", "\u88DC\u4F11/\u8ABF\u4F11"],
     recent: sched,
-    fix: { used: await fixUsed(DB, emp.id, today), limit: FIX_LIMIT, sup: !!await supReason(DB, emp), active: today >= FIX_FROM },
+    fix: { used: await fixUsed(DB, emp.id, today), limit: FIX_LIMIT, back: [addDays(today, -7), FIX_BACK || "9999"].sort()[0], sup: !!await supReason(DB, emp), active: today >= FIX_FROM },
     today
   });
 }
@@ -7228,8 +7232,10 @@ async function apiRequest(req, env) {
   const reason = String(b.reason || "").trim().slice(0, 200);
   const loc = isNum(b.lat) && isNum(b.lng) ? [b.lat, b.lng, isNum(b.acc) ? b.acc : null] : [null, null, null];
   if (b.kind === "punch") {
-    if (!DATE_RE.test(b.date || "") || b.date > today || b.date < addDays(today, -7))
-      return json({ error: "\u88DC\u5361\u53EA\u80FD\u88DC\u6700\u8FD1 7 \u5929" }, 400);
+    /* 補卡最早可補到 rules_cfg.fixBack（陳軒朋 12/10「可以補 1 號開始的」，預設 2026-12-01）或最近 7 天，取較早的 */
+    const fixMin = [addDays(today, -7), FIX_BACK || "9999"].sort()[0];
+    if (!DATE_RE.test(b.date || "") || b.date > today || b.date < fixMin)
+      return json({ error: "\u88DC\u5361\u6700\u65E9\u53EA\u80FD\u88DC\u5230 " + fixMin.slice(5).replace("-", "/") }, 400);
     if (b.io !== "in" && b.io !== "out")
       return json({ error: "\u8ACB\u9078\u4E0A\u73ED\u6216\u4E0B\u73ED" }, 400);
     if (!TIME_RE.test(b.time || ""))
@@ -7746,6 +7752,8 @@ async function dutySummary(env, emp, month, days) {
   }
   if (!D) return { cat: "不列計", rule: "", note: "你的職務不列計上下班時數（只記錄）", need: null, worked: days.filter((x) => (x.in || x.out) && x.date >= from).length, leave: 0, absent: 0, early: 0, earlyMin: 0, noout: 0, flags: {} };
   const wk = D.role !== "guard", tolM = D.tol || 0, needM = D.hours * 60;
+  /* 物業一週任選 5 天（陳軒朋 12/10「ccx cct 一周五天 一天九小 無限制時段」）：休哪天不限，平日沒來不直接記曠職，改成每週（一到日）上班＋請假天數不滿才算；duty_rules.prop.freeWeek 預設開 */
+  const fw = D.role === "prop" && R.prop && R.prop.freeWeek !== false, wkC = new Map();
   /* 只看出勤天數（陳軒朋 12/09「後面不去對應排班，只看出勤天數就能算薪水，不用參考任何班表」，rules_cfg.daysOnly 預設 1）：當天有紀錄就算出勤一天，不算早退、缺下班卡 */
   const RC = await loadRules(DB), daysOnly = Number(RC.daysOnly ?? 1) === 1;
   /* 保全照天數計薪，但要檢查出勤有沒有符合規範（陳軒朋 12/10「看出勤有沒有符合規範，沒有超出 20 ± 標準差 ttl 40 分」）：rules_cfg.guardCheck 預設 1 */
@@ -7775,7 +7783,7 @@ async function dutySummary(env, emp, month, days) {
   const voidD = new Set(); try { for (const r of (await DB.prepare("SELECT date FROM att_exempt WHERE emp_id = ? AND part = 'void' AND date BETWEEN ? AND ?").bind(emp.id, from, end).all()).results) voidD.add(r.date); } catch (e) {}
   /* 內勤、幹部假日報班（陳軒朋 12/09「我的假日報班不要算出勤，除非加班；內勤是」）：週末、國定假日只有報班／簽到、沒有打上下班卡時，不算出勤；那天有核准的加班申請才算 */
   const otD = new Set(); if (D.role === "office" || D.role === "sup") try { for (const r of (await DB.prepare("SELECT date FROM requests WHERE emp_id IN (SELECT value FROM json_each(?)) AND kind = 'ot' AND status = 'approved' AND date BETWEEN ? AND ?").bind(JSON.stringify(ids), from, end).all()).results) otD.add(r.date); } catch (e) {}
-  const out = { cat: D.label, role: D.role, hours: D.hours, rule: D.role === "office" ? "" : D.role === "sup" ? "幹部：不看上下班時數，平日有任何紀錄（打卡、簽到、報班）就算有上班；沒請假又整天沒紀錄才算曠職" : D.label + "：每班 " + D.hours + " 小時，容許 " + tolM + " 分鐘" + (wk ? "，週一到週五" : "，有出勤才算天數"), need: wk ? 0 : null, worked: 0, ok: 0, leave: 0, absent: 0, early: 0, earlyMin: 0, noout: 0, flags: {}, from: start };
+  const out = { cat: D.label, role: D.role, hours: D.hours, rule: D.role === "office" ? "" : D.role === "sup" ? "幹部：不看上下班時數，平日有任何紀錄（打卡、簽到、報班）就算有上班；沒請假又整天沒紀錄才算曠職" : D.label + "：每班 " + D.hours + " 小時，容許 " + tolM + " 分鐘" + (fw ? "，一週上 " + (R.prop.weekDays || 5) + " 天、休哪天不限" : wk ? "，週一到週五" : "，有出勤才算天數"), need: wk ? 0 : null, worked: 0, ok: 0, leave: 0, absent: 0, early: 0, earlyMin: 0, noout: 0, flags: {}, from: start };
   for (let d = from; d <= end; d = addDays(d, 1)) {
     const w = new Date(d + "T00:00:00Z").getUTCDay(), workday = w !== 0 && w !== 6 && !LEAVE_HOLIDAYS.has(d);
     if (wk && workday) out.need++;
@@ -7790,11 +7798,12 @@ async function dutySummary(env, emp, month, days) {
     if (!repOk) { rp.delete(d); ck.delete(d); }
     const has = !!(inMs || outMs || rp.has(d) || np.has(d) || ck.has(d)), lvM = lv.get(d) || 0, exD = ex.get(d) || 0;
     if (has) out.worked++;
+    if (fw && d >= start && d < today) { const k = addDays(d, -((w + 6) % 7)), c = wkC.get(k) || { ev: 0, hol: 0, cr: 0, last: d }; c.ev++; if (w !== 0 && w !== 6 && LEAVE_HOLIDAYS.has(d)) c.hol++; c.cr += has || lvM >= needM || exD >= 1 ? 1 : exD >= 0.5 ? 0.5 : 0; c.last = d; wkC.set(k, c); }
     if (D.role === "sup") { if (lvM >= needM || exD >= 1) { if (!has) out.leave++; continue; } if (d < start || d >= today || !workday) continue; if (has) { out.ok++; continue; } if (lvM) continue; let ng = null; try { ng = await nightGrant(DB, JSON.stringify(ids), d, await supRule(DB)); } catch (e) {} if (ng && ng.days >= 1) { out.leave++; out.flags[d] = "前一晚夜間有記錄，白天免出勤"; continue; } if (ng && ng.days > 0) { out.absent += 0.5; out.flags[d] = "前一晚夜間有記錄上午免出勤，下午沒有紀錄（曠職半天）"; continue; } out.absent++; out.flags[d] = "整天沒有紀錄（曠職）"; continue; }
     if (rp.has(d) && !inMs) { out.ok++; continue; }
     if (lvM >= needM || exD >= 1) { if (!has) out.leave++; continue; }
     if (d < start || d >= today) continue;
-    if (!has) { if (wk && workday && !lvM) { out.absent++; out.flags[d] = "未打卡（曠職）"; } continue; }
+    if (!has) { if (wk && workday && !lvM && !fw) { out.absent++; out.flags[d] = "未打卡（曠職）"; } continue; }
     if (daysOnly && !gChk) { out.ok++; continue; }
     if (inMs && !outMs) { out.noout++; out.flags[d] = "缺下班卡"; continue; }
     if (!inMs) continue;
@@ -7802,10 +7811,12 @@ async function dutySummary(env, emp, month, days) {
     if (short > tolM) { out.early++; out.earlyMin += short; out.flags[d] = "早退 " + short + " 分（做了 " + Math.floor(workM / 60) + " 小時 " + (workM % 60) + " 分）"; }
     else out.ok++;
   }
+  if (fw) { const WD = +(R.prop.weekDays || 5), WR = R.prop.weekRest == null ? 7 - WD : +R.prop.weekRest;
+    for (const [k, c] of wkC) { const req = Math.max(0, Math.min(WD, c.ev - WR) - c.hol), miss = req - c.cr; if (miss > 0) { out.absent += miss; out.flags[c.last] = (out.flags[c.last] ? out.flags[c.last] + "；" : "") + k.slice(5).replace("-", "/") + " 那週上班 " + c.cr + " 天，應 " + req + " 天，少 " + miss + " 天（曠職）"; } } }
   out.att = out.worked + out.leave;
   if (gChk && daysOnly) out.flagOnly = true;
-  if (gChk) out.rule = D.label + "：" + (D.role === "guard" ? "上幾天算幾天；" : "") + "每班 " + D.hours + " 小時，前後合計差 " + tolM + " 分內（±" + tolM / 2 + "，最少 " + Math.floor((needM - tolM) / 60) + " 小時 " + ((needM - tolM) % 60) + " 分）符合規範，不符合會標出來";
-  else if (daysOnly && D.role !== "sup" && D.role !== "office") out.rule = D.label + "：只看出勤天數，有打卡就算一天（不算早退、不對照班表）" + (wk ? "，週一到週五" : "");
+  if (gChk) out.rule = D.label + "：" + (D.role === "guard" ? "上幾天算幾天；" : "") + "每班 " + D.hours + " 小時，前後合計差 " + tolM + " 分內（±" + tolM / 2 + "，最少 " + Math.floor((needM - tolM) / 60) + " 小時 " + ((needM - tolM) % 60) + " 分）符合規範，不符合會標出來" + (fw ? "；一週上 " + (R.prop.weekDays || 5) + " 天、休哪天不限" : "");
+  else if (daysOnly && D.role !== "sup" && D.role !== "office") out.rule = D.label + "：只看出勤天數，有打卡就算一天（不算早退、不對照班表）" + (fw ? "，一週上 " + (R.prop.weekDays || 5) + " 天、休哪天不限" : wk ? "，週一到週五" : "");
   out.unpaidDays = Math.round(lvPay.unpaid * 100) / 100; out.halfDays = Math.round(lvPay.half * 100) / 100; out.paidLeaveDays = Math.round(lvPay.paid * 100) / 100;
   return out;
 }
@@ -9531,7 +9542,7 @@ __name(apiPing, "apiPing");
 var DUTY_DEF = {
   from: "2026-12-08", handover: 30,
   guard: { on: true, label: "保全", hours: 12, tol: 40, nos: "x|t|w", base: 38200, normDays: 20, fullDays: 24, titles: "保全|安管|機動|特勤|警衛", starts: "05:00-09:20,17:00-21:20", rest: 0, comp: 10 },
-  prop: { on: true, label: "物業", hours: 9, tol: 30, nos: "cc", titles: "總幹事|秘|祕|物業", rest: 1, comp: 8, weekDays: 5, weekRest: 2, monthDays: 22, payDiv: 30, dayWork: 8, halfOn: false, halfFrom: 4, halfTo: 4.5 },
+  prop: { on: true, label: "物業", hours: 9, tol: 30, nos: "cc", titles: "總幹事|秘|祕|物業", rest: 1, comp: 8, weekDays: 5, weekRest: 2, freeWeek: true, monthDays: 22, payDiv: 30, dayWork: 8, halfOn: false, halfFrom: 4, halfTo: 4.5 },
   office: { on: true, label: "內勤", hours: 8, tol: 120, site: "汐科", weekdays: true, otAfter: 9, rest: 1, comp: 8 }
 };
 var DUTY_FROM = DUTY_DEF.from, dutyCache = { ms: 0, v: null };
@@ -11617,7 +11628,7 @@ async function adminRoutes(req, env, url, p, M, DB, b) {
     const num = (v, lo, hi, dv) => { const n = Number(v); return Number.isFinite(n) && n >= lo && n <= hi ? n : dv; };
     const one = (k, x) => { const d = DUTY_DEF[k], o = { on: x && x.on !== false, label: String(x && x.label || d.label).slice(0, 10), hours: num(x && x.hours, 1, 24, d.hours), tol: num(x && x.tol, 0, 120, d.tol), rest: num(x && x.rest, 0, 6, d.rest), comp: num(x && x.comp, 1, 24, d.comp) };
       if (k !== "office") { o.titles = String(x && x.titles != null ? x.titles : d.titles).slice(0, 200); o.nos = String(x && x.nos != null ? x.nos : d.nos).toLowerCase().replace(/[^a-z|, ]/g, "").slice(0, 60); }
-      if (k === "prop") { o.weekDays = num(x && x.weekDays, 1, 7, d.weekDays); o.weekRest = num(x && x.weekRest, 0, 6, d.weekRest); o.monthDays = num(x && x.monthDays, 1, 31, d.monthDays); o.payDiv = num(x && x.payDiv, 1, 31, d.payDiv); o.dayWork = num(x && x.dayWork, 1, 24, d.dayWork); o.halfFrom = num(x && x.halfFrom, 0, 24, d.halfFrom); o.halfTo = num(x && x.halfTo, 0, 24, d.halfTo); o.halfOn = !!(x && x.halfOn); }
+      if (k === "prop") { o.weekDays = num(x && x.weekDays, 1, 7, d.weekDays); o.weekRest = num(x && x.weekRest, 0, 6, d.weekRest); o.freeWeek = x && x.freeWeek != null ? !!x.freeWeek : d.freeWeek; o.monthDays = num(x && x.monthDays, 1, 31, d.monthDays); o.payDiv = num(x && x.payDiv, 1, 31, d.payDiv); o.dayWork = num(x && x.dayWork, 1, 24, d.dayWork); o.halfFrom = num(x && x.halfFrom, 0, 24, d.halfFrom); o.halfTo = num(x && x.halfTo, 0, 24, d.halfTo); o.halfOn = !!(x && x.halfOn); }
       if (k === "guard") { o.starts = String(x && x.starts != null ? x.starts : d.starts).replace(/[^0-9:,\- ]/g, "").slice(0, 100); o.base = num(x && x.base, 0, 200000, d.base); o.normDays = num(x && x.normDays, 1, 31, d.normDays); o.fullDays = num(x && x.fullDays, 1, 31, d.fullDays); }
       if (k === "office") { o.site = String(x && x.site != null ? x.site : d.site).slice(0, 20); o.weekdays = !!(x && x.weekdays); o.otAfter = num(x && x.otAfter, 1, 24, d.otAfter); }
       return o; };
