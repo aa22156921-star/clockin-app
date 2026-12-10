@@ -7792,6 +7792,8 @@ async function dutySummary(env, emp, month, days, app) {
   const nm = new Map();
   if (emp.emp_no) try { for (const x of (await DB.prepare("SELECT date, nueip_in, nueip_out FROM nueip_diff WHERE UPPER(emp_no) = UPPER(?) AND date BETWEEN ? AND ?").bind(emp.emp_no, from, end).all()).results) nm.set(x.date + "|" + String(emp.emp_no).toUpperCase(), x); } catch (e) {}
   const lv = new Map(), ex = new Map(), rp = new Set(), np = new Set(), repMs = [];
+  /* 核准的補卡也算打卡（陳軒朋 12/10「幫補」：謝劭謙 X480 12/08 補下班 19:10 已核准，卻被人易一筆 08:52 當下班，算成早退 578 分）；App 打卡沒有才用補卡，補卡優先於人易 */
+  const fixD = new Map(); try { for (const r of (await DB.prepare("SELECT date, io, time FROM requests WHERE emp_id IN (SELECT value FROM json_each(?)) AND kind = 'punch' AND status = 'approved' AND date BETWEEN ? AND ?").bind(JSON.stringify(ids), from, end).all()).results) { const o = fixD.get(r.date) || {}; o[r.io] = r.time; fixD.set(r.date, o); } } catch (e) {}
   /* 內勤在外報班（含 LINE 報班）也算有上班（陳軒朋 12/09） */
   if (D.role === "office" || D.role === "sup") try { for (const r of (await DB.prepare("SELECT ms FROM reports WHERE emp_id IN (SELECT value FROM json_each(?)) AND ms >= ? AND ms < ? AND COALESCE(verdict, 'ok') = 'ok'").bind(JSON.stringify(ids), d0, d1).all()).results) { rp.add(twDate(r.ms)); repMs.push(r.ms); } } catch (e) {}
   if (emp.emp_no) try { for (const r of (await DB.prepare("SELECT DISTINCT date FROM nueip_punch_log WHERE UPPER(emp_no) = UPPER(?) AND date BETWEEN ? AND ?").bind(emp.emp_no, from, end).all()).results) np.add(r.date); } catch (e) {}
@@ -7814,6 +7816,8 @@ async function dutySummary(env, emp, month, days, app) {
     let inMs = (pg.find((p) => p.kind === "in" && p.ms >= a0 && p.ms < a1) || {}).ms || null, outMs = null;
     if (inMs) outMs = (pg.find((p) => p.kind === "out" && p.ms > inMs && p.ms <= inMs + 16 * 36e5) || {}).ms || null;
     else { const o = pg.filter((p) => p.kind === "out" && p.ms >= a0 && p.ms < a1).pop(); if (o && !pg.some((p) => p.kind === "in" && p.ms < o.ms && p.ms >= o.ms - 16 * 36e5)) outMs = o.ms; }
+    const fq = fixD.get(d);
+    if (fq) { if (!inMs && fq.in) inMs = twMs(d, String(fq.in).slice(0, 5)); if (!outMs && fq.out) { let o = twMs(d, String(fq.out).slice(0, 5)); if (inMs && o <= inMs) o += 864e5; outMs = o; } }
     const nr = emp.emp_no ? nm.get(d + "|" + String(emp.emp_no).toUpperCase()) : null;
     if (nr) { if (!inMs && nr.nueip_in) inMs = twMs(d, String(nr.nueip_in).slice(0, 5)); if (!outMs && nr.nueip_out) { let o = twMs(d, String(nr.nueip_out).slice(0, 5)); if (inMs && o <= inMs) o += 864e5; outMs = o; } }
     if (voidD.has(d)) continue;
