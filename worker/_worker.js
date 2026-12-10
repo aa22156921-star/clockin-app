@@ -7852,10 +7852,10 @@ async function dutySummary(env, emp, month, days, app) {
   if (D.role !== "guard") { out.mStd = +last.slice(8); out.mDay = today > last ? out.mStd : today < last.slice(0, 8) + "01" ? 0 : +today.slice(8); } /* 內勤、物業：已出勤 N／當月日曆天（30 或 31），陳軒朋 12/10「就 10/30 就好 或 10/31」 */
   out.att = out.worked + out.leave;
   if ((gChk && daysOnly) || oChk) out.flagOnly = true;
-  if (oChk) out.rule = "內勤：每天 " + oNeed / 60 + " 小時（含午休），不限上下班時段，緩衝時間 ±" + oTol / 2 + " 分（最少 " + Math.floor((oNeed - oTol) / 60) + " 小時" + ((oNeed - oTol) % 60 ? " " + (oNeed - oTol) % 60 + " 分" : "") + "）；沒打下班卡以最後一筆報班當下班；從上班卡算起，不算遲到";
+  if (oChk) out.rule = "內勤：週一到週五上班，每天 " + oNeed / 60 + " 小時（含午休），不限上下班時段，緩衝時間 ±" + oTol / 2 + " 分（最少 " + Math.floor((oNeed - oTol) / 60) + " 小時" + ((oNeed - oTol) % 60 ? " " + (oNeed - oTol) % 60 + " 分" : "") + "）；沒打下班卡以最後一筆報班當下班；從上班卡算起，不算遲到";
   out.showIf = showMe;
-  if (gChk) out.rule = D.label + "：" + (D.role === "guard" ? "上幾天算幾天；" : "") + "每班 " + D.hours + " 小時，緩衝時間 ±" + tolM / 2 + " 分（前後合計 " + tolM + " 分，最少 " + Math.floor((needM - tolM) / 60) + " 小時 " + ((needM - tolM) % 60) + " 分）符合規範，不符合會標出來；從上班卡算起，不算遲到" + (fw ? "；一週上 " + (R.prop.weekDays || 5) + " 天、休哪天不限" : "");
-  else if (daysOnly && D.role !== "sup" && D.role !== "office") out.rule = D.label + "：只看出勤天數，有打卡就算一天（不算早退、不對照班表）" + (fw ? "，一週上 " + (R.prop.weekDays || 5) + " 天、休哪天不限" : wk ? "，週一到週五" : "");
+  if (gChk) out.rule = D.label + "：" + (D.role === "guard" ? "上幾天算幾天；" : fw ? "一週上 " + (R.prop.weekDays || 5) + " 天（休哪天不限）；" : "") + "每班 " + D.hours + " 小時，緩衝時間 ±" + tolM / 2 + " 分（前後合計 " + tolM + " 分，最少 " + Math.floor((needM - tolM) / 60) + " 小時 " + ((needM - tolM) % 60) + " 分）符合規範，不符合會標出來；從上班卡算起，不算遲到";
+  else if (daysOnly && D.role !== "sup" && D.role !== "office") out.rule = D.label + "：" + (fw ? "一週上 " + (R.prop.weekDays || 5) + " 天（休哪天不限）；" : wk ? "週一到週五上班；" : "") + "只看出勤天數，有打卡就算一天（不算早退、不對照班表）";
   out.unpaidDays = Math.round(lvPay.unpaid * 100) / 100; out.halfDays = Math.round(lvPay.half * 100) / 100; out.paidLeaveDays = Math.round(lvPay.paid * 100) / 100;
   return out;
 }
