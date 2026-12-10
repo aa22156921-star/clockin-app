@@ -2101,6 +2101,7 @@ var ADMIN_HTML = `<!DOCTYPE html>
         <label>\u72C0\u614B<select id="pyStatus"><option value="">\u5168\u90E8</option></select></label>
         <label>\u641C\u5C0B<input id="pyQ" placeholder="\u59D3\u540D\uFF0F\u8077\u7A31" size="10"></label>
         <button id="pyLoad">\u91CD\u65B0\u6574\u7406</button>
+        <button id="pyXls">下載 Excel（含帳號）</button>
       </div>
       <p class="muted" style="margin:6px 0 0" id="pyHint"></p></div>
       <div class="card"><div class="stats" id="pyStats"></div></div>
@@ -3458,6 +3459,11 @@ var ADMIN_HTML = `<!DOCTYPE html>
   };
   $('pyTabLv').onclick = function () { pyView('lv'); }; $('pyTabCa').onclick = function () { pyView('ca'); };
   $('pyLoad').onclick = pyLoadAll;
+  $('pyXls').onclick = function () { var pd = PY_SEL.lv || ''; if (!pd) return alert('沒有月份'); Promise.all([loadXLSX(), api('/paystruct/export?period=' + encodeURIComponent(pd))]).then(function (res) { var d = res[1];
+      var H = [['姓名', 'name'], ['身分證號', 'idno'], ['部門／案場', 'dept'], ['職稱', 'title'], ['狀態', 'status'], ['到職日', 'hire_date'], ['離職日', 'leave_date'], ['本薪(月)', 'base'], ['日薪', 'daily'], ['職務加給', 'duty'], ['全勤', 'full_att'], ['績效／專案', 'perf'], ['伙食／其他', 'other'], ['月薪結構合計', 'total'], ['勞保投保級距', 'grade'], ['上班日數', 'days'], ['實領', 'net'], ['銀行', 'bank'], ['分行', 'branch'], ['帳號', 'account'], ['與上月本薪是否不同', 'diff10'], ['備註', 'note'], ['不確定事項', 'unsure']];
+      var rows = d.rows.map(function (r) { var nt = String(r.note || ''), i = nt.indexOf('待確認：'); r.unsure = i >= 0 ? nt.slice(i + 4) : ''; r.note = i >= 0 ? nt.slice(0, i).replace(/｜$/, '') : nt; return H.map(function (h) { var v = r[h[1]]; return v == null ? '' : v; }); });
+      var ws = XLSX.utils.aoa_to_sheet([H.map(function (h) { return h[0]; })].concat(rows)); ws['!cols'] = H.map(function (h) { return { wch: h[1] === 'note' || h[1] === 'unsure' ? 40 : h[1] === 'account' || h[1] === 'idno' ? 18 : 12 }; });
+      var wb = XLSX.utils.book_new(); XLSX.utils.book_append_sheet(wb, ws, pd.slice(5) + '月薪資結構'); XLSX.writeFile(wb, pd.slice(5) + '月薪資結構_含人員資料.xlsx'); }).catch(function (x) { alert(x.message); }); };
   $('pyPeriod').onchange = function () { PY_SEL[PYV] = $('pyPeriod').value; (PYV === 'lv' ? loadLevel() : loadCalc()).then(function () { pyOpts(); payRows(); }).catch(function (x) { alert(x.message); }); };
   $('pyDept').onchange = payRows; $('pyStatus').onchange = payRows; $('pyQ').oninput = payRows;
 
@@ -6715,7 +6721,10 @@ async function attParams(env) {
 }
 __name(attParams, "attParams");
 async function monthlyPay(env, emp) {
-  const ps = await env.DB.prepare("SELECT base, daily, duty, other, period FROM pay_struct WHERE name = ? ORDER BY period DESC LIMIT 1").bind(baseName(emp.name)).first();
+  const ps = await env.DB.prepare("SELECT base, daily, duty, other, period, total FROM pay_struct WHERE name = ? ORDER BY period DESC LIMIT 1").bind(baseName(emp.name)).first().catch(() => null);
+  /* 陳軒朋 12/10「結構對完，錄入月薪結構暫時這樣算」：有「月薪結構合計」（total）就直接用它當月薪 */
+  if (ps && ps.total > 0)
+    return { month: +ps.total, base: +ps.base || +ps.total, src: "薪資結構 " + ps.period + "：月薪結構合計 " + ps.total };
   /* 月薪＝本薪＋職務加給＋其他固定加給（陳軒朋 12/09：我是三萬八＝本薪 34,000＋職務加給 4,000）；全勤、績效不算（會變動） */
   if (ps && ps.base)
     return { month: (+ps.base || 0) + (+ps.duty || 0) + (+ps.other || 0), base: +ps.base || 0, src: "薪資結構 " + ps.period + "：本薪 " + ps.base + (ps.duty ? "＋職務加給 " + ps.duty : "") + (ps.other ? "＋其他 " + ps.other : "") };
@@ -10832,6 +10841,13 @@ async function adminRoutes(req, env, url, p, M, DB, b) {
     for (let i = 0; i < st.length; i += 100)
       await DB.batch(st.slice(i, i + 100));
     return json({ ok: true, n: st.length });
+  }
+  if (p === "/paystruct/export" && M === "GET") {
+    /* 薪資結構整份下載（含身分證、到離職日、銀行帳號），格式同匯入的 Excel（陳軒朋 12/10「包含帳號都要留記，後台有一份能出具的 excel」） */
+    const period = url.searchParams.get("period") || "";
+    const rows = (await DB.prepare("SELECT * FROM pay_struct WHERE period = ? ORDER BY id").bind(period).all()).results;
+    await audit(env, "管理員", "下載薪資結構（含帳號）", period + "｜" + rows.length + " 人");
+    return json({ period, rows });
   }
   if (p === "/paystruct" && M === "GET") {
     const periods = (await DB.prepare("SELECT DISTINCT period FROM pay_struct ORDER BY period DESC").all().catch(() => ({ results: [] }))).results.map((r) => r.period);
