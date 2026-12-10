@@ -1014,7 +1014,7 @@ if (/\\bLine\\//i.test(navigator.userAgent) && location.search.indexOf('openExte
       var at = (u.att != null ? u.att : u.worked + (u.leave || 0)); line('已出勤 ' + at + ' 天' + (u.leave ? '（含請假 ' + u.leave + ' 天）' : ''), 'font-weight:700;font-size:20px');
       line(u.need != null ? '到今天為止，這個月應到班 ' + u.need + ' 天（缺天只算到昨天）' : '到昨天為止，保全照出勤天數計薪，少打卡就少算一天');
       /* 一行看完：已出勤、正常、缺曠、遲到、早退（陳軒朋 12/10「保全 已出勤幾日 正常 缺曠 遲 早」；12/10 晚上拿掉「正常」）；工時制從上班卡算起，不算遲到 */
-      line('已出勤 ' + (u.worked || 0) + ' 日｜缺曠 ' + (u.absent || 0) + '｜遲到 不計｜早退 ' + (u.early || 0) + (u.noout ? '｜缺下班卡 ' + u.noout : ''), 'font-size:15px;font-weight:700');
+      line('已出勤 ' + (u.worked || 0) + (u.mStd ? '／' + u.mStd : '') + ' 日｜缺曠 ' + (u.absent || 0) + '｜遲到 不計｜早退 ' + (u.early || 0) + (u.noout ? '｜缺下班卡 ' + u.noout : ''), 'font-size:15px;font-weight:700');
       /* 不展示照分鐘扣多少，只看有沒有早退／遲到，順帶說明本身規則（陳軒朋 12/10） */
       if (u.extra) line('超過' + (u.std || '標準') + ' 共 ' + u.extra + ' 天：' + (u.otOk ? '核准加班 ' + u.otOk + ' 天' + (u.multi ? '；' : '') : '') + (u.multi ? u.multi + ' 天沒有申請加班，視為多打卡（不算加班）' : ''), 'font-size:14px');
       if (u.rule) line('你的規則：' + u.rule + (u.flagOnly ? '。不符合只標出來，不扣錢' : ''), 'font-size:14px;opacity:.8');
@@ -7849,6 +7849,7 @@ async function dutySummary(env, emp, month, days, app) {
   { const big = +last.slice(8) === 31, lim = D.role === "guard" ? (+(R.guard && R.guard.fullDays) || 24) : D.role === "prop" ? (big ? (+(R.prop && R.prop.monthDaysBig) || 23) : (+(R.prop && R.prop.monthDays) || 22)) : 0;
     if (D.role === "prop") out.dayDiv = lim;
     if (lim) { out.std = "每月 " + lim + " 天"; if (wDates.length > lim) { const over = wDates.slice(lim); out.extra = over.length; out.otOk = over.filter((x) => otAll.has(x)).length; out.multi = out.extra - out.otOk; } } }
+  if (D.role !== "guard") { if (out.dayDiv) out.mStd = out.dayDiv; else { let n = 0; for (let x = last.slice(0, 8) + "01"; x <= last; x = addDays(x, 1)) { const w = new Date(x + "T00:00:00Z").getUTCDay(); if (w !== 0 && w !== 6 && !LEAVE_HOLIDAYS.has(x)) n++; } out.mStd = n; } }
   out.att = out.worked + out.leave;
   if ((gChk && daysOnly) || oChk) out.flagOnly = true;
   if (oChk) out.rule = "內勤：每天 " + oNeed / 60 + " 小時（含午休），不限上下班時段，緩衝時間 ±" + oTol / 2 + " 分（最少 " + Math.floor((oNeed - oTol) / 60) + " 小時" + ((oNeed - oTol) % 60 ? " " + (oNeed - oTol) % 60 + " 分" : "") + "）；沒打下班卡以最後一筆報班當下班；從上班卡算起，不算遲到";
