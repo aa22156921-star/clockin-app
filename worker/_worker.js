@@ -7752,6 +7752,7 @@ __name(apiMyAttendance, "apiMyAttendance");
 /* 個人出勤統計（陳軒朋 12/09）：員工 App「我的出勤紀錄」上方顯示。物業、內勤＝週一到五（國定假日除外）算應上班天數；保全＝有出勤才算天數。
    做不滿（每班小時 − 容許分鐘）記早退；物業／內勤平日整天沒打卡記未打卡（曠職）；有上班沒下班記缺下班卡。請假、免打卡註記、補休抵缺勤不算。
    只從工時規則生效日（duty_rules.from）起列計，且只算到昨天；系統計算僅供參考，不帶進薪資。 */
+var hmTxt = /* @__PURE__ */ __name((m) => Math.floor(m / 60) + " 小時" + (m % 60 ? " " + m % 60 + " 分" : ""), "hmTxt");
 async function dutySummary(env, emp, month, days, app) {
   const DB = env.DB, R = await dutyRules(DB), today = twDate(Date.now());
   let D = await dutyOf(DB, emp); const D0 = D;
@@ -7823,7 +7824,7 @@ async function dutySummary(env, emp, month, days, app) {
     if (fw && d >= start && d < today) { const k = addDays(d, -((w + 6) % 7)), c = wkC.get(k) || { ev: 0, hol: 0, cr: 0, last: d }; c.ev++; if (w !== 0 && w !== 6 && LEAVE_HOLIDAYS.has(d)) c.hol++; c.cr += has || lvM >= needM || exD >= 1 ? 1 : exD >= 0.5 ? 0.5 : 0; c.last = d; wkC.set(k, c); }
     if (D.role === "sup") { if (lvM >= needM || exD >= 1) { if (!has) out.leave++; continue; } /* 內勤沒打下班卡、在外報班：當天上班卡之後最後一筆報班當下班時間，一樣看緩衝（陳軒朋 12/10「我報班 時數有沒有 ±1 是否到扣錢標準」） */
       const oRep = oChk && inMs && !outMs ? repMs.filter((m) => m > inMs && m <= inMs + 16 * 36e5).pop() || null : null, oEnd = outMs || oRep;
-      const oToday = oChk && d === today && inMs && oEnd; if (d < start || (d >= today && !oToday) || !workday) continue; if (has) { if (oChk && inMs && oEnd) { const nd = oNeed - Math.min(lvM, oNeed) - (exD >= 0.5 ? oNeed / 2 : 0), wm = Math.round((oEnd - inMs) / 6e4), sh = nd - wm; if (sh > oTol) { out.early++; out.earlyMin += sh; out.flags[d] = "早退 " + sh + " 分（做了 " + Math.floor(wm / 60) + " 小時 " + (wm % 60) + " 分" + (oRep ? "，以 " + twClock(oRep) + " 報班當下班" : "") + "，內勤 " + oNeed / 60 + " 小時、緩衝 ±" + oTol / 2 + " 分）"; continue; } } out.ok++; continue; } if (lvM) continue; let ng = null; try { ng = await nightGrant(DB, JSON.stringify(ids), d, await supRule(DB)); } catch (e) {} if (ng && ng.days >= 1) { out.leave++; out.flags[d] = "前一晚夜間有記錄，白天免出勤"; continue; } if (ng && ng.days > 0) { out.absent += 0.5; out.flags[d] = "前一晚夜間有記錄上午免出勤，下午沒有紀錄（曠職半天）"; continue; } out.absent++; out.flags[d] = "整天沒有紀錄（曠職）"; continue; }
+      const oToday = oChk && d === today && inMs && oEnd; if (d < start || (d >= today && !oToday) || !workday) continue; if (has) { if (oChk && inMs && oEnd) { const nd = oNeed - Math.min(lvM, oNeed) - (exD >= 0.5 ? oNeed / 2 : 0), wm = Math.round((oEnd - inMs) / 6e4), sh = nd - wm; if (sh > oTol) { out.early++; out.earlyMin += sh; out.flags[d] = "早退 " + sh + " 分：做了 " + Math.floor(wm / 60) + " 小時 " + (wm % 60) + " 分" + (oRep ? "（以 " + twClock(oRep) + " 報班當下班）" : "") + "，未達最少 " + hmTxt(oNeed - oTol) + "（內勤 " + oNeed / 60 + " 小時扣掉緩衝 ±" + oTol / 2 + " 分）"; continue; } } out.ok++; continue; } if (lvM) continue; let ng = null; try { ng = await nightGrant(DB, JSON.stringify(ids), d, await supRule(DB)); } catch (e) {} if (ng && ng.days >= 1) { out.leave++; out.flags[d] = "前一晚夜間有記錄，白天免出勤"; continue; } if (ng && ng.days > 0) { out.absent += 0.5; out.flags[d] = "前一晚夜間有記錄上午免出勤，下午沒有紀錄（曠職半天）"; continue; } out.absent++; out.flags[d] = "整天沒有紀錄（曠職）"; continue; }
     if (rp.has(d) && !inMs) { out.ok++; continue; }
     if (lvM >= needM || exD >= 1) { if (!has) out.leave++; continue; }
     if (d < start || d >= today) continue;
@@ -7832,7 +7833,7 @@ async function dutySummary(env, emp, month, days, app) {
     if (inMs && !outMs) { out.noout++; out.flags[d] = "缺下班卡"; continue; }
     if (!inMs) continue;
     const need = needM - lvM - (exD >= 0.5 ? needM / 2 : 0), workM = Math.round((outMs - inMs) / 6e4), short = need - workM;
-    if (short > tolM) { out.early++; out.earlyMin += short; out.flags[d] = "早退 " + short + " 分（做了 " + Math.floor(workM / 60) + " 小時 " + (workM % 60) + " 分）"; }
+    if (short > tolM) { out.early++; out.earlyMin += short; out.flags[d] = "早退 " + short + " 分：做了 " + Math.floor(workM / 60) + " 小時 " + (workM % 60) + " 分，未達最少 " + hmTxt(needM - tolM) + "（" + D.label + " " + D.hours + " 小時扣掉緩衝 ±" + tolM / 2 + " 分）"; }
     else out.ok++;
   }
   if (fw) { const WD = +(R.prop.weekDays || 5), WR = R.prop.weekRest == null ? 7 - WD : +R.prop.weekRest;
