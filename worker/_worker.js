@@ -1029,7 +1029,7 @@ if (/\\bLine\\//i.test(navigator.userAgent) && location.search.indexOf('openExte
       if (p && !p.none) {
         line('月薪 ' + p.month.toLocaleString() + ' 元' + (p.self ? '（你填寫的約定薪資，待公司確認）' : ''));
         if (p.guard) { line('保全 84-1：本薪 ' + p.base.toLocaleString() + ' 是 ' + p.normDays + ' 天（一天 ' + p.day.toLocaleString() + '），滿班 ' + p.fullDays + ' 天＝月薪 ' + p.month.toLocaleString() + '，第 ' + (p.normDays + 1) + '～' + p.fullDays + ' 天每天 ' + p.ext.toLocaleString() + '（約定加班）'); line('已出勤 ' + p.days + ' 天' + (p.days < p.normDays ? '：' + p.base.toLocaleString() + ' ÷ ' + p.normDays + ' × ' + p.days : '：' + p.base.toLocaleString() + (p.days > p.normDays ? '＋' + Math.min(p.days - p.normDays, p.fullDays - p.normDays) + ' × ' + p.ext.toLocaleString() : ''))); }
-        if (p.absAmt) line('－ 缺 ' + u.absent + ' 天：' + p.absAmt.toLocaleString() + ' 元（一天＝月薪 ÷ ' + p.div + '）');
+        if (p.absAmt) line('－ 缺 ' + u.absent + ' 天：' + p.absAmt.toLocaleString() + ' 元（一天＝' + (p.dayTxt || '月薪 ÷ ' + p.div) + '）');
         if (p.unpaidAmt) line('－ 事假 ' + u.unpaidDays + ' 天：' + p.unpaidAmt.toLocaleString() + ' 元（事假不給薪）');
         if (p.halfAmt) line('－ 病假 ' + u.halfDays + ' 天：' + p.halfAmt.toLocaleString() + ' 元（病假半薪）');
         if (p.earlyAmt) line('－ 早退 ' + u.earlyMin + ' 分：' + p.earlyAmt.toLocaleString() + ' 元');
@@ -1629,7 +1629,7 @@ if (/\\bLine\\//i.test(navigator.userAgent) && location.search.indexOf('openExte
 <div id="news" role="status" aria-live="polite"></div>
 <script>
 (function () {
-  var NEWS = { id: "2026-12-10d", times: 3, lines: ["出勤規則說明（12/10 晚上更新）", "每月出勤天數：保全 24 天，物業大月 23 天、小月 22 天；超過的天數要事先申請加班、寫原因，核准才算加班，沒申請的視為多打卡", "「我的出勤紀錄」按鈕下面會顯示本月已到班幾天（物業、內勤另顯示應到幾天）；有缺天、缺下班卡會標 ⚠️，點「本月薪資試算」看是哪幾天", "「本月薪資試算」一行看完：已出勤幾日、正常、缺曠、遲到（不計）、早退；上下班有緩衝時間（保全 ±20 分、物業 ±15 分），差在緩衝內都算正常", "補卡可以補到 12/1：補卡畫面點「更早」再選日期（12/7 以前的日子不算每月 3 次）", "物業（總幹事、秘書）一週上 5 天、休哪 2 天都可以；一天 9 小時，不限上班時段，前後合計差 30 分內（±15，最少 8 小時 30 分）", "平日休假不會直接算曠職，一週上不滿 5 天（含請假）才算"] };
+  var NEWS = { id: "2026-12-10c", times: 3, lines: ["出勤規則說明（12/10 下午更新）", "「我的出勤紀錄」按鈕下面會顯示本月已到班幾天（物業、內勤另顯示應到幾天）；有缺天、缺下班卡會標 ⚠️，點「本月薪資試算」看是哪幾天", "「本月薪資試算」一行看完：已出勤幾日、正常、缺曠、遲到（不計）、早退；上下班有緩衝時間（保全 ±20 分、物業 ±15 分），差在緩衝內都算正常", "補卡可以補到 12/1：補卡畫面點「更早」再選日期（12/7 以前的日子不算每月 3 次）", "物業（總幹事、秘書）一週上 5 天、休哪 2 天都可以；一天 9 小時，不限上班時段，前後合計差 30 分內（±15，最少 8 小時 30 分）", "平日休假不會直接算曠職，一週上不滿 5 天（含請假）才算"] };
   function get(k) { try { return localStorage.getItem(k); } catch (e) { return null; } }
   function set(k, v) { try { localStorage.setItem(k, v); } catch (e) {} }
   var seen = (get('news_seen') || '').split('|'), cnt = seen[0] === NEWS.id ? (+seen[1] || 0) : 0;
@@ -6718,7 +6718,7 @@ async function monthlyPay(env, emp) {
   const ps = await env.DB.prepare("SELECT base, daily, duty, other, period FROM pay_struct WHERE name = ? ORDER BY period DESC LIMIT 1").bind(baseName(emp.name)).first();
   /* 月薪＝本薪＋職務加給＋其他固定加給（陳軒朋 12/09：我是三萬八＝本薪 34,000＋職務加給 4,000）；全勤、績效不算（會變動） */
   if (ps && ps.base)
-    return { month: (+ps.base || 0) + (+ps.duty || 0) + (+ps.other || 0), src: "薪資結構 " + ps.period + "：本薪 " + ps.base + (ps.duty ? "＋職務加給 " + ps.duty : "") + (ps.other ? "＋其他 " + ps.other : "") };
+    return { month: (+ps.base || 0) + (+ps.duty || 0) + (+ps.other || 0), base: +ps.base || 0, src: "薪資結構 " + ps.period + "：本薪 " + ps.base + (ps.duty ? "＋職務加給 " + ps.duty : "") + (ps.other ? "＋其他 " + ps.other : "") };
   if (ps && ps.daily)
     return { month: ps.daily * 30, src: "\u85AA\u8CC7\u7D50\u69CB " + ps.period + " \u65E5\u85AA \xD7 30" };
   const pp = emp.emp_no ? await env.DB.prepare("SELECT pay_type, base, daily, hourly FROM pay_profile WHERE UPPER(emp_no) = UPPER(?)").bind(emp.emp_no).first() : null;
@@ -6728,7 +6728,7 @@ async function monthlyPay(env, emp) {
     if (pp.pay_type === "\u6642\u85AA" && pp.hourly)
       return { month: pp.hourly * 8 * 30, src: "\u85AA\u8CC7\u6A94\u6642\u85AA \xD7 8 \xD7 30" };
     if (pp.base)
-      return { month: pp.base, src: "\u85AA\u8CC7\u6A94\u6708\u85AA" };
+      return { month: pp.base, base: pp.base, src: "\u85AA\u8CC7\u6A94\u6708\u85AA" };
   }
   return null;
 }
@@ -7847,6 +7847,7 @@ async function dutySummary(env, emp, month, days, app) {
   if (fw) { const WD = +(R.prop.weekDays || 5), WR = R.prop.weekRest == null ? 7 - WD : +R.prop.weekRest;
     for (const [k, c] of wkC) { const req = Math.max(0, Math.min(WD, c.ev - WR) - c.hol), miss = req - c.cr; if (miss > 0) { out.absent += miss; out.flags[c.last] = (out.flags[c.last] ? out.flags[c.last] + "；" : "") + k.slice(5).replace("-", "/") + " 那週上班 " + c.cr + " 天，應 " + req + " 天，少 " + miss + " 天（曠職）"; } } }
   { const big = +last.slice(8) === 31, lim = D.role === "guard" ? (+(R.guard && R.guard.fullDays) || 24) : D.role === "prop" ? (big ? (+(R.prop && R.prop.monthDaysBig) || 23) : (+(R.prop && R.prop.monthDays) || 22)) : 0;
+    if (D.role === "prop") out.dayDiv = lim;
     if (lim) { out.std = "每月 " + lim + " 天"; if (wDates.length > lim) { const over = wDates.slice(lim); out.extra = over.length; out.otOk = over.filter((x) => otAll.has(x)).length; out.multi = out.extra - out.otOk; } } }
   out.att = out.worked + out.leave;
   if ((gChk && daysOnly) || oChk) out.flagOnly = true;
@@ -7867,7 +7868,9 @@ async function dutyPayTrial(env, emp, u) {
   if (!pay || !pay.month) { try { await env.DB.prepare(PAY_SELF_SQL).run(); const ps = await env.DB.prepare("SELECT month_pay, note FROM pay_self WHERE emp_id = ?").bind(emp.id).first(); if (ps && ps.month_pay) pay = { month: ps.month_pay, src: "本人填寫的約定薪資（待確認）" + (ps.note ? "：" + ps.note : ""), self: true }; } catch (e) {} }
   if (!pay || !pay.month) return { none: true };
   const R = await dutyRules(env.DB), div = (R.prop && R.prop.payDiv) || 30, hrs = u.role === "guard" ? (u.hours || 12) : ((R.prop && R.prop.dayWork) || 8);
-  const day = pay.month / div, hour = day / hrs, absAmt = Math.round(day * (u.absent || 0)), earlyAmt = u.flagOnly ? 0 : Math.round(hour * (u.earlyMin || 0) / 60);
+  /* 物業日薪＝月薪（36,300＋任何加給，約 38,000～40,000）÷ 當月標準天數（小月 22／大月 23）（陳軒朋 12/10「物業算薪水 也變 22 23 大小月出天 ÷ 本薪 得日薪」「物業 363＋任何加給 到本薪 四萬或三八」）；其他照月薪 ÷ 30 */
+  const pDiv = u.role === "prop" && u.dayDiv ? u.dayDiv : div, pBase = pay.month;
+  const day = pBase / pDiv, hour = day / hrs, absAmt = Math.round(day * (u.absent || 0)), earlyAmt = u.flagOnly ? 0 : Math.round(hour * (u.earlyMin || 0) / 60);
   const unpaidAmt = Math.round(day * (u.unpaidDays || 0)), halfAmt = Math.round(day * (u.halfDays || 0) / 2);
   /* 保全照出勤天數計薪：目前試算＝日薪 ×（有上班天數＋給薪假天數＋病假半天）－早退；其他月薪制＝月薪－曠職－事假－病假半薪－早退 */
   /* 保全 84-1（陳軒朋 12/10「打一天卡有一天的錢」）：本薪 base（預設 38,200）是 normDays（20）天，滿班 fullDays（24 天＝288 小時）。
@@ -7879,7 +7882,7 @@ async function dutyPayTrial(env, emp, u) {
     const earned = Math.round(gross);
     return { guard: true, earlyIf: u.showIf ? Math.round(hour * (u.earlyMin || 0) / 60) : 0, month: pay.month, src: pay.src, self: !!pay.self, div, hrs, day: Math.round(B / N), ext: Math.round(ext), base: B, normDays: N, fullDays: F, days, hour: Math.round(hour), absAmt: 0, earlyAmt: 0, earlyFlag: u.earlyMin || 0, unpaidAmt: 0, halfAmt: 0, ded: 0, net: earned }; }
   /* 只標出來的早退另外算「如果照分鐘扣」多少，給本人參考合不合理（陳軒朋 12/10） */
-  return { earlyIf: u.flagOnly && u.showIf ? Math.round(hour * (u.earlyMin || 0) / 60) : 0, month: pay.month, src: pay.src, self: !!pay.self, div, hrs, day: Math.round(day), hour: Math.round(hour), absAmt, earlyAmt, unpaidAmt, halfAmt, ded: absAmt + earlyAmt + unpaidAmt + halfAmt, net: Math.round(pay.month - absAmt - earlyAmt - unpaidAmt - halfAmt) };
+  return { earlyIf: u.flagOnly && u.showIf ? Math.round(hour * (u.earlyMin || 0) / 60) : 0, month: pay.month, src: pay.src, self: !!pay.self, div: pDiv, dayTxt: "月薪 ÷ " + pDiv, hrs, day: Math.round(day), hour: Math.round(hour), absAmt, earlyAmt, unpaidAmt, halfAmt, ded: absAmt + earlyAmt + unpaidAmt + halfAmt, net: Math.round(pay.month - absAmt - earlyAmt - unpaidAmt - halfAmt) };
 }
 __name(dutyPayTrial, "dutyPayTrial");
 async function attendanceFor(env, emp, m, app) {
