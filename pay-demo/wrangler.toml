@@ -1,0 +1,7 @@
+# 薪資總表 示範版（paysheet-demo.aa22156921.workers.dev）— 陳軒朋 12/11，備審作品集用
+# 單一靜態頁，不接任何資料庫；人員、案場、金額全部虛構，計算在瀏覽器裡做。跟正式系統完全分開。
+name = "paysheet-demo"
+account_id = "8f4428c7b0554ba455b7aaf6007cd4fc"
+main = "worker.js"
+compatibility_date = "2025-01-01"
+workers_dev = true

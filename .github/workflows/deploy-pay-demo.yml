@@ -1,0 +1,21 @@
+name: 部署薪資總表示範版（paysheet-demo）
+
+on:
+  push:
+    branches: [ main ]
+    paths: [ 'pay-demo/**' ]
+  workflow_dispatch:
+
+jobs:
+  deploy:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '20'
+      - name: 部署到 Cloudflare
+        working-directory: pay-demo
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+        run: npx --yes wrangler@3 deploy
