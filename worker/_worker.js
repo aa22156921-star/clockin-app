@@ -1864,6 +1864,9 @@ var ADMIN_HTML = `<!DOCTYPE html>
       <button data-t="site">\u5DE5\u5730</button>
       <span class="tabSep"></span>
       <button data-t="emp">\u54E1\u5DE5</button>
+      <button data-t="tips">顯示提醒</button>
+      <button data-t="comp">補休與免打卡</button>
+      <button data-t="bind">登入與報班設定</button>
       <button data-t="pf">\u4EBA\u54E1\u8CC7\u6599</button>
       <button data-t="staff">\u4EBA\u4E8B\u540D\u518A</button>
       <button data-t="hr">\u4EBA\u4E8B\u5EFA\u6A94</button>
@@ -2285,8 +2288,72 @@ var ADMIN_HTML = `<!DOCTYPE html>
       </div>
     </section>
 
-    <!-- \u54E1\u5DE5 -->
-    <section class="sec" id="s-emp">
+    <!-- 顯示提醒（12/11 從員工頁拆出） -->
+    <section class="sec" id="s-tips">
+      <div class="card">
+        <h2>顯示提醒</h2>
+        <p class="muted" style="margin-top:0">同仁打開 App 時，上方跳出提醒（跟「介面更新」一樣的樣子，不是訊息）。發過的都列在下面。</p>
+        <div class="row"><label>發給<select id="tpMode"><option value="people">個人</option><option value="sup">幹部</option><option value="office">內勤</option><option value="dept">部門</option><option value="site">案場</option><option value="all">公司（全部在職）</option></select></label>
+          <label id="tpNamesL">同仁<input id="tpNames" list="clNames" size="18" placeholder="例：邱偉倫、陳治平（逗號分開）"></label>
+          <label id="tpDeptL" style="display:none">部門<select id="tpDept"></select></label>
+          <label id="tpSiteL" style="display:none">案場<input id="tpSite" list="tpSites" size="14"><datalist id="tpSites"></datalist></label></div>
+        <div class="row"><label>顯示幾次<input type="number" id="tpTimes" value="3" style="width:56px"></label><label>顯示到<input type="date" id="tpUntil"></label></div>
+        <textarea id="tpLines" rows="4" style="width:100%;margin-top:6px" placeholder="第一行是標題，下面每行一點"></textarea>
+        <div class="row" style="margin-top:6px"><button class="primary" id="tpSend">發送提醒</button><span class="muted" id="tpMsg"></span></div>
+        <div class="scroll" style="margin-top:6px"><table><thead><tr><th>發送時間</th><th>發給</th><th>內容</th><th>已看到／人數</th><th>顯示到</th><th></th></tr></thead><tbody id="tpBody"></tbody></table></div>
+      </div>
+    </section>
+
+    <!-- 補休與免打卡（補休、抵缺勤、人員規則、免打卡註記） -->
+    <section class="sec" id="s-comp">
+      <div class="card">
+        <h2>補休（可編輯天數）</h2>
+        <p class="muted" style="margin-top:0">直接填天數（扣掉填負數，例 -1），或填加班時數＋類別自動換算：照「出勤月結 → 工時規則」的「加班幾小時換 1 天補休」：現場保全 10 小時；非保全（物業、幹部、內勤）都照物業 8 小時。類別選「自動」會看職稱判斷。每筆都留紀錄，只記錄，不自動算進薪資。</p>
+        <div class="row"><label>姓名或員編<input id="clName" list="clNames" size="10"></label><datalist id="clNames"></datalist>
+          <label>天數<input type="number" step="0.5" id="clDays" style="width:70px"></label>
+          <span class="muted">或</span><label>加班時數<input type="number" step="0.5" id="clHrs" style="width:70px"></label>
+          <label>類別<select id="clCat"><option value="auto">自動（照人員規則）</option><option value="guard">保全（10 小時換 1 天）</option><option value="prop">非保全：物業、幹部、內勤（8 小時換 1 天）</option></select></label>
+          <label>註記<input id="clNote" size="16" placeholder="例：11 月加班換補休"></label>
+          <button class="primary" id="clAdd">加入</button><span class="muted" id="clMsg"></span></div>
+        <div class="scroll" style="margin-top:8px"><table><thead><tr><th>姓名</th><th>員編</th><th>規則</th><th>補休餘額（天）</th><th>到期</th><th>筆數</th><th>最後異動</th><th></th></tr></thead><tbody id="clBody"></tbody></table></div>
+        <p class="muted" style="margin:14px 0 4px">幹部夜間加班換補休的核准，搬到上方「每日出勤 → 加班換補休」那一頁了。</p>
+        <h3 style="margin:14px 0 4px">用補休抵缺勤</h3>
+        <p class="muted" style="margin:0 0 6px">有補休額度的人，哪天缺卡、早退或沒來，可以在這裡用補休抵（半天 0.5、一天 1），會從額度扣掉。抵一天：那天不算缺曠；抵半天：遲到、早退、缺下班卡不列計，整天沒來仍請主管確認。抵錯了在「明細」刪掉那筆就還原。</p>
+        <div class="row"><label>姓名或員編<input id="cuName" list="clNames" size="10"></label>
+          <label>日期<input type="date" id="cuDate"></label>
+          <label>抵<select id="cuDays"><option value="1">一天</option><option value="0.5">半天</option></select></label>
+          <label>註記<input id="cuNote" size="14" placeholder="可不填"></label>
+          <button class="primary" id="cuGo">抵用</button><span class="muted" id="cuMsg"></span></div>
+        <h3 style="margin:14px 0 4px">人員規則</h3>
+        <p class="muted" style="margin:0 0 6px">現場保全＝保全；非保全（含幹部、內勤）＝物業。沒指定就依職稱自動判斷，這裡可逐人改。指定後工時規則（做滿幾小時、早退）和補休換算都照這個；督導、高層、部門主管仍不算早退。</p>
+        <div class="row"><label>姓名或員編<input id="erName" list="clNames" size="10"></label>
+          <label>規則<select id="erCat"><option value="">自動（依員編／職稱）</option><option value="guard">保全</option><option value="prop">物業</option></select></label>
+          <label>上下班容許<select id="erTol"><option value="">照類別</option><option value="30">±15 分</option><option value="40">±20 分</option><option value="60">±30 分</option><option value="120">±60 分</option></select></label>
+          <button class="primary" id="erSave">設定</button><span class="muted" id="erMsg"></span></div>
+        <div class="scroll" style="margin-top:6px"><table><thead><tr><th>姓名</th><th>員編</th><th>指定規則</th><th>上下班容許</th><th>設定時間</th></tr></thead><tbody id="erBody"></tbody></table></div>
+      </div>
+      <div class="card">
+        <h2>免打卡註記（不扣補休）</h2>
+        <p class="muted" style="margin:0 0 6px">例：前一天夜勤到半夜，隔天上午不用打。上午／下午各算半天；跟補休半天合起來滿一天，那天就不算缺曠。「不算出勤」：休假日誤打的卡，那天整天不算出勤天數（也不算曠職），原始打卡照留。</p>
+        <div class="row"><label>姓名或員編<input id="exName" list="clNames" size="10"></label>
+          <label>日期<input type="date" id="exDate"></label>
+          <label><select id="exPart"><option value="am">上午免打</option><option value="pm">下午免打</option><option value="all">整天免打</option><option value="void">不算出勤（休假誤打的卡）</option></select></label>
+          <label>原因<input id="exReason" size="16" placeholder="例：前一天夜勤 24:00 下班"></label>
+          <button class="primary" id="exGo">註記</button><span class="muted" id="exMsg"></span></div>
+        <div class="row" style="margin-top:6px"><b>規則</b><label style="flex-direction:row;align-items:center;gap:4px"><input type="checkbox" id="srNight"> 前一天夜間加班（半夜 00:00 到 <input id="srTo" size="5" style="width:56px"> 有打卡），當天上午自動免打卡（幹部、內勤、物業；保全不套）</label></div>
+        <div class="row"><label style="flex-direction:row;align-items:center;gap:4px">前一晚 <input id="srFull" size="5" style="width:56px"> 以後才結束（有打卡或報班，含 LINE），隔天<select id="srFree"><option value="am">上午免出勤</option><option value="all">白天免出勤</option></select>；21:00（詢問時間）到這個時間之間結束只免上午；沒有就照常上班（週一到五，假日不算）</label></div>
+        <div class="row"><label style="flex-direction:row;align-items:center;gap:4px">夜務：<input id="srKwF" size="5" style="width:56px"> 以後報班（含 LINE）內容有這些字：<input id="srKw" size="40" placeholder="用 | 或逗號分開">（只標「待主管確認」，確認後用免打卡註記）</label></div>
+        <div class="row"><label style="flex-direction:row;align-items:center;gap:4px">幹部加班從<select id="srOtB"><option value="in9">上班卡＋9 小時起算（沒上班卡用右邊時間）</option><option value="fixed">固定時間起算</option></select><input id="srOtF" size="5" style="width:56px">（例：18:00；詢問時預填的加班時數照這個算，本人可以改）</label></div>
+        <div class="row"><label style="flex-direction:row;align-items:center;gap:4px">補休期限：取得後 <input type="number" id="srExp" style="width:64px"> 天（先用最早的；到期沒休完提醒換代金）</label></div>
+        <div class="row"><label style="flex-direction:row;align-items:center;gap:4px"><input type="checkbox" id="srCredit"> 幹部選「要換補休」不用核准、直接算進補休（建議不勾：要後台核准；換補休的那晚，隔天照常上班）</label></div>
+        <div class="row"><label style="flex-direction:row;align-items:center;gap:4px"><input type="checkbox" id="srAsk"> 幹部 <input id="srEve" size="5" style="width:56px"> 以後打卡算「夜間有記錄」；<input id="srAskF" size="5" style="width:56px"> 以後打下班或報班，App 問「有加班要換補休／只記錄／沒加班」（換補休要核准）</label></div>
+        <div class="row"><label style="flex-direction:row;align-items:center;gap:4px"><input type="checkbox" id="srAuto"> 有補休額度的人，平日整天沒打卡（或只上半天），App 問本人要不要用補休抵，本人同意才扣（保全不套；每小時檢查前 7 天）</label><button id="srRun" class="sm">立即執行一次</button><span class="muted" id="srMsg"></span></div>
+        <div class="scroll" style="margin-top:6px"><table><thead><tr><th>日期</th><th>姓名</th><th>免打</th><th>原因</th><th></th></tr></thead><tbody id="exBody"></tbody></table></div>
+      </div>
+    </section>
+
+    <!-- 登入與報班設定（登入方式、打卡前確認、人員資料表、報班判斷規則） -->
+    <section class="sec" id="s-bind">
       <div class="card" id="bcCard">
         <h2>員工登入（綁定手機）方式</h2>
         <p class="muted" style="margin-top:0">員工第一次打開洪英夥伴（或換手機）要填的東西。改完按儲存，下一個綁定的人就照新方式。已經綁定的人不受影響。</p>
@@ -2330,60 +2397,10 @@ var ADMIN_HTML = `<!DOCTYPE html>
         <div class="row"><b style="min-width:120px">沒定位、沒描述</b><label style="flex-direction:row;gap:4px"><input type="radio" name="rrNn" value="block"> 不能報班</label><label style="flex-direction:row;gap:4px"><input type="radio" name="rrNn" value="check"> 待審核</label></div>
         <div class="row" style="margin-top:8px"><button class="primary" id="rrSave">儲存</button><span class="muted" id="rrMsg"></span></div>
       </div>
-      <div class="card">
-        <h2>顯示提醒</h2>
-        <p class="muted" style="margin-top:0">同仁打開 App 時，上方跳出提醒（跟「介面更新」一樣的樣子，不是訊息）。發過的都列在下面。</p>
-        <div class="row"><label>發給<select id="tpMode"><option value="people">個人</option><option value="sup">幹部</option><option value="office">內勤</option><option value="dept">部門</option><option value="site">案場</option><option value="all">公司（全部在職）</option></select></label>
-          <label id="tpNamesL">同仁<input id="tpNames" list="clNames" size="18" placeholder="例：邱偉倫、陳治平（逗號分開）"></label>
-          <label id="tpDeptL" style="display:none">部門<select id="tpDept"></select></label>
-          <label id="tpSiteL" style="display:none">案場<input id="tpSite" list="tpSites" size="14"><datalist id="tpSites"></datalist></label></div>
-        <div class="row"><label>顯示幾次<input type="number" id="tpTimes" value="3" style="width:56px"></label><label>顯示到<input type="date" id="tpUntil"></label></div>
-        <textarea id="tpLines" rows="4" style="width:100%;margin-top:6px" placeholder="第一行是標題，下面每行一點"></textarea>
-        <div class="row" style="margin-top:6px"><button class="primary" id="tpSend">發送提醒</button><span class="muted" id="tpMsg"></span></div>
-        <div class="scroll" style="margin-top:6px"><table><thead><tr><th>發送時間</th><th>發給</th><th>內容</th><th>已看到／人數</th><th>顯示到</th><th></th></tr></thead><tbody id="tpBody"></tbody></table></div>
-      </div>
-      <div class="card">
-        <h2>補休（可編輯天數）</h2>
-        <p class="muted" style="margin-top:0">直接填天數（扣掉填負數，例 -1），或填加班時數＋類別自動換算：照「出勤月結 → 工時規則」的「加班幾小時換 1 天補休」：現場保全 10 小時；非保全（物業、幹部、內勤）都照物業 8 小時。類別選「自動」會看職稱判斷。每筆都留紀錄，只記錄，不自動算進薪資。</p>
-        <div class="row"><label>姓名或員編<input id="clName" list="clNames" size="10"></label><datalist id="clNames"></datalist>
-          <label>天數<input type="number" step="0.5" id="clDays" style="width:70px"></label>
-          <span class="muted">或</span><label>加班時數<input type="number" step="0.5" id="clHrs" style="width:70px"></label>
-          <label>類別<select id="clCat"><option value="auto">自動（照人員規則）</option><option value="guard">保全（10 小時換 1 天）</option><option value="prop">非保全：物業、幹部、內勤（8 小時換 1 天）</option></select></label>
-          <label>註記<input id="clNote" size="16" placeholder="例：11 月加班換補休"></label>
-          <button class="primary" id="clAdd">加入</button><span class="muted" id="clMsg"></span></div>
-        <div class="scroll" style="margin-top:8px"><table><thead><tr><th>姓名</th><th>員編</th><th>規則</th><th>補休餘額（天）</th><th>到期</th><th>筆數</th><th>最後異動</th><th></th></tr></thead><tbody id="clBody"></tbody></table></div>
-        <p class="muted" style="margin:14px 0 4px">幹部夜間加班換補休的核准，搬到上方「每日出勤 → 加班換補休」那一頁了。</p>
-        <h3 style="margin:14px 0 4px">用補休抵缺勤</h3>
-        <p class="muted" style="margin:0 0 6px">有補休額度的人，哪天缺卡、早退或沒來，可以在這裡用補休抵（半天 0.5、一天 1），會從額度扣掉。抵一天：那天不算缺曠；抵半天：遲到、早退、缺下班卡不列計，整天沒來仍請主管確認。抵錯了在「明細」刪掉那筆就還原。</p>
-        <div class="row"><label>姓名或員編<input id="cuName" list="clNames" size="10"></label>
-          <label>日期<input type="date" id="cuDate"></label>
-          <label>抵<select id="cuDays"><option value="1">一天</option><option value="0.5">半天</option></select></label>
-          <label>註記<input id="cuNote" size="14" placeholder="可不填"></label>
-          <button class="primary" id="cuGo">抵用</button><span class="muted" id="cuMsg"></span></div>
-        <h3 style="margin:14px 0 4px">免打卡註記（不扣補休）</h3>
-        <p class="muted" style="margin:0 0 6px">例：前一天夜勤到半夜，隔天上午不用打。上午／下午各算半天；跟補休半天合起來滿一天，那天就不算缺曠。「不算出勤」：休假日誤打的卡，那天整天不算出勤天數（也不算曠職），原始打卡照留。</p>
-        <div class="row"><label>姓名或員編<input id="exName" list="clNames" size="10"></label>
-          <label>日期<input type="date" id="exDate"></label>
-          <label><select id="exPart"><option value="am">上午免打</option><option value="pm">下午免打</option><option value="all">整天免打</option><option value="void">不算出勤（休假誤打的卡）</option></select></label>
-          <label>原因<input id="exReason" size="16" placeholder="例：前一天夜勤 24:00 下班"></label>
-          <button class="primary" id="exGo">註記</button><span class="muted" id="exMsg"></span></div>
-        <div class="row" style="margin-top:6px"><b>規則</b><label style="flex-direction:row;align-items:center;gap:4px"><input type="checkbox" id="srNight"> 前一天夜間加班（半夜 00:00 到 <input id="srTo" size="5" style="width:56px"> 有打卡），當天上午自動免打卡（幹部、內勤、物業；保全不套）</label></div>
-        <div class="row"><label style="flex-direction:row;align-items:center;gap:4px">前一晚 <input id="srFull" size="5" style="width:56px"> 以後才結束（有打卡或報班，含 LINE），隔天<select id="srFree"><option value="am">上午免出勤</option><option value="all">白天免出勤</option></select>；21:00（詢問時間）到這個時間之間結束只免上午；沒有就照常上班（週一到五，假日不算）</label></div>
-        <div class="row"><label style="flex-direction:row;align-items:center;gap:4px">夜務：<input id="srKwF" size="5" style="width:56px"> 以後報班（含 LINE）內容有這些字：<input id="srKw" size="40" placeholder="用 | 或逗號分開">（只標「待主管確認」，確認後用免打卡註記）</label></div>
-        <div class="row"><label style="flex-direction:row;align-items:center;gap:4px">幹部加班從<select id="srOtB"><option value="in9">上班卡＋9 小時起算（沒上班卡用右邊時間）</option><option value="fixed">固定時間起算</option></select><input id="srOtF" size="5" style="width:56px">（例：18:00；詢問時預填的加班時數照這個算，本人可以改）</label></div>
-        <div class="row"><label style="flex-direction:row;align-items:center;gap:4px">補休期限：取得後 <input type="number" id="srExp" style="width:64px"> 天（先用最早的；到期沒休完提醒換代金）</label></div>
-        <div class="row"><label style="flex-direction:row;align-items:center;gap:4px"><input type="checkbox" id="srCredit"> 幹部選「要換補休」不用核准、直接算進補休（建議不勾：要後台核准；換補休的那晚，隔天照常上班）</label></div>
-        <div class="row"><label style="flex-direction:row;align-items:center;gap:4px"><input type="checkbox" id="srAsk"> 幹部 <input id="srEve" size="5" style="width:56px"> 以後打卡算「夜間有記錄」；<input id="srAskF" size="5" style="width:56px"> 以後打下班或報班，App 問「有加班要換補休／只記錄／沒加班」（換補休要核准）</label></div>
-        <div class="row"><label style="flex-direction:row;align-items:center;gap:4px"><input type="checkbox" id="srAuto"> 有補休額度的人，平日整天沒打卡（或只上半天），App 問本人要不要用補休抵，本人同意才扣（保全不套；每小時檢查前 7 天）</label><button id="srRun" class="sm">立即執行一次</button><span class="muted" id="srMsg"></span></div>
-        <div class="scroll" style="margin-top:6px"><table><thead><tr><th>日期</th><th>姓名</th><th>免打</th><th>原因</th><th></th></tr></thead><tbody id="exBody"></tbody></table></div>
-        <h3 style="margin:14px 0 4px">人員規則</h3>
-        <p class="muted" style="margin:0 0 6px">現場保全＝保全；非保全（含幹部、內勤）＝物業。沒指定就依職稱自動判斷，這裡可逐人改。指定後工時規則（做滿幾小時、早退）和補休換算都照這個；督導、高層、部門主管仍不算早退。</p>
-        <div class="row"><label>姓名或員編<input id="erName" list="clNames" size="10"></label>
-          <label>規則<select id="erCat"><option value="">自動（依員編／職稱）</option><option value="guard">保全</option><option value="prop">物業</option></select></label>
-          <label>上下班容許<select id="erTol"><option value="">照類別</option><option value="30">±15 分</option><option value="40">±20 分</option><option value="60">±30 分</option><option value="120">±60 分</option></select></label>
-          <button class="primary" id="erSave">設定</button><span class="muted" id="erMsg"></span></div>
-        <div class="scroll" style="margin-top:6px"><table><thead><tr><th>姓名</th><th>員編</th><th>指定規則</th><th>上下班容許</th><th>設定時間</th></tr></thead><tbody id="erBody"></tbody></table></div>
-      </div>
+    </section>
+
+    <!-- \u54E1\u5DE5 -->
+    <section class="sec" id="s-emp">
       <div class="card">
         <h2>\u8EAB\u5206\u8B49\u540D\u55AE</h2>
         <p class="muted" style="margin-top:0">\u4E0A\u50B3 Excel\uFF08\u5169\u6B04\uFF1A\u59D3\u540D\u3001\u8EAB\u5206\u8B49\u5B57\u865F\uFF1B\u5B8C\u6574\u5B57\u865F\u6216\u5F8C 5 \u78BC\u90FD\u53EF\u4EE5\uFF09\u3002\u6574\u4EFD\u53D6\u4EE3\u820A\u540D\u55AE\uFF1B\u7CFB\u7D71\u53EA\u5B58\u52A0\u5BC6\u5F8C\u7684\u7D50\u679C\uFF0C\u4E0D\u5B58\u865F\u78BC\u3002\u54E1\u5DE5\u7D81\u5B9A\u6642\u4E00\u5F8B\u8F38\u5165\u5B8C\u6574\u8EAB\u5206\u8B49\u5B57\u865F\u9A57\u8B49\u672C\u4EBA\uFF1B\u540D\u55AE\u4E0A\u6C92\u6709\u7684\u4EBA\u7B2C\u4E00\u6B21\u8F38\u5165\u5C31\u81EA\u52D5\u8A18\u9304\uFF0C\u4E4B\u5F8C\u6253\u5361\u4E0D\u7528\u518D\u8F38\u5165\u3002</p>
@@ -2568,7 +2585,7 @@ var ADMIN_HTML = `<!DOCTYPE html>
     Array.prototype.forEach.call($('tabs').children, function (b) { if (b.dataset.t) b.className = b.dataset.t === t ? 'on' : ''; });
     if (tabGroupOf[t] != null) showGroup(tabGroupOf[t]);
     var sec = t === 'paycalc' ? 'pay' : t;
-    ['today', 'dk', 'msg', 'req', 'report', 'sched', 'emp', 'staff', 'pf', 'lab', 'law', 'hr', 'shift', 'site', 'ping', 'app', 'audit', 'pay', 'att', 'ins', 'cash', 'supot'].forEach(function (s) { $('s-' + s).style.display = s === sec ? 'block' : 'none'; });
+    ['today', 'dk', 'msg', 'req', 'report', 'sched', 'emp', 'staff', 'pf', 'lab', 'law', 'hr', 'shift', 'site', 'ping', 'app', 'audit', 'pay', 'att', 'ins', 'cash', 'supot', 'tips', 'comp', 'bind'].forEach(function (s) { $('s-' + s).style.display = s === sec ? 'block' : 'none'; });
     if (loaders[t]) loaders[t]();
   }
   Array.prototype.forEach.call($('tabs').children, function (b) { if (b.dataset.t) b.onclick = function () { tab(b.dataset.t); }; });
@@ -4165,11 +4182,17 @@ var ADMIN_HTML = `<!DOCTYPE html>
     .then(function (d) { msg('clMsg', d.name + '：' + (d.days > 0 ? '+' : '') + d.days + ' 天，餘額 ' + d.balance + ' 天', 'ok'); $('clDays').value = ''; $('clHrs').value = ''; $('clNote').value = ''; clLoad(); }).catch(err('clMsg')); };
   $('pfcSave').onclick = function () { var x = document.querySelector('input[name=pfMode]:checked'); api('/profile-cfg', { mode: x ? x.value : 'pass', fields: $('pfFields').value.split('\\n') }).then(function (d) { $('pfFields').value = d.cfg.fields.join('\\n'); msg('pfcMsg', '已儲存：' + (d.cfg.mode === 'block' ? '阻擋' : '放行') + (d.cfg.fields.length ? '，自訂欄位 ' + d.cfg.fields.length + ' 個' : ''), 'ok'); }).catch(err('pfcMsg')); };
   $('pcOn').onchange = function () { var on = $('pcOn').checked; api('/punch-confirm', { on: on }).then(function () { msg('pcMsg', on ? '已開啟：打卡前要確認' : '已關閉：一按就打卡', 'ok'); }).catch(err('pcMsg')); };
-  loaders.emp = function () {
+  /* 員工頁拆開（陳軒朋 12/11「UI 列項儘可能都獨立」）：顯示提醒一頁、補休與免打卡一頁、登入與報班設定一頁（陳軒朋「可以合併就合」）；clLoad 順便填姓名選單（clNames） */
+  loaders.tips = function () { tpLoad(); clLoad(); };
+  loaders.comp = function () { clLoad(); erLoad(); exLoad(); };
+  loaders.bind = function () {
     bcLoad();
+    rrLoad();
     api('/punch-confirm').then(function (d) { $('pcOn').checked = !!d.on; }).catch(function () {});
-    clLoad(); erLoad(); exLoad(); tpLoad(); soLoad(); rrLoad();
     api('/profile-cfg').then(function (d) { [].forEach.call(document.querySelectorAll('input[name=pfMode]'), function (x) { x.checked = x.value === d.mode; }); $('pfFields').value = (d.fields || []).join('\\n'); }).catch(function () {});
+  };
+  loaders.emp = function () {
+    soLoad();
     idvCount();
     apkStatus();
     refreshBase().then(function () {
@@ -9920,7 +9943,7 @@ async function compExpireNotice(env) {
     if (st.expired > 0) out.push(h.name + " 已到期 " + st.expired + " 天");
     else if (st.soon > 0) out.push(h.name + " 7 天內到期 " + st.soon + " 天（" + st.next + "）");
   }
-  if (out.length) await DB.prepare("INSERT INTO admin_notices (ms, title, body, to_emp_nos, source, read_json) VALUES (?, ?, ?, 'Q103', ?, '{}')").bind(Date.now(), "補休到期提醒 " + out.length + " 人", out.join("\n") + "\n補休期限 " + SR.compExpire + " 天；到期沒休完應折發工資，請在後台「員工 → 補休」按「換代金」處理。", "補休到期#" + twDate(Date.now())).run().catch(() => {});
+  if (out.length) await DB.prepare("INSERT INTO admin_notices (ms, title, body, to_emp_nos, source, read_json) VALUES (?, ?, ?, 'Q103', ?, '{}')").bind(Date.now(), "補休到期提醒 " + out.length + " 人", out.join("\n") + "\n補休期限 " + SR.compExpire + " 天；到期沒休完應折發工資，請在後台「人員資料 → 補休與免打卡」按「換代金」處理。", "補休到期#" + twDate(Date.now())).run().catch(() => {});
   return out;
 }
 __name(compExpireNotice, "compExpireNotice");
@@ -10164,10 +10187,10 @@ async function apiOtChoice(req, env) {
     await compTable(env.DB);
     await env.DB.prepare("INSERT INTO comp_leave (emp_id, ms, days, hours, cat, note, by_name) VALUES (?, ?, ?, ?, 'prop', ?, ?)").bind(emp.id, Date.now(), days, hrs, b.date + " 夜間加班 " + hrs + " 小時換補休（本人填寫）", "本人填寫").run();
     await env.DB.prepare("UPDATE ot_decl SET status = 'auto' WHERE emp_id = ? AND date = ? AND choice = 'comp' AND status = 'pending'").bind(emp.id, b.date).run();
-    await env.DB.prepare("INSERT INTO admin_notices (ms, title, body, to_emp_nos, source, read_json) VALUES (?, ?, ?, 'Q103', ?, '{}')").bind(Date.now(), "幹部加班換補休：" + emp.name + " +" + days + " 天", emp.name + " " + b.date + " 晚上加班 " + hrs + " 小時，已算進補休 " + days + " 天。\n有問題到後台「員工 → 補休 → 幹部夜間加班」撤銷。", "夜間加班#" + emp.id + "#" + b.date).run().catch(() => {});
+    await env.DB.prepare("INSERT INTO admin_notices (ms, title, body, to_emp_nos, source, read_json) VALUES (?, ?, ?, 'Q103', ?, '{}')").bind(Date.now(), "幹部加班換補休：" + emp.name + " +" + days + " 天", emp.name + " " + b.date + " 晚上加班 " + hrs + " 小時，已算進補休 " + days + " 天。\n有問題到後台「每日出勤 → 加班換補休」撤銷。", "夜間加班#" + emp.id + "#" + b.date).run().catch(() => {});
     return json({ ok: true, days });
   }
-  if (choice === "comp") await env.DB.prepare("INSERT INTO admin_notices (ms, title, body, to_emp_nos, source, read_json) VALUES (?, ?, ?, 'Q103', ?, '{}')").bind(Date.now(), "幹部加班換補休待核准：" + emp.name, emp.name + " " + b.date + " 晚上有加班，約 " + hrs + " 小時，要換補休。\n請到後台「員工 → 補休 → 幹部夜間加班」核准或改時數。", "夜間加班#" + emp.id + "#" + b.date).run().catch(() => {});
+  if (choice === "comp") await env.DB.prepare("INSERT INTO admin_notices (ms, title, body, to_emp_nos, source, read_json) VALUES (?, ?, ?, 'Q103', ?, '{}')").bind(Date.now(), "幹部加班換補休待核准：" + emp.name, emp.name + " " + b.date + " 晚上有加班，約 " + hrs + " 小時，要換補休。\n請到後台「每日出勤 → 加班換補休」核准或改時數。", "夜間加班#" + emp.id + "#" + b.date).run().catch(() => {});
   return json({ ok: true });
 }
 __name(apiOtChoice, "apiOtChoice");
