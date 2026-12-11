@@ -2152,6 +2152,7 @@ var ADMIN_HTML = `<!DOCTYPE html>
     <!-- \u7D50\u7B97\u7CFB\u7D71 -->
     <section class="sec" id="s-pay">
       <div class="card"><div class="row"><b style="font-size:16px">薪資總表（出具前檢視）</b><label>月份<input type="month" id="shMonth"></label><button class="primary" id="shRun">全部計算</button><button id="shXls">下載 Excel</button><button id="shPrint">列印（含簽核欄）</button><input id="shQ" placeholder="查詢：案場或姓名" size="14"><label style="flex-direction:row;gap:4px"><input type="checkbox" id="shOnly"> 只看要注意的</label><span class="muted" id="shMsg"></span></div>
+        <div class="row" style="margin-top:6px"><span id="shCash" class="muted">代金申請（特休／補休）：讀取中…</span><button class="sm" id="shCashGo">去審核代金申請</button></div>
         <p class="muted" style="margin:6px 0">步驟：① 下面「薪資級距」確認每人的薪資結構（可修改）→ ② 按「全部計算」→ ③ 列印給幹部主管、總管理處、財務比對簽核 → ④ 確認後交出納。應領＝出勤規則試算（保全照天數、物業／內勤／幹部月薪扣缺曠與事假、日薪的人＝日薪 × 出勤天數），再扣勞保、健保、勞退自提。<b>本表僅依出勤紀錄計算，尚未加減其餘小計（例：加班費、特休代金、借支、法扣、眷屬健保、補發／補扣等）</b>，請在紙本上加減。系統只出表，不會自動發薪。</p>
         <div class="stats" id="shSum"></div>
         <div class="scroll" id="shBox" style="display:none"><table><thead><tr><th>案場</th><th>姓名</th><th>員編</th><th>類別</th><th>月薪／日薪</th><th>出勤</th><th>請假</th><th>缺曠</th><th>扣款</th><th>應領</th><th>代金小計</th><th>投保級距</th><th>勞保</th><th>健保</th><th>勞退自提</th><th>實發</th><th>銀行／分行</th><th>帳號</th><th>說明</th></tr></thead><tbody id="shBody"></tbody></table></div>
@@ -3547,7 +3548,7 @@ var ADMIN_HTML = `<!DOCTYPE html>
     });
   }
   loaders.pay = function () { PYV = 'lv'; pyLoadAll(); };
-  loaders.paycalc = function () { PYV = 'ca'; pyLoadAll(); };
+  loaders.paycalc = function () { PYV = 'ca'; pyLoadAll(); shCashLoad(); };
   function pyLoadAll() {
     Promise.all([loadLevel(), loadCalc()]).then(pyRulesReload).then(function () { pyView(PYV); }).catch(function (x) { alert(x.message); });
   };
@@ -3571,6 +3572,9 @@ var ADMIN_HTML = `<!DOCTYPE html>
     var pump = function () { if (failed) return; while (live < PAR && total != null && nextOff < total) { one(nextOff, 0); nextOff += LIM; } if (!live && total != null && nextOff >= total) fin(); };
     msg('shMsg', '計算中…'); one(0, 0); };
   $('shQ').oninput = shDraw; $('shOnly').onchange = shDraw;
+  /* 結算頁上方直接看得到代金申請的狀態（陳軒朋 12/11「結算那邊代金申請試算」）：通過後、計入那個月的才會進「代金小計」 */
+  function shCashLoad() { api('/al-cash').then(function (d) { $('shCash').textContent = '代金申請（特休／補休）：共 ' + d.rows.length + ' 筆，試算 ' + (d.amt || 0).toLocaleString() + ' 元｜待審 ' + (d.pend || 0) + ' 筆｜已通過 ' + (d.okN || 0) + ' 筆、代金小計 ' + (d.okAmt || 0).toLocaleString() + ' 元（通過後按「全部計算」才會列進下面的代金小計）'; $('shCash').style.color = d.pend ? '#b45309' : ''; }).catch(function () { $('shCash').textContent = '代金申請：讀不到'; }); }
+  $('shCashGo').onclick = function () { tab('req'); };
   var SH_H = ['案場', '姓名', '員編', '類別', '月薪', '日薪', '出勤天數', '請假', '缺曠', '扣款', '應領', '代金小計', '代金說明', '投保級距', '勞保自付', '健保自付', '勞退自提', '實發', '銀行', '分行', '帳號', '注意事項', '算式'];
   function shAoa() { return shList().map(function (r) { return [r.dept, r.name, r.emp_no, r.cat, r.month, r.daily, r.worked, r.leave || '', r.absent || '', r.ded || '', r.gross, r.cash || '', r.cashNote || '', r.grade || '', r.labor || '', r.health || '', r.pension || '', r.net, r.bank, r.branch, r.account, shWarn(r).join('、'), r.how].map(function (v) { return v == null ? '' : v; }); }); }
   $('shXls').onclick = function () { if (!SH.length) return alert('請先按「全部計算」'); loadXLSX().then(function () { var ws = XLSX.utils.aoa_to_sheet([SH_H].concat(shAoa()).concat([[], ['※ 本表依出勤紀錄計算，「代金小計」只列後台已通過、計入本月的代金；尚未加減其餘小計（例：加班費、借支、法扣、眷屬健保、補發／補扣等），以簽核後金額為準。']])); ws['!cols'] = SH_H.map(function (h) { return { wch: h === '算式' || h === '注意事項' ? 36 : h === '帳號' || h === '案場' ? 18 : 10 }; }); var wb = XLSX.utils.book_new(); XLSX.utils.book_append_sheet(wb, ws, '薪資總表'); XLSX.writeFile(wb, '薪資總表_' + SH_MO + '_出具前檢視.xlsx'); }); };
