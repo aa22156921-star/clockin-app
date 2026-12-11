@@ -1869,6 +1869,7 @@ var ADMIN_HTML = `<!DOCTYPE html>
       <button data-t="ins">\u52A0\u9000\u4FDD\u7D00\u9304</button>
       <span class="tabSep"></span>
       <button data-t="att">\u51FA\u52E4\u6708\u7D50</button>
+      <button data-t="cash">代金（特休／補休）</button>
       <button data-t="pay">\u85AA\u8CC7\u7D1A\u8DDD</button>
       <button data-t="paycalc">\u7D50\u7B97\u7CFB\u7D71</button>
       <button data-t="lab">\u52DE\u6AA2\u8CC7\u6599</button>
@@ -1936,11 +1937,6 @@ var ADMIN_HTML = `<!DOCTYPE html>
     </section>
 
     <section class="sec" id="s-req">
-      <div class="card">
-        <div class="row"><h2 style="margin:0 auto 0 0">代金申請：特休／補休（同仁在 App 填的） <span id="acN" class="muted"></span></h2><button id="acXlsx">下載 Excel</button></div>
-        <p class="muted" style="margin:6px 0 8px;white-space:normal">同仁在 App 主頁按「代金申請」或在提醒上按「填寫」送出的都在這裡。送出就直接核發、列入當月薪資表（下個月發放）；不發的人按「不核發」。金額試算的算法在「出勤月結 → 其他規則 → 特休代金」可改（保全：月薪 ÷ 240 或 288 × 10 小時；物業：月薪 ÷ 當月日曆天）。只供統計、人工檢視，不自動帶進薪資；匯入前先給上層看過。要關閉登記，到「員工 → 顯示提醒」把那批提醒整批刪掉。</p>
-        <div class="scroll"><table><thead><tr><th>部門</th><th>案場</th><th>姓名</th><th>員編</th><th>類別</th><th>代金天數</th><th>月薪</th><th>一天</th><th>代金金額（試算）</th><th>算法</th><th>到職日</th><th>應有</th><th>已休</th><th>剩餘</th><th>比對</th><th>備註</th><th>填寫時間</th><th>狀態</th><th>核發天數</th><th>列入薪資月份</th><th>代金小計</th><th>核發／不核發</th></tr></thead><tbody id="acRows"></tbody></table></div>
-      </div>
       <details class="card" id="mfCard"><summary style="font-weight:700;font-size:16px;cursor:pointer">手動補卡（補缺勤）</summary>
         <p class="muted" style="margin:6px 0">找人 → 選日期、上班或下班、時間 → 送出，直接記為已核准，會算進出勤；不算進本人每月 3 次。已經打過的卡不能改。</p>
         <div class="row"><input id="mfWho" list="mfList" placeholder="姓名或員編" size="14"><datalist id="mfList"></datalist>
@@ -2090,6 +2086,14 @@ var ADMIN_HTML = `<!DOCTYPE html>
     </section>
 
     <!-- \u51FA\u52E4\u6708\u7D50 -->
+    <section class="sec" id="s-cash">
+      <div class="card">
+        <div class="row"><h2 style="margin:0 auto 0 0">代金申請：特休／補休（同仁在 App 填的） <span id="acN" class="muted"></span></h2><button id="acXlsx">下載 Excel</button></div>
+        <p class="muted" style="margin:6px 0 8px;white-space:normal">同仁在 App 主頁按「代金申請」或在提醒上按「填寫」送出的都在這裡。送出就直接核發、列入當月薪資表（下個月發放）；不發的人按「不核發」。金額試算的算法在「出勤月結 → 其他規則 → 特休代金」可改（保全：月薪 ÷ 240 或 288 × 10 小時；物業：月薪 ÷ 當月日曆天）。只供統計、人工檢視，不自動帶進薪資；匯入前先給上層看過。要關閉登記，到「員工 → 顯示提醒」把那批提醒整批刪掉。</p>
+        <div class="scroll"><table><thead><tr><th>部門</th><th>案場</th><th>姓名</th><th>員編</th><th>類別</th><th>代金天數</th><th>月薪</th><th>一天</th><th>代金金額（試算）</th><th>算法</th><th>到職日</th><th>應有</th><th>已休</th><th>剩餘</th><th>比對</th><th>備註</th><th>填寫時間</th><th>狀態</th><th>核發天數</th><th>列入薪資月份</th><th>代金小計</th><th>核發／不核發</th></tr></thead><tbody id="acRows"></tbody></table></div>
+      </div>
+    </section>
+
     <section class="sec" id="s-att">
       <div class="card">
         <div class="row">
@@ -2555,7 +2559,7 @@ var ADMIN_HTML = `<!DOCTYPE html>
     Array.prototype.forEach.call($('tabs').children, function (b) { if (b.dataset.t) b.className = b.dataset.t === t ? 'on' : ''; });
     if (tabGroupOf[t] != null) showGroup(tabGroupOf[t]);
     var sec = t === 'paycalc' ? 'pay' : t;
-    ['today', 'dk', 'msg', 'req', 'report', 'sched', 'emp', 'staff', 'pf', 'lab', 'law', 'hr', 'shift', 'site', 'ping', 'app', 'audit', 'pay', 'att', 'ins'].forEach(function (s) { $('s-' + s).style.display = s === sec ? 'block' : 'none'; });
+    ['today', 'dk', 'msg', 'req', 'report', 'sched', 'emp', 'staff', 'pf', 'lab', 'law', 'hr', 'shift', 'site', 'ping', 'app', 'audit', 'pay', 'att', 'ins', 'cash'].forEach(function (s) { $('s-' + s).style.display = s === sec ? 'block' : 'none'; });
     if (loaders[t]) loaders[t]();
   }
   Array.prototype.forEach.call($('tabs').children, function (b) { if (b.dataset.t) b.onclick = function () { tab(b.dataset.t); }; });
@@ -3131,7 +3135,7 @@ var ADMIN_HTML = `<!DOCTYPE html>
     if (!confirm('幫「' + e.name + '」補 ' + $('mfDate').value + ' ' + (io === 'in' ? '上班' : '下班') + ' ' + $('mfTime').value + '？')) return;
     api('/requests/manual', { emp_id: e.id, date: $('mfDate').value, io: io, time: $('mfTime').value, note: $('mfNote').value }).then(function (d) { msg('mfMsg', '已補：' + d.name + ' ' + $('mfDate').value + ' ' + (io === 'in' ? '上班' : '下班') + ' ' + $('mfTime').value, 'ok'); $('mfNote').value = ''; }).catch(err('mfMsg'));
   };
-  loaders.req = function () { acLoad();
+  loaders.req = function () {
     mfInit();
     fxLoad();
     $('qMsg').textContent = '\u8F09\u5165\u4E2D\u2026';
@@ -3573,8 +3577,9 @@ var ADMIN_HTML = `<!DOCTYPE html>
     msg('shMsg', '計算中…'); one(0, 0); };
   $('shQ').oninput = shDraw; $('shOnly').onchange = shDraw;
   /* 結算頁上方直接看得到代金申請的狀態（陳軒朋 12/11「結算那邊代金申請試算」）：通過後、計入那個月的才會進「代金小計」 */
-  function shCashLoad() { api('/al-cash').then(function (d) { $('shCash').textContent = '代金申請（特休／補休）：共 ' + d.rows.length + ' 筆，試算 ' + (d.amt || 0).toLocaleString() + ' 元｜核發 ' + (d.okN || 0) + ' 筆、代金小計 ' + (d.okAmt || 0).toLocaleString() + ' 元｜不核發 ' + (d.rejN || 0) + ' 筆（申請後直接核發，列入當月薪資表、下個月發放；不發的人到申請核准頁按「不核發」）'; }).catch(function () { $('shCash').textContent = '代金申請：讀不到'; }); }
-  $('shCashGo').onclick = function () { tab('req'); };
+  function shCashLoad() { api('/al-cash').then(function (d) { $('shCash').textContent = '代金申請（特休／補休）：共 ' + d.rows.length + ' 筆，試算 ' + (d.amt || 0).toLocaleString() + ' 元｜核發 ' + (d.okN || 0) + ' 筆、代金小計 ' + (d.okAmt || 0).toLocaleString() + ' 元｜不核發 ' + (d.rejN || 0) + ' 筆（申請後直接核發，列入當月薪資表、下個月發放；不發的人到「代金」頁按「不核發」）'; }).catch(function () { $('shCash').textContent = '代金申請：讀不到'; }); }
+  $('shCashGo').onclick = function () { tab('cash'); };
+  loaders.cash = function () { acLoad(); };
   var SH_H = ['案場', '姓名', '員編', '類別', '月薪', '日薪', '出勤天數', '請假', '缺曠', '扣款', '應領', '代金小計', '代金說明', '投保級距', '勞保自付', '健保自付', '勞退自提', '實發', '銀行', '分行', '帳號', '注意事項', '算式'];
   function shAoa() { return shList().map(function (r) { return [r.dept, r.name, r.emp_no, r.cat, r.month, r.daily, r.worked, r.leave || '', r.absent || '', r.ded || '', r.gross, r.cash || '', r.cashNote || '', r.grade || '', r.labor || '', r.health || '', r.pension || '', r.net, r.bank, r.branch, r.account, shWarn(r).join('、'), r.how].map(function (v) { return v == null ? '' : v; }); }); }
   $('shXls').onclick = function () { if (!SH.length) return alert('請先按「全部計算」'); loadXLSX().then(function () { var ws = XLSX.utils.aoa_to_sheet([SH_H].concat(shAoa()).concat([[], ['※ 本表依出勤紀錄計算，「代金小計」只列後台已通過、計入本月的代金；尚未加減其餘小計（例：加班費、借支、法扣、眷屬健保、補發／補扣等），以簽核後金額為準。']])); ws['!cols'] = SH_H.map(function (h) { return { wch: h === '算式' || h === '注意事項' ? 36 : h === '帳號' || h === '案場' ? 18 : 10 }; }); var wb = XLSX.utils.book_new(); XLSX.utils.book_append_sheet(wb, ws, '薪資總表'); XLSX.writeFile(wb, '薪資總表_' + SH_MO + '_出具前檢視.xlsx'); }); };
