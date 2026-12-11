@@ -2225,7 +2225,7 @@ var ADMIN_HTML = `<!DOCTYPE html>
       <div class="card" id="pyCalcCard" style="display:none">
         <div class="row"><b style="font-size:16px">\u6838\u7B97\u540D\u518A</b>
           <label>\u52A0\u5165\u4EBA\u54E1<input id="pcAddName" placeholder="\u59D3\u540D" size="8" list="pcNames"></label><datalist id="pcNames"></datalist>
-          <button class="sm" id="pcAdd">\u52A0\u5165</button><button class="primary sm" id="pcSync">\u5F9E\u6253\u5361\u5E36\u5165\u51FA\u52E4</button><span class="muted" id="pcMsg">\u672C\u85AA\u3001\u52A0\u7D66\u53D6\u81EA\u85AA\u8CC7\u7D1A\u8DDD\uFF1B\u6838\u7B97\u65E5\u6578\u9810\u8A2D\u7528\u6253\u5361\u51FA\u52E4\uFF08\u6B63\u5E38\uFF0B\u7F3A\u5361\u5929\u6578\uFF09\uFF0C\u6709\u624B\u586B\u5C31\u4EE5\u624B\u586B\u70BA\u6E96\u3002</span></div>
+          <button class="sm" id="pcAdd">\u52A0\u5165</button><button class="primary sm" id="pcSync">\u5F9E\u6253\u5361\u5E36\u5165\u51FA\u52E4</button><span class="muted" id="pcSyncMsg">\u672C\u85AA\u3001\u52A0\u7D66\u53D6\u81EA\u85AA\u8CC7\u7D1A\u8DDD\uFF1B\u6838\u7B97\u65E5\u6578\u9810\u8A2D\u7528\u6253\u5361\u51FA\u52E4\uFF08\u6B63\u5E38\uFF0B\u7F3A\u5361\u5929\u6578\uFF09\uFF0C\u6709\u624B\u586B\u5C31\u4EE5\u624B\u586B\u70BA\u6E96\u3002</span></div>
         <details id="pyDeptBox" open style="margin-top:8px"><summary style="cursor:pointer;font-weight:700">各部門合計（點部門名稱只看那個部門的個人明細）</summary><div class="scroll" id="pyDeptSum"></div></details><div class="scroll" style="margin-top:8px"><table><thead><tr><th>\u59D3\u540D</th><th>\u90E8\u9580\uFF0F\u6848\u5834</th><th>\u8077\u7A31</th><th>\u672C\u85AA</th><th>\u65E5\u85AA</th><th>\u52A0\u7D66\u5408\u8A08</th><th>\u6392\u73ED</th><th>\u6253\u5361\u51FA\u52E4</th><th>\u8ACB\u5047</th><th>\u6838\u7B97\u65E5\u6578</th><th>\u6838\u7B97\u898F\u5247</th><th>\u6838\u7B97\u7D50\u679C\uFF08\u61C9\u767C\uFF09</th><th>勞保級距</th><th>勞保自付</th><th>健保自付</th><th>勞退自提</th><th>實發（應發−勞健保）</th><th></th></tr></thead><tbody id="pyCRows"></tbody></table></div>
       </div>
       <div class="card" id="pyLevelCard"><div class="row"><button class="sm" id="psNew">＋新增人員</button><span class="muted">每列最右邊「修改」可以改本薪、日薪、加給、級距、帳號等；每次修改都會記在操作紀錄（誰、改了什麼、原本多少）。</span></div>
@@ -2279,10 +2279,10 @@ var ADMIN_HTML = `<!DOCTYPE html>
       <div class="card">
         <div class="row">
           <label>\u6708\u4EFD<input type="month" id="mMonth"></label>
-          <button class="primary" id="mLoad">\u8F09\u5165</button>
+          <button class="primary" id="scLoad">\u8F09\u5165</button>
           <button id="mSave">\u5132\u5B58\u8B8A\u66F4</button>
         </div>
-        <div class="msg" id="mMsg"></div>
+        <div class="msg" id="scMsg"></div>
         <p class="muted">\u6BCF\u683C\u586B\u73ED\u5225\u4EE3\u865F\uFF0C\u7A7A\u767D\uFF1D\u4F11\u5047\u3002\u82E5\u7576\u5929\u5728\u5225\u7684\u5DE5\u5730\uFF0C\u5BEB\u6210 <code>\u65E9@\u4FE1\u7FA9A</code>\u3002\u9EC3\u8272\u683C\u5B50\uFF1D\u5C1A\u672A\u5132\u5B58\u3002</p>
         <div class="scroll"><table class="grid" id="mGrid"></table></div>
       </div>
@@ -3575,15 +3575,15 @@ var ADMIN_HTML = `<!DOCTYPE html>
   }
   // ---- \u540D\u518A\uFF1A\u5F9E\u6253\u5361\u5E36\u5165\u51FA\u52E4 ----
   $('pcSync').onclick = function () {
-    var b = $('pcSync'); b.disabled = true; $('pcMsg').textContent = '\u5E36\u5165\u4E2D\u2026';
-    api('/paycalc/sync_att', { period: PY_SEL.ca }).then(function (d) { $('pcMsg').textContent = '\u5DF2\u5E36\u5165 ' + d.n + ' \u4EBA\u7684 ' + PY_SEL.ca + ' \u51FA\u52E4\uFF08\u4F9D\u59D3\u540D\u5C0D\u4E0A\u6253\u5361\u7CFB\u7D71\u7684\u54E1\u5DE5\uFF09\u3002'; return loadCalc(); })
-      .catch(function (x) { $('pcMsg').textContent = x.message; }).then(function () { b.disabled = false; });
+    var b = $('pcSync'); b.disabled = true; $('pcSyncMsg').textContent = '\u5E36\u5165\u4E2D\u2026';
+    api('/paycalc/sync_att', { period: PY_SEL.ca }).then(function (d) { $('pcSyncMsg').textContent = '\u5DF2\u5E36\u5165 ' + d.n + ' \u4EBA\u7684 ' + PY_SEL.ca + ' \u51FA\u52E4\uFF08\u4F9D\u59D3\u540D\u5C0D\u4E0A\u6253\u5361\u7CFB\u7D71\u7684\u54E1\u5DE5\uFF09\u3002'; return loadCalc(); })
+      .catch(function (x) { $('pcSyncMsg').textContent = x.message; }).then(function () { b.disabled = false; });
   };
   // ---- \u540D\u518A\uFF1A\u52A0\u5165\u4EBA\u54E1 ----
   $('pcAdd').onclick = function () {
     var n = $('pcAddName').value.trim(); if (!n) return; $('pcAdd').disabled = true;
-    api('/paycalc/add', { period: PY_SEL.ca, name: n }).then(function (d) { $('pcMsg').textContent = '\u5DF2\u52A0\u5165 ' + n + (d.found ? '\uFF08\u5DF2\u5E36\u5165\u85AA\u8CC7\u7D1A\u8DDD\uFF09' : '\uFF08\u85AA\u8CC7\u7D1A\u8DDD\u627E\u4E0D\u5230\u9019\u500B\u4EBA\uFF0C\u672C\u85AA\u8ACB\u53E6\u5916\u88DC\uFF09'); $('pcAddName').value = ''; return loadCalc(); })
-      .catch(function (x) { $('pcMsg').textContent = x.message; }).then(function () { $('pcAdd').disabled = false; });
+    api('/paycalc/add', { period: PY_SEL.ca, name: n }).then(function (d) { $('pcSyncMsg').textContent = '\u5DF2\u52A0\u5165 ' + n + (d.found ? '\uFF08\u5DF2\u5E36\u5165\u85AA\u8CC7\u7D1A\u8DDD\uFF09' : '\uFF08\u85AA\u8CC7\u7D1A\u8DDD\u627E\u4E0D\u5230\u9019\u500B\u4EBA\uFF0C\u672C\u85AA\u8ACB\u53E6\u5916\u88DC\uFF09'); $('pcAddName').value = ''; return loadCalc(); })
+      .catch(function (x) { $('pcSyncMsg').textContent = x.message; }).then(function () { $('pcAdd').disabled = false; });
   };
 
   function loadLevel() {
@@ -3915,21 +3915,21 @@ var ADMIN_HTML = `<!DOCTYPE html>
         tb.appendChild(tr);
       });
       t.appendChild(tb);
-      if (!EMPS.length) msg('mMsg', '\u9084\u6C92\u6709\u54E1\u5DE5\u3002\u8ACB\u5148\u5230\u300C\u54E1\u5DE5\u300D\u65B0\u589E\uFF0C\u6216\u76F4\u63A5\u532F\u5165\u73ED\u8868\uFF08\u6703\u81EA\u52D5\u5EFA\u7ACB\u54E1\u5DE5\uFF09\u3002');
-      else if (!SHIFTS.length) msg('mMsg', '\u9084\u6C92\u6709\u73ED\u5225\u3002\u8ACB\u5148\u5230\u300C\u73ED\u5225\u300D\u8A2D\u5B9A\uFF0C\u4F8B\u5982 \u65E9 08:00\u201317:00\u3002', 'err');
-      else msg('mMsg', '\u53EF\u7528\u73ED\u5225\uFF1A' + SHIFTS.map(function (s) { return s.code + '\uFF08' + s.start + '\u2013' + s.end + '\uFF09'; }).join('\u3001'));
-    }).catch(err('mMsg'));
+      if (!EMPS.length) msg('scMsg', '\u9084\u6C92\u6709\u54E1\u5DE5\u3002\u8ACB\u5148\u5230\u300C\u54E1\u5DE5\u300D\u65B0\u589E\uFF0C\u6216\u76F4\u63A5\u532F\u5165\u73ED\u8868\uFF08\u6703\u81EA\u52D5\u5EFA\u7ACB\u54E1\u5DE5\uFF09\u3002');
+      else if (!SHIFTS.length) msg('scMsg', '\u9084\u6C92\u6709\u73ED\u5225\u3002\u8ACB\u5148\u5230\u300C\u73ED\u5225\u300D\u8A2D\u5B9A\uFF0C\u4F8B\u5982 \u65E9 08:00\u201317:00\u3002', 'err');
+      else msg('scMsg', '\u53EF\u7528\u73ED\u5225\uFF1A' + SHIFTS.map(function (s) { return s.code + '\uFF08' + s.start + '\u2013' + s.end + '\uFF09'; }).join('\u3001'));
+    }).catch(err('scMsg'));
   };
-  $('mLoad').onclick = loaders.sched;
+  $('scLoad').onclick = loaders.sched;
   function splitCell(v) { v = String(v || '').trim(); var at = v.split(/[@\uFF20]/); return { code: at[0].trim(), site: (at[1] || '').trim() }; }
   $('mSave').onclick = function () {
     var entries = [];
     Array.prototype.forEach.call($('mGrid').querySelectorAll('input.chg'), function (i) {
       var k = i.dataset.k.split('|'), c = splitCell(i.value); entries.push({ emp_id: +k[0], date: k[1], code: c.code, site: c.site });
     });
-    if (!entries.length) return msg('mMsg', '\u6C92\u6709\u8B8A\u66F4');
-    api('/schedule', { entries: entries }).then(function (d) { msg('mMsg', '\u5DF2\u5132\u5B58 ' + d.saved + ' \u683C' + (d.resigned && d.resigned.length ? '\uFF1B\u5DF2\u96E2\u8077\u4E0D\u6392\u5165\uFF1A' + d.resigned.join('\u3001') : ''), 'ok'); loaders.sched(); })
-      .catch(function (e) { msg('mMsg', e.message + (e.data && e.data.problems ? '\\n' + e.data.problems.join('\\n') : ''), 'err'); });
+    if (!entries.length) return msg('scMsg', '\u6C92\u6709\u8B8A\u66F4');
+    api('/schedule', { entries: entries }).then(function (d) { msg('scMsg', '\u5DF2\u5132\u5B58 ' + d.saved + ' \u683C' + (d.resigned && d.resigned.length ? '\uFF1B\u5DF2\u96E2\u8077\u4E0D\u6392\u5165\uFF1A' + d.resigned.join('\u3001') : ''), 'ok'); loaders.sched(); })
+      .catch(function (e) { msg('scMsg', e.message + (e.data && e.data.problems ? '\\n' + e.data.problems.join('\\n') : ''), 'err'); });
   };
 
   // ---------- \u532F\u5165 ----------
