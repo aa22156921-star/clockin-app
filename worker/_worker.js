@@ -1935,6 +1935,11 @@ var ADMIN_HTML = `<!DOCTYPE html>
     </section>
 
     <section class="sec" id="s-req">
+      <div class="card">
+        <div class="row"><h2 style="margin:0 auto 0 0">代金申請：特休／補休（同仁在 App 填的） <span id="acN" class="muted"></span></h2><button id="acXlsx">下載 Excel</button></div>
+        <p class="muted" style="margin:6px 0 8px;white-space:normal">同仁在 App 主頁按「代金申請」或在提醒上按「填寫」送出的都在這裡。金額試算的算法在「出勤月結 → 其他規則 → 特休代金」可改（保全：月薪 ÷ 240 或 288 × 10 小時；物業：月薪 ÷ 當月日曆天）。只供統計、人工檢視，不自動帶進薪資；匯入前先給上層看過。要關閉登記，到「員工 → 顯示提醒」把那批提醒整批刪掉。</p>
+        <div class="scroll"><table><thead><tr><th>部門</th><th>案場</th><th>姓名</th><th>員編</th><th>類別</th><th>代金天數</th><th>月薪</th><th>一天</th><th>代金金額（試算）</th><th>算法</th><th>到職日</th><th>應有</th><th>已休</th><th>剩餘</th><th>比對</th><th>備註</th><th>填寫時間</th></tr></thead><tbody id="acRows"></tbody></table></div>
+      </div>
       <details class="card" id="mfCard"><summary style="font-weight:700;font-size:16px;cursor:pointer">手動補卡（補缺勤）</summary>
         <p class="muted" style="margin:6px 0">找人 → 選日期、上班或下班、時間 → 送出，直接記為已核准，會算進出勤；不算進本人每月 3 次。已經打過的卡不能改。</p>
         <div class="row"><input id="mfWho" list="mfList" placeholder="姓名或員編" size="14"><datalist id="mfList"></datalist>
@@ -1998,11 +2003,6 @@ var ADMIN_HTML = `<!DOCTYPE html>
         <div class="row"><label style="flex:1;min-width:200px">姓名或員編<input id="alqQ" type="search" placeholder="例：陳軒朋、Q103"></label><button class="primary" id="alqGo">查詢</button><span class="muted" id="alqMsg"></span></div>
         <div class="scroll" style="margin-top:8px"><table><thead><tr><th>姓名</th><th>剩餘</th><th>已休</th><th>應有</th><th>特休年度</th><th>到職日</th><th>資料來源</th></tr></thead><tbody id="alqRows"></tbody></table></div>
         <p class="muted" style="margin:6px 0 0;font-size:12px;white-space:normal">與員工 App「假期餘額」同一套算法：有到職日的依勞基法§38 計算（應有＋上年度遞延－已休），沒有的用人易匯入的特休餘額。單位：天。</p>
-      </div>
-      <div class="card">
-        <div class="row"><h2 style="margin:0 auto 0 0">代金登記：特休／補休（同仁自己填） <span id="acN" class="muted"></span></h2><button id="acXlsx">下載 Excel</button></div>
-        <p class="muted" style="margin:6px 0 8px;white-space:normal">同仁在 App 提醒上按「填寫」登記要換代金的特休天數。金額試算的算法在「出勤月結 → 其他規則 → 特休代金」可改（保全：月薪 ÷ 240 或 288 × 10 小時；物業：月薪 ÷ 當月日曆天）。只供統計、人工檢視，不自動帶進薪資；匯入前先給上層看過。要關閉登記，到「員工 → 顯示提醒」把那批提醒整批刪掉。</p>
-        <div class="scroll"><table><thead><tr><th>部門</th><th>案場</th><th>姓名</th><th>員編</th><th>類別</th><th>代金天數</th><th>月薪</th><th>一天</th><th>代金金額（試算）</th><th>算法</th><th>到職日</th><th>應有</th><th>已休</th><th>剩餘</th><th>比對</th><th>備註</th><th>填寫時間</th></tr></thead><tbody id="acRows"></tbody></table></div>
       </div>
       <div class="card">
         <div class="row"><h2 style="margin:0 auto 0 0">\u7279\u4F11\u5E74\u5EA6\u7D50\u7B97\uFF08\u905E\u5EF6\uFF0F\u6298\u767C\u4EE3\u91D1\uFF09 <span id="alN" class="muted"></span></h2><button id="alXlsx">\u7D50\u7B97\u7D00\u9304\u532F\u51FA Excel</button></div>
@@ -2806,7 +2806,7 @@ var ADMIN_HTML = `<!DOCTYPE html>
     rows.push(['合計', '', AC.rows.length + ' 筆', '', '', AC.total, '', '', AC.amt || 0, '', '', '', '', '', '', '', '']);
     loadXLSX().then(function () { var ws = XLSX.utils.aoa_to_sheet(rows), wb = XLSX.utils.book_new(); XLSX.utils.book_append_sheet(wb, ws, '特休代金登記'); XLSX.writeFile(wb, '特休代金登記_' + today() + '.xlsx'); });
   };
-  loaders.pf = function () { alLoad(); acLoad(); if (typeof enLoad === 'function') enLoad(); pcLoad(); $('pfMsg').textContent = '\u8F09\u5165\u4E2D\u2026'; api('/profiles').then(function (d) { PF = d.rows; pfDraw(); }).catch(err('pfMsg')); };
+  loaders.pf = function () { alLoad(); if (typeof enLoad === 'function') enLoad(); pcLoad(); $('pfMsg').textContent = '\u8F09\u5165\u4E2D\u2026'; api('/profiles').then(function (d) { PF = d.rows; pfDraw(); }).catch(err('pfMsg')); };
   $('pfLoad').onclick = loaders.pf; $('pfQ').oninput = pfDraw; $('pfOnlyMiss').onchange = pfDraw; $('pfOnlyDiff').onchange = pfDraw;
   function pcLoad() { api('/profiles/conflicts').then(function (d) { var tb = $('pcBody'); tb.innerHTML = '';
       if (!d.rows.length) { var tr0 = el('tr'); var c0 = el('td', '沒有不一樣的資料', 'muted'); c0.colSpan = 6; tr0.appendChild(c0); tb.appendChild(tr0); }
@@ -3120,7 +3120,7 @@ var ADMIN_HTML = `<!DOCTYPE html>
     if (!confirm('幫「' + e.name + '」補 ' + $('mfDate').value + ' ' + (io === 'in' ? '上班' : '下班') + ' ' + $('mfTime').value + '？')) return;
     api('/requests/manual', { emp_id: e.id, date: $('mfDate').value, io: io, time: $('mfTime').value, note: $('mfNote').value }).then(function (d) { msg('mfMsg', '已補：' + d.name + ' ' + $('mfDate').value + ' ' + (io === 'in' ? '上班' : '下班') + ' ' + $('mfTime').value, 'ok'); $('mfNote').value = ''; }).catch(err('mfMsg'));
   };
-  loaders.req = function () {
+  loaders.req = function () { acLoad();
     mfInit();
     fxLoad();
     $('qMsg').textContent = '\u8F09\u5165\u4E2D\u2026';
