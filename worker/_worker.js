@@ -1855,6 +1855,7 @@ var ADMIN_HTML = `<!DOCTYPE html>
       <button data-t="dk">部門案場 KPI</button>
       <button data-t="msg">\u8A0A\u606F\uFF0F\u54E1\u5DE5\u53CD\u6620 <span id="msgBadge" class="tag t-missing" style="display:none"></span></button>
       <button data-t="req">\u7533\u8ACB\u6838\u51C6 <span id="reqBadge" class="tag t-missing" style="display:none"></span></button>
+      <button data-t="supot">加班換補休 <span id="soBadge" class="tag t-missing" style="display:none"></span></button>
       <button data-t="report" class="on">\u54E1\u5DE5\u51FA\u73FE\u6642\u5730</button>
       <button data-t="app">App \u4EBA\u54E1\u5B9A\u4F4D</button>
       <span class="tabSep"></span>
@@ -2086,6 +2087,14 @@ var ADMIN_HTML = `<!DOCTYPE html>
     </section>
 
     <!-- \u51FA\u52E4\u6708\u7D50 -->
+    <section class="sec" id="s-supot">
+      <div class="card">
+        <div class="row"><h2 style="margin:0 auto 0 0">加班換補休（幹部夜間加班） <span id="soN" class="muted"></span></h2><button id="soReload">重新整理</button><span class="muted" id="soMsg"></span></div>
+        <p class="muted" style="margin:6px 0 8px;white-space:normal">幹部晚上打卡時在 App 回覆「有加班，要換補休」的都在這裡，待核准的排最上面。時數可以改再按核准，核准後才算進補休額度；換算照「出勤月結 → 工時規則」的加班幾小時換 1 天。只記錄，不自動算進薪資。</p>
+        <div class="scroll"><table><thead><tr><th>狀態</th><th>日期</th><th>姓名</th><th>員編</th><th>案場</th><th>職稱</th><th>當天上班卡</th><th>晚上打卡</th><th>本人回覆</th><th>時數</th><th>換算補休</th><th>目前補休餘額</th><th>送出時間</th><th>處理</th></tr></thead><tbody id="soBody"></tbody></table></div>
+      </div>
+    </section>
+
     <section class="sec" id="s-cash">
       <div class="card">
         <div class="row"><h2 style="margin:0 auto 0 0">代金申請：特休／補休（同仁在 App 填的） <span id="acN" class="muted"></span></h2><button id="acXlsx">下載 Excel</button></div>
@@ -2343,8 +2352,7 @@ var ADMIN_HTML = `<!DOCTYPE html>
           <label>註記<input id="clNote" size="16" placeholder="例：11 月加班換補休"></label>
           <button class="primary" id="clAdd">加入</button><span class="muted" id="clMsg"></span></div>
         <div class="scroll" style="margin-top:8px"><table><thead><tr><th>姓名</th><th>員編</th><th>規則</th><th>補休餘額（天）</th><th>到期</th><th>筆數</th><th>最後異動</th><th></th></tr></thead><tbody id="clBody"></tbody></table></div>
-        <h3 style="margin:14px 0 4px">幹部夜間加班</h3>
-        <div class="scroll"><table><thead><tr><th>日期</th><th>姓名</th><th>打卡</th><th>本人回覆</th><th>時數</th><th>處理</th></tr></thead><tbody id="soBody"></tbody></table></div>
+        <p class="muted" style="margin:14px 0 4px">幹部夜間加班換補休的核准，搬到上方「每日出勤 → 加班換補休」那一頁了。</p>
         <h3 style="margin:14px 0 4px">用補休抵缺勤</h3>
         <p class="muted" style="margin:0 0 6px">有補休額度的人，哪天缺卡、早退或沒來，可以在這裡用補休抵（半天 0.5、一天 1），會從額度扣掉。抵一天：那天不算缺曠；抵半天：遲到、早退、缺下班卡不列計，整天沒來仍請主管確認。抵錯了在「明細」刪掉那筆就還原。</p>
         <div class="row"><label>姓名或員編<input id="cuName" list="clNames" size="10"></label>
@@ -2560,7 +2568,7 @@ var ADMIN_HTML = `<!DOCTYPE html>
     Array.prototype.forEach.call($('tabs').children, function (b) { if (b.dataset.t) b.className = b.dataset.t === t ? 'on' : ''; });
     if (tabGroupOf[t] != null) showGroup(tabGroupOf[t]);
     var sec = t === 'paycalc' ? 'pay' : t;
-    ['today', 'dk', 'msg', 'req', 'report', 'sched', 'emp', 'staff', 'pf', 'lab', 'law', 'hr', 'shift', 'site', 'ping', 'app', 'audit', 'pay', 'att', 'ins', 'cash'].forEach(function (s) { $('s-' + s).style.display = s === sec ? 'block' : 'none'; });
+    ['today', 'dk', 'msg', 'req', 'report', 'sched', 'emp', 'staff', 'pf', 'lab', 'law', 'hr', 'shift', 'site', 'ping', 'app', 'audit', 'pay', 'att', 'ins', 'cash', 'supot'].forEach(function (s) { $('s-' + s).style.display = s === sec ? 'block' : 'none'; });
     if (loaders[t]) loaders[t]();
   }
   Array.prototype.forEach.call($('tabs').children, function (b) { if (b.dataset.t) b.onclick = function () { tab(b.dataset.t); }; });
@@ -2581,8 +2589,8 @@ var ADMIN_HTML = `<!DOCTYPE html>
       $('tabGroups').insertBefore(gb, $('qrBtn'));
     });
     /* 訊息、申請有待處理時，「每日出勤」也亮提醒 */
-    var syncDot = function () { var on = ['msgBadge', 'reqBadge'].some(function (id) { var x = $(id); return x && x.style.display !== 'none' && x.textContent; }); $('grpBadge').style.display = on ? '' : 'none'; };
-    ['msgBadge', 'reqBadge'].forEach(function (id) { if ($(id)) new MutationObserver(syncDot).observe($(id), { attributes: true, childList: true, characterData: true, subtree: true }); });
+    var syncDot = function () { var on = ['msgBadge', 'reqBadge', 'soBadge'].some(function (id) { var x = $(id); return x && x.style.display !== 'none' && x.textContent; }); $('grpBadge').style.display = on ? '' : 'none'; };
+    ['msgBadge', 'reqBadge', 'soBadge'].forEach(function (id) { if ($(id)) new MutationObserver(syncDot).observe($(id), { attributes: true, childList: true, characterData: true, subtree: true }); });
   })();
   function showGroup(g) {
     Array.prototype.forEach.call($('tabs').children, function (b) { if (b.dataset.t) b.style.display = String(b.dataset.g) === String(g) ? '' : 'none'; });
@@ -2962,7 +2970,7 @@ var ADMIN_HTML = `<!DOCTYPE html>
       var s = $('tStats'); s.innerHTML = '';
       [['\u4ECA\u5929\u6392\u73ED', d.summary.scheduled], ['\u5DF2\u5230\u73ED', d.summary.arrived], ['\u4ECA\u65E5\u6253\u5361', d.summary.punched || 0], ['\u9700\u8655\u7406', d.items.length], ['\u5F85\u6838\u51C6', d.pending.length]]
         .forEach(function (x) { var dv = el('div', x[0]); dv.prepend(el('b', String(x[1]))); s.appendChild(dv); });
-      $('reqBadge').style.display = d.pending.length ? '' : 'none'; $('reqBadge').textContent = d.pending.length;
+      $('reqBadge').style.display = d.pending.length ? '' : 'none'; $('reqBadge').textContent = d.pending.length; if (!window.__soOnce) { window.__soOnce = 1; try { soLoad(); } catch (e) {} } /* 今日頁載入時順便抓一次加班換補休的待核准數，分頁上才有紅字 */
       $('tPendWrap').style.display = d.pending.length ? '' : 'none'; $('tPendN').textContent = '\uFF08' + d.pending.length + '\uFF09';
       var pb = $('tPend'); pb.innerHTML = '';
       d.pending.forEach(function (r) { var tr = el('tr'); td(tr, r.name); td(tr, r.kindName + '\uFF1A' + r.text); td(tr, r.reason || ''); td(tr, r.at || (r.lat != null ? '\u7121\u5C0D\u61C9\u6848\u5834' : '\u6C92\u6709\u5B9A\u4F4D')); td(tr, decideBtns(r, loaders.today)); pb.appendChild(tr); });
@@ -4132,15 +4140,22 @@ var ADMIN_HTML = `<!DOCTYPE html>
     }).catch(err('exMsg')); }
   $('exGo').onclick = function () { api('/att-exempt', { name: $('exName').value, date: $('exDate').value, part: $('exPart').value, reason: $('exReason').value }).then(function (d) { msg('exMsg', d.name + '：' + d.date + ' 已註記', 'ok'); $('exReason').value = ''; exLoad(); }).catch(err('exMsg')); };
   function soLoad() { api('/sup-ot').then(function (d) { var tb = $('soBody'); tb.innerHTML = '';
-      if (!d.rows.length) { var tr0 = el('tr'); var c0 = el('td', '還沒有幹部夜間加班回覆', 'muted'); c0.colSpan = 6; tr0.appendChild(c0); tb.appendChild(tr0); }
-      d.rows.forEach(function (r) { var tr = el('tr'); [r.date, r.name, r.out, ({ comp: '有加班，要換補休', record: '有加班，只記錄', none: '沒有加班' })[r.choice]].forEach(function (x) { tr.appendChild(el('td', x)); });
-        var th = el('td'), act = el('td');
-        if (r.choice === 'comp' && r.status === 'pending') { var hi = el('input'); hi.type = 'number'; hi.step = '0.5'; hi.style.width = '60px'; hi.value = r.hours || ''; th.appendChild(hi);
-          var ok = el('button', '核准換補休', 'sm'), no = el('button', '不核准', 'sm'); ok.onclick = function () { api('/sup-ot/decide', { id: r.id, ok: true, hours: +hi.value }).then(function (x) { msg('srMsg', r.name + ' 補休 +' + x.days + ' 天', 'ok'); soLoad(); clLoad(); }).catch(err('srMsg')); };
-          no.onclick = function () { api('/sup-ot/decide', { id: r.id, ok: false }).then(soLoad).catch(err('srMsg')); }; act.appendChild(ok); act.appendChild(no); }
-        else { th.textContent = r.hours != null ? r.hours + ' 小時' : ''; act.textContent = r.choice === 'comp' ? ({ approved: '已核准', rejected: '不核准', auto: '已算進補休', revoked: '已撤銷' })[r.status] || '' : r.choice === 'none' ? '' : '只記錄';
-          if (r.choice === 'comp' && (r.status === 'auto' || r.status === 'approved')) { var rv = el('button', '撤銷', 'sm'); rv.style.marginLeft = '6px'; rv.onclick = function () { if (!confirm('撤銷這筆加班換補休？會從補休額度扣回。')) return; api('/sup-ot/revoke', { id: r.id }).then(function () { soLoad(); clLoad(); }).catch(err('srMsg')); }; act.appendChild(rv); } }
-        tr.appendChild(th); tr.appendChild(act); tb.appendChild(tr); }); }).catch(err('srMsg')); }
+      var bd = $('soBadge'); if (bd) { bd.style.display = d.pend ? '' : 'none'; bd.textContent = d.pend || ''; }
+      $('soN').textContent = '（待核准 ' + (d.pend || 0) + ' 筆｜共 ' + d.rows.length + ' 筆｜' + (d.compHours || 8) + ' 小時換 1 天）';
+      if (!d.rows.length) { var tr0 = el('tr'); var c0 = el('td', '還沒有幹部夜間加班回覆', 'muted'); c0.colSpan = 14; tr0.appendChild(c0); tb.appendChild(tr0); }
+      d.rows.forEach(function (r) { var tr = el('tr'), pend = r.choice === 'comp' && r.status === 'pending';
+        var stTxt = r.choice === 'comp' ? ({ pending: '待核准', approved: '已核准', rejected: '不核准', auto: '已算進補休', revoked: '已撤銷' })[r.status] || '' : r.choice === 'none' ? '沒有加班' : '只記錄';
+        var sc = el('td', stTxt); sc.style.fontWeight = '700'; sc.style.color = pend ? '#b45309' : r.status === 'approved' || r.status === 'auto' ? '#15803d' : r.status === 'rejected' || r.status === 'revoked' ? '#b91c1c' : ''; tr.appendChild(sc);
+        [r.date, r.name, r.emp_no || '', r.site || '', r.title || '', r.inAt || '', r.out || '', ({ comp: '有加班，要換補休', record: '有加班，只記錄', none: '沒有加班' })[r.choice]].forEach(function (x) { tr.appendChild(el('td', x)); });
+        var th = el('td'), cv = el('td'), act = el('td');
+        if (pend) { var hi = el('input'); hi.type = 'number'; hi.step = '0.5'; hi.style.width = '60px'; hi.value = r.hours || ''; th.appendChild(hi);
+          var cvShow = function () { cv.textContent = +hi.value ? Math.round(+hi.value / (d.compHours || 8) * 100) / 100 + ' 天' : ''; }; hi.oninput = cvShow; cvShow();
+          var ok = el('button', '核准換補休', 'sm'), no = el('button', '不核准', 'sm'); ok.onclick = function () { api('/sup-ot/decide', { id: r.id, ok: true, hours: +hi.value }).then(function (x) { msg('soMsg', r.name + ' 補休 +' + x.days + ' 天', 'ok'); soLoad(); clLoad(); }).catch(err('soMsg')); };
+          no.onclick = function () { if (!confirm(r.name + ' ' + r.date + '：確定不核准？')) return; api('/sup-ot/decide', { id: r.id, ok: false }).then(soLoad).catch(err('soMsg')); }; act.appendChild(ok); act.appendChild(document.createTextNode(' ')); act.appendChild(no); }
+        else { th.textContent = r.hours != null ? r.hours + ' 小時' : ''; cv.textContent = r.choice === 'comp' && r.conv != null ? r.conv + ' 天' : '';
+          if (r.choice === 'comp' && (r.status === 'auto' || r.status === 'approved')) { var rv = el('button', '撤銷', 'sm'); rv.onclick = function () { if (!confirm('撤銷這筆加班換補休？會從補休額度扣回。')) return; api('/sup-ot/revoke', { id: r.id }).then(function () { soLoad(); clLoad(); }).catch(err('soMsg')); }; act.appendChild(rv); } }
+        tr.appendChild(th); tr.appendChild(cv); tr.appendChild(el('td', r.bal != null ? r.bal + ' 天' : '0 天')); tr.appendChild(el('td', r.sent || '')); tr.appendChild(act); tb.appendChild(tr); }); }).catch(err('soMsg')); }
+  loaders.supot = function () { soLoad(); }; $('soReload').onclick = soLoad;
   function srSave() { api('/sup-rule', { nightAm: $('srNight').checked, nightTo: $('srTo').value, autoComp: $('srAuto').checked, supAsk: $('srAsk').checked, eveAfter: $('srEve').value, askFrom: $('srAskF').value, nightFree: $('srFree').value, autoCredit: $('srCredit').checked, kwFrom: $('srKwF').value, nightKw: $('srKw').value, fullFrom: $('srFull').value, compExpire: +$('srExp').value, otBase: $('srOtB').value, otFrom: $('srOtF').value }).then(function (d) { msg('srMsg', '已儲存', 'ok'); }).catch(err('srMsg')); }
   $('srNight').onchange = srSave; $('srTo').onchange = srSave; $('srAuto').onchange = srSave; $('srAsk').onchange = srSave; $('srFree').onchange = srSave; $('srCredit').onchange = srSave; $('srKwF').onchange = srSave; $('srKw').onchange = srSave; $('srFull').onchange = srSave; $('srOtB').onchange = srSave; $('srOtF').onchange = srSave; $('srExp').onchange = function () { srSave(); setTimeout(clLoad, 800); }; $('srEve').onchange = srSave; $('srAskF').onchange = srSave;
   $('srRun').onclick = function () { api('/comp-auto-run', {}).then(function (d) { msg('srMsg', d.done.length ? '自動抵 ' + d.done.length + ' 筆：' + d.done.join('、') : '沒有要抵的', 'ok'); clLoad(); }).catch(err('srMsg')); };
@@ -11914,7 +11929,10 @@ async function adminRoutes(req, env, url, p, M, DB, b) {
     await DB.prepare(OT_DECL_SQL).run();
     try { await DB.prepare("ALTER TABLE ot_decl ADD COLUMN hours REAL").run(); } catch (e) {}
     try { await DB.prepare("ALTER TABLE ot_decl ADD COLUMN status TEXT").run(); } catch (e) {}
-    return json({ rows: (await DB.prepare("SELECT o.id, o.date, o.out_ms, o.choice, o.hours, o.status, e.name FROM ot_decl o JOIN employees e ON e.id = o.emp_id WHERE o.choice IN ('comp', 'record', 'none') ORDER BY o.date DESC, o.id DESC LIMIT 100").all()).results.map((r) => ({ ...r, out: r.out_ms ? twClock(r.out_ms) : "" })) });
+    /* 12/11 陳軒朋「UI 再單獨出來、列項多點、更易找」：多帶員編、案場、職稱、當天上班卡、補休餘額、換算天數、送出時間 */
+    const Rso = await dutyRules(DB), cph = +(Rso.prop && Rso.prop.comp) || 8;
+    const rso = (await DB.prepare("SELECT o.id, o.date, o.out_ms, o.choice, o.hours, o.status, o.created_ms, e.name, e.emp_no, COALESCE(si.name, pf.site, '') AS site, COALESCE(pf.title, '') AS title, (SELECT MIN(pg.ms) FROM pings pg WHERE pg.emp_id = o.emp_id AND pg.kind = 'in' AND date(pg.ms / 1000, 'unixepoch', '+8 hours') = o.date) AS in_ms, (SELECT ROUND(SUM(c.days), 2) FROM comp_leave c WHERE c.emp_id = o.emp_id) AS bal FROM ot_decl o JOIN employees e ON e.id = o.emp_id LEFT JOIN sites si ON si.id = e.site_id LEFT JOIN profiles pf ON pf.emp_id = e.id WHERE o.choice IN ('comp', 'record', 'none') ORDER BY (o.choice = 'comp' AND o.status = 'pending') DESC, o.date DESC, o.id DESC LIMIT 100").all()).results;
+    return json({ compHours: cph, pend: rso.filter((r) => r.choice === "comp" && r.status === "pending").length, rows: rso.map((r) => ({ ...r, out: r.out_ms ? twClock(r.out_ms) : "", inAt: r.in_ms ? twClock(r.in_ms) : "", sent: r.created_ms ? twDate(r.created_ms).slice(5) + " " + twClock(r.created_ms) : "", conv: r.hours ? Math.round(r.hours / cph * 100) / 100 : null })) });
   }
   if (p === "/sup-ot/decide" && M === "POST") {
     const o = await DB.prepare("SELECT o.*, e.name FROM ot_decl o JOIN employees e ON e.id = o.emp_id WHERE o.id = ?").bind(Number(b.id) || 0).first();
