@@ -583,7 +583,7 @@ if (/\\bLine\\//i.test(navigator.userAgent) && location.search.indexOf('openExte
     var name = $('code').value.replace(/\\s+/g, ''), id5 = $('id5').value.toUpperCase().replace(/[\\s-]+/g, '');
     if (name.length < 2) return rErr('\u8ACB\u8F38\u5165\u4F60\u7684\u59D3\u540D');
     var fullOk = /^[A-Z][0-9A-D]\\d{8}$/.test(id5), ph = $('bPhone').value.replace(/[^0-9]/g, '');
-    var idChk = BCFG.check === 'strict' || !id5; /* 陳軒朋 12/08：不查核模式全部放行，只有空白才提醒填 */
+    var idChk = BCFG.check !== 'notify' || !id5; /* 陳軒朋 12/08：不查核模式全部放行，只有空白才提醒填 */
     if (idChk && BCFG.id === 'full' && !fullOk) return rErr('請輸入完整身分證字號（例：A123456789）');
     if (idChk && BCFG.id === 'short4' && !fullOk && !/^\\d{4}$/.test(id5)) return rErr('請輸入身分證後四碼');
     if (idChk && BCFG.id === 'short3' && !fullOk && !/^\\d{3,4}$/.test(id5)) return rErr('請輸入身分證後三碼');
@@ -2288,7 +2288,8 @@ var ADMIN_HTML = `<!DOCTYPE html>
           <label style="flex-direction:row;align-items:center;gap:4px"><input type="radio" name="bcId" value="none"> 不用填</label></div>
         <div class="row" style="margin-top:6px"><b style="min-width:80px">對不上時</b>
           <label style="flex-direction:row;align-items:center;gap:4px"><input type="radio" name="bcChk" value="notify"> 照放行，通知我（沒有／錯誤 ❎）</label>
-          <label style="flex-direction:row;align-items:center;gap:4px"><input type="radio" name="bcChk" value="strict"> 擋下來</label></div>
+          <label style="flex-direction:row;align-items:center;gap:4px"><input type="radio" name="bcChk" value="mismatch"> 跟記錄不一樣就擋；系統還沒有資料的第一次照放行並記下（通知我）</label>
+          <label style="flex-direction:row;align-items:center;gap:4px"><input type="radio" name="bcChk" value="strict"> 全部擋下來（沒有資料的也擋）</label></div>
         <div class="row" style="margin-top:6px"><b style="min-width:80px">手機號碼</b>
           <label style="flex-direction:row;align-items:center;gap:4px"><input type="checkbox" id="bcPhone"> 要填手機號碼（會存到人員資料）</label></div>
         <div class="row" style="margin-top:10px"><button class="primary" id="bcSave">儲存</button><span class="muted" id="bcMsg"></span></div>
@@ -4074,7 +4075,7 @@ var ADMIN_HTML = `<!DOCTYPE html>
   function bcLoad() { api('/bind-cfg').then(function (d) { [].forEach.call(document.querySelectorAll('input[name=bcId]'), function (x) { x.checked = x.value === d.id; }); [].forEach.call(document.querySelectorAll('input[name=bcChk]'), function (x) { x.checked = x.value === d.check; }); $('bcPhone').checked = !!d.phone; }).catch(function () {}); }
   $('bcSave').onclick = function () {
     var pick = function (n) { var x = document.querySelector('input[name=' + n + ']:checked'); return x ? x.value : ''; };
-    api('/bind-cfg', { id: pick('bcId'), check: pick('bcChk'), phone: $('bcPhone').checked }).then(function (d) { msg('bcMsg', '已儲存：' + ({ short3: '身分證後三碼', short4: '身分證後四碼', full: '完整身分證', none: '不用身分證' })[d.cfg.id] + '，' + (d.cfg.check === 'strict' ? '對不上擋下' : '對不上照放行並通知') + (d.cfg.phone ? '，要填手機' : ''), 'ok'); }).catch(err('bcMsg'));
+    api('/bind-cfg', { id: pick('bcId'), check: pick('bcChk'), phone: $('bcPhone').checked }).then(function (d) { msg('bcMsg', '已儲存：' + ({ short3: '身分證後三碼', short4: '身分證後四碼', full: '完整身分證', none: '不用身分證' })[d.cfg.id] + '，' + (d.cfg.check === 'strict' ? '對不上擋下' : d.cfg.check === 'mismatch' ? '跟記錄不一樣就擋、沒資料的第一次放行' : '對不上照放行並通知') + (d.cfg.phone ? '，要填手機' : ''), 'ok'); }).catch(err('bcMsg'));
   };
   function clLoad() { api('/comp-leave').then(function (d) {
       var dl = $('clNames'); dl.innerHTML = ''; (d.names || []).forEach(function (n) { var o = document.createElement('option'); o.value = n; dl.appendChild(o); });
@@ -6552,8 +6553,18 @@ async function profileAL(env, empId, date, exceptId) {
 }
 __name(profileAL, "profileAL");
 /* 特休統計（後台查詢，陳軒朋 12/07）：與員工 App「假期餘額」同一套邏輯——有到職日走勞基法§38 計算，否則用人易匯入的特休餘額 */
+/* 人易匯入的特休是「分鐘」，一天的長度不一定是 8 小時：物業 8、保全 10 或 12（陳軒朋 12/11「確實沒有 0.幾」「顯見是物業保全對錯了」「如果有就是三」：
+   張春生 cct103 給假 1,800 分＝3 天 × 10 小時，除以 8 小時才變 3.75）。依給假分鐘推一天幾分鐘：先找除得盡、而且天數是法定天數（3、7、10、14～30）的，
+   同時有好幾個就照身分排（保全 12→10→8，其他 8→10→12）；都不合就照身分預設 */
+function alDayMin(grant, guard) {
+  const g = Number(grant) || 0, ok = (d) => g > 0 && g % d === 0, S = (n) => n === 3 || n === 7 || n === 10 || n >= 14 && n <= 30;
+  const order = guard ? [720, 600, 480] : [480, 600, 720];
+  return order.find((d) => ok(d) && S(g / d)) || order.find(ok) || (guard ? 600 : 480);
+}
+__name(alDayMin, "alDayMin");
+var alTxt = (min, grant, guard) => Math.round((Number(min) || 0) / alDayMin(grant, guard) * 100) / 100 + " \u5929";
 async function alInfo(env, emp, today) {
-  const days = (m) => Math.round((Number(m) || 0) / 480 * 100) / 100;
+  let dayMin = 480; const days = (m) => Math.round((Number(m) || 0) / dayMin * 100) / 100;
   if (await hasOwnAL(env, emp.id)) {
     const a = await profileAL(env, emp.id, today, 0);
     if (a) return { source: "勞基法§38（依到職日）", hire: a.hire, period: a.period, label: a.label, entitled: a.entitled, defer: a.defer, used: Math.round((a.self + a.sys) * 100) / 100, remain: a.remain };
@@ -6561,6 +6572,7 @@ async function alInfo(env, emp, today) {
   if (emp.emp_no) {
     const rows = (await env.DB.prepare("SELECT leave_type, period_start, period_end, grant_min, used_min, remain_min FROM leave_balance WHERE UPPER(emp_no) = UPPER(?) AND leave_type LIKE '%特%' ORDER BY period_end DESC").bind(emp.emp_no).all()).results;
     const r = rows.find((x) => !x.period_end || x.period_end >= today) || rows[0];
+    if (r) dayMin = alDayMin(r.grant_min, emp.id ? await isGuard(env, emp.id).catch(() => false) : /^[xtw]/i.test(emp.emp_no));
     if (r) return { source: "人易匯入", hire: null, period: (r.period_start || "") + "～" + (r.period_end || ""), label: "", entitled: days(r.grant_min), defer: 0, used: days(r.used_min), remain: r.remain_min != null ? days(r.remain_min) : days((r.grant_min || 0) - (r.used_min || 0)), old: !!(r.period_end && r.period_end < today) };
   }
   return null;
@@ -7553,7 +7565,7 @@ async function apiRequestCancel(req, env) {
 __name(apiRequestCancel, "apiRequestCancel");
 async function bossAL(env) {
   const DB = env.DB, today = twDate(Date.now()), soon = addDays(today, 60);
-  const rows = (await DB.prepare(`SELECT lb.emp_no, lb.period_start, lb.period_end, lb.remain_min, s.name, s.title, s.dept_name, e.id AS emp_id, pf.title AS pf_title
+  const rows = (await DB.prepare(`SELECT lb.emp_no, lb.period_start, lb.period_end, lb.remain_min, lb.grant_min, s.name, s.title, s.dept_name, e.id AS emp_id, pf.title AS pf_title
     FROM leave_balance lb JOIN staff s ON UPPER(s.emp_no) = UPPER(lb.emp_no) AND s.active = 1
     LEFT JOIN employees e ON e.nueip_uid = s.uid LEFT JOIN profiles pf ON pf.emp_id = e.id
     WHERE lb.leave_type LIKE '%\u7279%' AND COALESCE(lb.remain_min, 0) > 0
@@ -7583,7 +7595,7 @@ async function bossAL(env) {
     if (ex.has(String(r.emp_no).toUpperCase())) { skipped.add(r.name); continue; }
     if (seen.has(k)) continue;
     seen.add(k);
-    const days = Math.round(r.remain_min / 480 * 100) / 100;
+    const days = Math.round(r.remain_min / alDayMin(r.grant_min, /保全/.test((r.pf_title || "") + " " + (r.title || ""))) * 100) / 100;
     const [m, src] = month(r.name, r.emp_no), daily = m ? Math.round(m / 30) : null;
     const left = Math.round((Date.parse(r.period_end) - Date.parse(today)) / 864e5);
     out.push({ name: r.name, emp_no: r.emp_no, dept: r.dept_name || "", title: r.pf_title || r.title || "", from: r.period_start, to: r.period_end, days, daily, paySrc: src, amount: daily ? Math.round(daily * days) : null,
@@ -8122,7 +8134,7 @@ async function apiMyBalance(req, env) {
   }
   const pend = (await env.DB.prepare("SELECT leave_type, COUNT(*) AS n FROM requests WHERE emp_id = ? AND kind = 'leave' AND status = 'pending' GROUP BY leave_type").bind(emp.id).all()).results;
   const gd = await isGuard(env, emp.id);
-  const out = [...pick.values()].map((r) => /特/.test(r.leave_type) ? { type: r.leave_type, from: r.period_start, to: r.period_end, current: r.cur, remainText: "\u5269 " + balTxt("\u7279\u4F11", r.remain_min != null ? r.remain_min : (r.grant_min || 0) - (r.used_min || 0), gd), sub: "\u7D66\u5047 " + balTxt("\u7279\u4F11", r.grant_min || 0, gd) + (r.used_min ? "\uFF0C\u5DF2\u7528 " + balTxt("\u7279\u4F11", r.used_min, gd) : "") } : { type: r.leave_type, from: r.period_start, to: r.period_end, expire: r.expire_date, grant: r.grant_min, used: r.used_min, remain: r.remain_min != null ? r.remain_min : (r.grant_min || 0) - (r.used_min || 0), current: r.cur });
+  const out = [...pick.values()].map((r) => /特/.test(r.leave_type) ? { type: r.leave_type, from: r.period_start, to: r.period_end, current: r.cur, remainText: "\u5269 " + alTxt(r.remain_min != null ? r.remain_min : (r.grant_min || 0) - (r.used_min || 0), r.grant_min, gd), sub: "\u7D66\u5047 " + alTxt(r.grant_min || 0, r.grant_min, gd) + (r.used_min ? "\uFF0C\u5DF2\u7528 " + alTxt(r.used_min, r.grant_min, gd) : "") } : { type: r.leave_type, from: r.period_start, to: r.period_end, expire: r.expire_date, grant: r.grant_min, used: r.used_min, remain: r.remain_min != null ? r.remain_min : (r.grant_min || 0) - (r.used_min || 0), current: r.cur });
   if (!out.some((r) => /特/.test(r.type) && r.current)) {
     const a = await profileAL(env, emp.id, today, 0);
     if (a)
@@ -8748,7 +8760,8 @@ async function checkId(env, name, idRaw, ip, cfg) {
       kind = "錯誤 ❎"; why = "輸入的身分證後三碼跟記錄的不一樣。";
     }
     if (!inList) { kind = kind || "沒有"; why = "員工名單沒有「" + name + "」這個名字（可能打錯字或新進人員）。" + why; }
-    if (kind && cfg && cfg.check === "strict") {
+    /* mismatch（陳軒朋 12/11「莊先生的意思沒錯，換回」）：記錄過三碼的人輸入不一樣就擋；系統還沒有資料的第一次照放行並記下、通知 */
+    if (kind && cfg && (cfg.check === "strict" || (cfg.check === "mismatch" && kind === "錯誤 ❎"))) {
       if (!rows.length) await DB.prepare("DELETE FROM idv WHERE name = ? AND full = 3 AND src = 'self' AND h = ?").bind(name, h).run().catch(() => {});
       return kind === "錯誤 ❎" ? { error: "姓名與身分證後三碼對不上", status: 400 } : { error: "系統沒有你的資料可以核對，請輸入完整身分證字號或聯絡管理處", status: 400, needId: true };
     }
@@ -8758,9 +8771,10 @@ async function checkId(env, name, idRaw, ip, cfg) {
     }
     return { name, ok: true };
   }
-  const r = validId(raw) || !(cfg && cfg.check === "notify") ? await checkIdFull(env, name, idRaw, ip) : { error: "format" };
+  const soft = !!(cfg && (cfg.check === "notify" || cfg.check === "mismatch"));
+  const r = validId(raw) || !soft ? await checkIdFull(env, name, idRaw, ip) : { error: "format" };
   /* 陳軒朋 12/08「全部放行」：綁定（有帶 cfg 且為 notify）時，完整字號對不上、格式不對也照放行，通知管理處；看薪資等其他核對不帶 cfg，照舊嚴格 */
-  if (r && r.error && cfg && cfg.check === "notify") {
+  if (r && r.error && soft) {
     const kind = validId(raw) ? "錯誤 ❎" : "格式不對", why = validId(raw) ? "輸入的完整身分證字號跟記錄對不上。" : "輸入的身分證格式不對（" + raw.length + " 個字）。";
     await audit(env, name, "綁定：身分證" + kind + "（照放行）", why + "IP " + ip);
     await DB.prepare("INSERT INTO admin_notices (ms, title, body, to_emp_nos, source, read_json) VALUES (?, ?, ?, 'Q103', ?, '{}')").bind(Date.now(), "綁定 " + kind + "：" + name, name + " 剛綁定手機（系統照規定放行）。" + why + "如果不是本人，請到後台員工頁解除綁定。", "綁定身分證#" + name).run().catch(() => {});
@@ -9478,7 +9492,7 @@ async function bindCfg(DB) {
   try {
     const r = await DB.prepare("SELECT v FROM settings WHERE k = 'bind_cfg'").first();
     const x = r && r.v ? JSON.parse(r.v) : {};
-    return { id: ["short3", "short4", "full", "none"].includes(x.id) ? x.id : BIND_DEF.id, check: x.check === "strict" ? "strict" : "notify", phone: !!x.phone };
+    return { id: ["short3", "short4", "full", "none"].includes(x.id) ? x.id : BIND_DEF.id, check: x.check === "strict" || x.check === "mismatch" ? x.check : "notify", phone: !!x.phone };
   } catch (e) {
     return { ...BIND_DEF };
   }
@@ -9501,7 +9515,7 @@ async function apiRegister(req, env) {
   if (cfg.phone && !/^09\d{8}$/.test(phone))
     return json({ error: "請輸入手機號碼（例：0912345678）" }, 400);
   /* 陳軒朋 12/08「全部放行」：不查核（notify）模式下，有填就放行（格式不對、完整字號對不上都照放行並通知），只有空白才要求填 */
-  const idChk = cfg.check === "strict" || !idIn;
+  const idChk = cfg.check !== "notify" || !idIn;
   if (idChk && cfg.id === "full" && !validId(idIn))
     return json({ error: "請輸入完整身分證字號（例：A123456789）", needId: true }, 400);
   if (idChk && cfg.id === "short4" && !validId(idIn) && !/^\d{4}$/.test(idIn))
@@ -12060,7 +12074,7 @@ async function adminRoutes(req, env, url, p, M, DB, b) {
     return json({ ok: true, on: !!b.on });
   }
   if (p === "/bind-cfg" && M === "POST") {
-    const v = { id: ["short3", "short4", "full", "none"].includes(b.id) ? b.id : "short3", check: b.check === "strict" ? "strict" : "notify", phone: !!b.phone };
+    const v = { id: ["short3", "short4", "full", "none"].includes(b.id) ? b.id : "short3", check: b.check === "strict" || b.check === "mismatch" ? b.check : "notify", phone: !!b.phone };
     await DB.prepare("INSERT OR REPLACE INTO settings (k, v) VALUES ('bind_cfg', ?)").bind(JSON.stringify(v)).run();
     return json({ ok: true, cfg: v });
   }
