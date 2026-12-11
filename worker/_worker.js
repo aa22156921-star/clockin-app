@@ -1652,12 +1652,44 @@ window.ckTips = function (tips, seen) {
   function next() {
     var t = q.shift(); if (!t) return; var n = document.getElementById('news'); if (!n) return;
     n.innerHTML = ''; (t.lines || []).forEach(function (s, i) { var d = document.createElement(i ? 'div' : 'b'); d.textContent = (i ? '• ' : '') + s; if (!i) d.style.cssText = 'display:block;font-size:16px;margin-bottom:4px'; else d.style.cssText = 'text-align:left;font-weight:500'; n.appendChild(d); });
-    var sm = document.createElement('small'); sm.textContent = '點一下關閉'; n.appendChild(sm);
+    var fb = null; if (t.form === 'alcash') { fb = document.createElement('div'); fb.textContent = '填寫'; fb.style.cssText = 'margin:10px auto 2px;padding:9px 0;border-radius:10px;background:#fff;color:#0f766e;font-size:16px;font-weight:700'; n.appendChild(fb); }
+    var sm = document.createElement('small'); sm.textContent = fb ? '不需要的話，點旁邊關閉' : '點一下關閉'; n.appendChild(sm);
     n.style.display = ''; n.classList.remove('on'); void n.offsetWidth; n.classList.add('on'); if (seen) seen(t.id);
-    var done = false, hide = function () { if (done) return; done = true; n.classList.remove('on'); n.style.display = 'none'; setTimeout(next, 600); };
-    n.onclick = hide; setTimeout(hide, 12100);
+    /* 有表單的提醒（特休代金登記）不自動消失，等同仁按「填寫」或點掉 */
+    if (fb) { n.style.animation = 'none'; n.style.opacity = '1'; n.style.pointerEvents = 'auto'; }
+    var done = false, hide = function () { if (done) return; done = true; n.classList.remove('on'); n.style.display = 'none'; n.style.animation = ''; n.style.opacity = ''; n.style.pointerEvents = ''; setTimeout(next, 600); };
+    n.onclick = hide; if (fb) fb.onclick = function (e) { e.stopPropagation(); hide(); window.alCashOpen(); }; else setTimeout(hide, 12100);
   }
   setTimeout(next, Math.max(1200, (window.__newsUntil || 0) - Date.now()));
+};
+/* 特休代金登記（陳軒朋 12/11）：提醒上的「填寫」打開的浮窗，只填天數（備註可不填）；配色用 App 原本的 */
+window.alCashOpen = function () {
+  var mk = function (tag, txt, css) { var x = document.createElement(tag); if (txt) x.textContent = txt; if (css) x.style.cssText = css; return x; };
+  var ov = mk('div', '', 'position:fixed;inset:0;z-index:1000;background:rgba(0,0,0,.55);display:flex;align-items:center;justify-content:center;padding:16px;box-sizing:border-box');
+  var bx = mk('div', '', 'background:var(--bg,#f4f6f5);color:var(--text,#1c2421);border:1px solid var(--line,#e2e8e6);border-radius:16px;padding:18px;width:min(100%,380px);font-size:16px;line-height:1.6;box-shadow:0 10px 30px rgba(0,0,0,.3)');
+  bx.appendChild(mk('div', '特休代金登記', 'font-weight:700;font-size:19px;margin-bottom:4px'));
+  bx.appendChild(mk('div', '要把特休換成代金的天數（之前申請過還沒領到的也算進來）', 'font-size:14px;color:var(--muted,#5f6b67);margin-bottom:10px'));
+  var inCss = 'width:100%;box-sizing:border-box;font-size:18px;padding:10px 12px;border-radius:10px;border:1px solid var(--line,#cfd8d5);background:rgba(127,127,127,.12);color:inherit';
+  var d = mk('input', '', inCss); d.type = 'number'; d.inputMode = 'decimal'; d.min = '0.5'; d.max = '30'; d.step = '0.5'; d.placeholder = '天數，例：3'; bx.appendChild(d);
+  var nt = mk('input', '', inCss + ';font-size:15px;margin-top:8px'); nt.maxLength = 100; nt.placeholder = '備註（可不填）'; bx.appendChild(nt);
+  var msg = mk('div', '', 'min-height:22px;margin-top:8px;font-size:14px;color:var(--bad,#b91c1c)'); bx.appendChild(msg);
+  var row = mk('div', '', 'display:flex;gap:10px;margin-top:6px');
+  var no = mk('button', '取消', 'flex:1;padding:11px 0;border-radius:10px;border:1px solid var(--line,#cfd8d5);background:transparent;color:inherit;font-size:16px'); no.type = 'button';
+  var go = mk('button', '送出', 'flex:2;padding:11px 0;border-radius:10px;border:0;background:var(--brand,#0f766e);color:#fff;font-size:16px;font-weight:700'); go.type = 'button';
+  row.appendChild(no); row.appendChild(go); bx.appendChild(row); ov.appendChild(bx); document.body.appendChild(ov);
+  var shut = function () { ov.remove(); }; no.onclick = shut;
+  go.onclick = function () {
+    var v = Number(d.value); if (!(v >= 0.5 && v <= 30) || Math.round(v * 2) !== v * 2) { msg.textContent = '請填天數（0.5～30，半天填 0.5）'; return; }
+    go.disabled = true; msg.textContent = '';
+    var h = { 'Content-Type': 'application/json' }, tk = null; try { tk = localStorage.getItem('ck_dev'); } catch (e) {} if (tk) h['X-Device'] = tk;
+    fetch('/api/al-cash', { method: 'POST', credentials: 'same-origin', headers: h, body: JSON.stringify({ days: v, note: nt.value }) }).then(function (r) { return r.json(); }).then(function (x) {
+      if (!x || !x.ok) { go.disabled = false; msg.textContent = (x && x.error) || '送出失敗，請再試一次'; return; }
+      bx.innerHTML = ''; bx.appendChild(mk('div', '已收到', 'font-weight:700;font-size:20px;text-align:center;margin-top:6px'));
+      bx.appendChild(mk('div', '登記 ' + v + ' 天特休代金', 'text-align:center;font-size:17px;margin-top:6px'));
+      bx.appendChild(mk('div', '公司確認後，跟薪資一併匯入', 'text-align:center;font-size:14px;color:var(--muted,#5f6b67);margin-top:4px'));
+      var ok = mk('button', '好', 'display:block;width:100%;margin-top:14px;padding:11px 0;border-radius:10px;border:0;background:var(--brand,#0f766e);color:#fff;font-size:16px;font-weight:700'); ok.type = 'button'; ok.onclick = shut; bx.appendChild(ok);
+    }).catch(function () { go.disabled = false; msg.textContent = '網路不穩，請再試一次'; });
+  };
 };
 </script>
 <div id="ownLine" style="display:none;text-align:center;font-size:11px;opacity:.45;margin:28px 0 14px;padding:0 16px">© 所有權屬於洪英特勤保全股份有限公司（HYS）</div>
@@ -1945,6 +1977,11 @@ var ADMIN_HTML = `<!DOCTYPE html>
         <div class="row"><label style="flex:1;min-width:200px">姓名或員編<input id="alqQ" type="search" placeholder="例：陳軒朋、Q103"></label><button class="primary" id="alqGo">查詢</button><span class="muted" id="alqMsg"></span></div>
         <div class="scroll" style="margin-top:8px"><table><thead><tr><th>姓名</th><th>剩餘</th><th>已休</th><th>應有</th><th>特休年度</th><th>到職日</th><th>資料來源</th></tr></thead><tbody id="alqRows"></tbody></table></div>
         <p class="muted" style="margin:6px 0 0;font-size:12px;white-space:normal">與員工 App「假期餘額」同一套算法：有到職日的依勞基法§38 計算（應有＋上年度遞延－已休），沒有的用人易匯入的特休餘額。單位：天。</p>
+      </div>
+      <div class="card">
+        <div class="row"><h2 style="margin:0 auto 0 0">特休代金登記（同仁自己填） <span id="acN" class="muted"></span></h2><button id="acXlsx">下載 Excel</button></div>
+        <p class="muted" style="margin:6px 0 8px;white-space:normal">同仁在 App 提醒上按「填寫」登記要換代金的特休天數。只供統計、人工檢視，不自動帶進薪資；匯入前先給上層看過。要關閉登記，到「員工 → 顯示提醒」把那批提醒整批刪掉。</p>
+        <div class="scroll"><table><thead><tr><th>部門</th><th>案場</th><th>姓名</th><th>員編</th><th>代金天數</th><th>備註</th><th>填寫時間</th></tr></thead><tbody id="acRows"></tbody></table></div>
       </div>
       <div class="card">
         <div class="row"><h2 style="margin:0 auto 0 0">\u7279\u4F11\u5E74\u5EA6\u7D50\u7B97\uFF08\u905E\u5EF6\uFF0F\u6298\u767C\u4EE3\u91D1\uFF09 <span id="alN" class="muted"></span></h2><button id="alXlsx">\u7D50\u7B97\u7D00\u9304\u532F\u51FA Excel</button></div>
@@ -2732,7 +2769,22 @@ var ADMIN_HTML = `<!DOCTYPE html>
     AL.done.forEach(function (x) { rows.push([x.at, x.name, x.emp_no || '', x.period_start, x.period_end, x.entitled, x.used, x.unused, x.action === 'defer' ? '\u905E\u5EF6' : '\u6298\u767C\u4EE3\u91D1', x.days, x.carry_start ? x.carry_start + '\uFF5E' + x.carry_end : '', x.note || '', x.by || '']); });
     loadXLSX().then(function () { var ws = XLSX.utils.aoa_to_sheet(rows), wb = XLSX.utils.book_new(); XLSX.utils.book_append_sheet(wb, ws, '\u7279\u4F11\u7D50\u7B97'); XLSX.writeFile(wb, '\u7279\u4F11\u5E74\u5EA6\u7D50\u7B97\u7D00\u9304_' + today() + '.xlsx'); });
   };
-  loaders.pf = function () { alLoad(); if (typeof enLoad === 'function') enLoad(); pcLoad(); $('pfMsg').textContent = '\u8F09\u5165\u4E2D\u2026'; api('/profiles').then(function (d) { PF = d.rows; pfDraw(); }).catch(err('pfMsg')); };
+  var AC = null;
+  function acLoad() {
+    api('/al-cash').then(function (d) {
+      AC = d; var tb = $('acRows'); tb.innerHTML = ''; $('acN').textContent = '（已填 ' + d.rows.length + ' 人，合計 ' + d.total + ' 天' + (d.sent ? '；提醒發給 ' + d.sent + ' 人' + (d.until ? '，到 ' + d.until : '') : '；目前沒有開放登記') + '）';
+      d.rows.forEach(function (x) { var tr = el('tr'); [x.dept, x.site, x.name, x.emp_no, x.days, x.note, x.at].forEach(function (v) { td(tr, v); }); tb.appendChild(tr); });
+      if (!d.rows.length) { var tr = el('tr'), c = td(tr, '還沒有人填'); c.colSpan = 7; c.className = 'muted'; tb.appendChild(tr); }
+    }).catch(function () {});
+  }
+  $('acXlsx').onclick = function () {
+    if (!AC) return;
+    var rows = [['部門', '案場', '姓名', '員編', '代金天數', '備註', '填寫時間']];
+    AC.rows.forEach(function (x) { rows.push([x.dept, x.site, x.name, x.emp_no, x.days, x.note, x.at]); });
+    rows.push(['合計', '', AC.rows.length + ' 人', '', AC.total, '', '']);
+    loadXLSX().then(function () { var ws = XLSX.utils.aoa_to_sheet(rows), wb = XLSX.utils.book_new(); XLSX.utils.book_append_sheet(wb, ws, '特休代金登記'); XLSX.writeFile(wb, '特休代金登記_' + today() + '.xlsx'); });
+  };
+  loaders.pf = function () { alLoad(); acLoad(); if (typeof enLoad === 'function') enLoad(); pcLoad(); $('pfMsg').textContent = '\u8F09\u5165\u4E2D\u2026'; api('/profiles').then(function (d) { PF = d.rows; pfDraw(); }).catch(err('pfMsg')); };
   $('pfLoad').onclick = loaders.pf; $('pfQ').oninput = pfDraw; $('pfOnlyMiss').onchange = pfDraw; $('pfOnlyDiff').onchange = pfDraw;
   function pcLoad() { api('/profiles/conflicts').then(function (d) { var tb = $('pcBody'); tb.innerHTML = '';
       if (!d.rows.length) { var tr0 = el('tr'); var c0 = el('td', '沒有不一樣的資料', 'muted'); c0.colSpan = 6; tr0.appendChild(c0); tb.appendChild(tr0); }
@@ -9877,8 +9929,17 @@ async function compOffers(DB, empId) {
 __name(compOffers, "compOffers");
 /* 個人顯示提醒（陳軒朋 12/08：後台發給指定同仁，App 上方跳出提醒，不是訊息） */
 var EMP_TIP_SQL = "CREATE TABLE IF NOT EXISTS emp_tips (id INTEGER PRIMARY KEY AUTOINCREMENT, emp_id INTEGER NOT NULL, lines TEXT NOT NULL, times INTEGER NOT NULL DEFAULT 3, shown INTEGER NOT NULL DEFAULT 0, ms INTEGER, until TEXT)";
+/* 特休代金登記（陳軒朋 12/11）：同仁在 App 提醒上按「填寫」自己報要換代金的天數；提醒內容有一行 #alcash 的就帶表單，
+   填過的人不再跳出、沒填的每次開 App 都提醒到截止日（提醒的「顯示到哪天」）；後台刪掉那批提醒＝關閉登記。只記錄，不自動帶進薪資 */
+var AL_CASH_SQL = "CREATE TABLE IF NOT EXISTS al_cash (emp_id INTEGER PRIMARY KEY, days REAL NOT NULL, note TEXT, ms INTEGER NOT NULL)";
+var AL_CASH_MARK = "#alcash";
 async function empTips(DB, empId) {
-  try { return (await DB.prepare("SELECT id, lines FROM emp_tips WHERE emp_id = ? AND shown < times AND (until IS NULL OR until >= ?) ORDER BY id").bind(empId, twDate(Date.now())).all()).results.map((r) => ({ id: r.id, lines: JSON.parse(r.lines) })); } catch (e) { return []; }
+  try {
+    const rows = (await DB.prepare("SELECT id, lines FROM emp_tips WHERE emp_id = ? AND shown < times AND (until IS NULL OR until >= ?) ORDER BY id").bind(empId, twDate(Date.now())).all()).results.map((r) => ({ id: r.id, lines: JSON.parse(r.lines) }));
+    if (!rows.some((r) => r.lines.includes(AL_CASH_MARK))) return rows;
+    const done = await DB.prepare("SELECT 1 AS x FROM al_cash WHERE emp_id = ?").bind(empId).first().catch(() => null);
+    return rows.filter((r) => !(done && r.lines.includes(AL_CASH_MARK))).map((r) => r.lines.includes(AL_CASH_MARK) ? { id: r.id, lines: r.lines.filter((x) => x !== AL_CASH_MARK), form: "alcash" } : r);
+  } catch (e) { return []; }
 }
 __name(empTips, "empTips");
 /* 免打卡註記（陳軒朋 12/08）：例如前一天夜勤到半夜，隔天上午不用打；不扣補休，只註記原因 */
@@ -11548,6 +11609,17 @@ async function adminRoutes(req, env, url, p, M, DB, b) {
       out.push({ name: e.name, emp_no: e.emp_no, site: sn.get(e.site_id) || "", al: await alInfo(env, e, today) });
     return json({ today, rows: out });
   }
+  if (p === "/al-cash" && M === "GET") {
+    /* 同仁自己登記的特休代金天數（App 提醒上的表單）；只供統計、人工檢視，不自動帶進薪資 */
+    await DB.prepare(AL_CASH_SQL).run();
+    let SG = []; try { SG = JSON.parse((await DB.prepare("SELECT v FROM settings WHERE k = 'site_groups'").first() || {}).v || "[]") || []; } catch (e) {}
+    const rows = (await DB.prepare("SELECT c.emp_id, c.days, c.note, c.ms, e.name, e.emp_no, e.site_id, si.name AS sn, p.site AS ps FROM al_cash c JOIN employees e ON e.id = c.emp_id LEFT JOIN sites si ON si.id = e.site_id LEFT JOIN profiles p ON p.emp_id = e.id ORDER BY c.ms").all()).results.map((x) => {
+      const site = x.sn || x.ps || "", g = SG.find((y) => (y.sites || []).includes(x.site_id) || (site && (y.extra || []).includes(site)));
+      return { dept: g ? g.name : "", site, name: x.name, emp_no: x.emp_no || "", days: x.days, note: x.note || "", at: twDate(x.ms).slice(5) + " " + twClock(x.ms) };
+    });
+    const sent = (await DB.prepare("SELECT COUNT(*) AS n, MAX(until) AS until FROM emp_tips WHERE lines LIKE ?").bind("%" + AL_CASH_MARK + "%").first().catch(() => null)) || {};
+    return json({ rows, total: rows.reduce((a, x) => a + x.days, 0), sent: sent.n || 0, until: sent.until || "" });
+  }
   if (p === "/al-settle" && M === "GET") {
     const done = (await DB.prepare("SELECT * FROM al_settle ORDER BY ms DESC LIMIT 1000").all()).results.map((x) => ({ ...x, at: twDate(x.ms) + " " + twClock(x.ms) }));
     return json({ due: await alDue(env), done });
@@ -12407,8 +12479,20 @@ var worker_default = {
       }
       if (p === "/api/tip-seen" && M === "POST") {
         const emp = await currentEmployee(req, env), b = await body(req);
-        if (emp && b) await env.DB.prepare("UPDATE emp_tips SET shown = shown + 1 WHERE id = ? AND emp_id = ?").bind(Number(b.id) || 0, emp.id).run().catch(() => {});
+        if (emp && b) await env.DB.prepare("UPDATE emp_tips SET shown = shown + 1 WHERE id = ? AND emp_id = ? AND lines NOT LIKE ?").bind(Number(b.id) || 0, emp.id, "%" + AL_CASH_MARK + "%").run().catch(() => {});
         return json({ ok: true });
+      }
+      if (p === "/api/al-cash" && M === "POST") {
+        const emp = await currentEmployee(req, env); if (!emp || !emp.active) return json({ error: "請先綁定" }, 401);
+        const b = await body(req) || {}, days = Number(b.days);
+        if (!(days >= 0.5 && days <= 30) || Math.round(days * 2) !== days * 2) return json({ error: "請填天數（0.5～30，半天填 0.5）" }, 400);
+        const open = await env.DB.prepare("SELECT 1 AS x FROM emp_tips WHERE emp_id = ? AND lines LIKE ? AND (until IS NULL OR until >= ?)").bind(emp.id, "%" + AL_CASH_MARK + "%", twDate(Date.now())).first().catch(() => null);
+        if (!open) return json({ error: "登記已經截止，請用「問題反映」告訴管理處" }, 400);
+        await env.DB.prepare(AL_CASH_SQL).run();
+        const note = String(b.note || "").trim().slice(0, 100);
+        await env.DB.prepare("INSERT OR REPLACE INTO al_cash (emp_id, days, note, ms) VALUES (?, ?, ?, ?)").bind(emp.id, days, note || null, Date.now()).run();
+        await audit(env, emp.name, "本人登記特休代金", days + " 天" + (note ? "｜" + note : ""));
+        return json({ ok: true, days });
       }
       if (p === "/api/report" && M === "POST")
         return apiReport(req, env);
