@@ -183,6 +183,31 @@ async function rosterImport(db, body, env) {
   return { roster: true, src, archived: rows.length - skipped, people: groups.size, added, active, filled, same, skipped, conflicts };
 }
 
+/* 依員編補空白（陳軒朋 12/11：人易匯出的員工資料 → 人事後台）：只用員編對人，只補原本空白的身分證／生日／手機／地址／到職日，不覆寫、不新增人、不動在離職；
+   不一樣的兩份並列寫進 roster_conflict 給人工比對。匯入檔是 JSON { fill: { src, rows: [{ no, name, idno, birth, phone, addr, start }] } }，含個資，不放進 repo */
+async function fillImport(db, body) {
+  const F = body.fill || {}, src = String(F.src || '依員編補資料').slice(0, 60), rows = Array.isArray(F.rows) ? F.rows : [], at = now();
+  await db.prepare('CREATE TABLE IF NOT EXISTS roster_conflict (id INTEGER PRIMARY KEY AUTOINCREMENT, src TEXT, emp_id TEXT, name TEXT, field TEXT, db_val TEXT, in_val TEXT, at TEXT, resolved TEXT)').run();
+  const S = (v) => String(v == null ? '' : v).trim(), N = (v) => S(v).toUpperCase().replace(/[\/.]/g, '-').replace(/-0/g, '-'), all = (await db.prepare('SELECT * FROM emps').all()).results, byNo = new Map();
+  for (const x of all) { const k = S(x.no).toUpperCase(); if (k) { if (!byNo.has(k)) byNo.set(k, []); byNo.get(k).push(x); } }
+  const st = [], conflicts = [], miss = []; let filled = 0, same = 0, cells = 0;
+  for (const r0 of rows.slice(0, 5000)) {
+    const no = S(r0.no).toUpperCase(); if (!no) continue;
+    const hits = byNo.get(no) || []; if (hits.length !== 1) { miss.push(no + ' ' + S(r0.name)); continue; }
+    const hit = hits[0]; let ch = false;
+    for (const k of ['idno', 'birth', 'phone', 'addr', 'start']) {
+      let b = S(r0[k]).slice(0, 200); if (!b) continue; if (k === 'idno') b = b.toUpperCase();
+      const a = S(hit[k]);
+      if (!a) { hit[k] = b; ch = true; cells++; } else if (N(a) !== N(b)) conflicts.push({ emp_id: hit.id, name: hit.name, field: k, db: a, in: b });
+    }
+    if (S(r0.name) && S(hit.name) !== S(r0.name)) conflicts.push({ emp_id: hit.id, name: hit.name, field: 'name', db: S(hit.name), in: S(r0.name) });
+    if (ch) { hit.updated_at = at; st.push(put(db, hit)); filled++; } else same++;
+  }
+  for (const c of conflicts) st.push(db.prepare('INSERT INTO roster_conflict (src, emp_id, name, field, db_val, in_val, at) VALUES (?,?,?,?,?,?,?)').bind(src, c.emp_id, c.name, c.field, c.db, c.in, at));
+  for (let i = 0; i < st.length; i += 100) await db.batch(st.slice(i, i + 100));
+  return { fill: true, src, rows: rows.length, filled, cells, same, miss, conflicts };
+}
+
 async function sha(t) { const b = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(t)); return [...new Uint8Array(b)].map((x) => x.toString(16).padStart(2, '0')).join(''); }
 async function passOk(db, given) {
   await db.prepare('CREATE TABLE IF NOT EXISTS hr_auth (k TEXT PRIMARY KEY, v TEXT)').run();
@@ -277,7 +302,7 @@ export default {
         await db.batch(s);
         return j({ ok: true });
       }
-      if (p === '/api/import' && m === 'POST') { const ib = await req.json(); if (ib && ib.roster) { const rr = await rosterImport(db, ib, env); return j(rr, rr.error ? 400 : 200); } return j(await importAll(db, ib)); }
+      if (p === '/api/import' && m === 'POST') { const ib = await req.json(); if (ib && ib.roster) { const rr = await rosterImport(db, ib, env); return j(rr, rr.error ? 400 : 200); } if (ib && ib.fill) return j(await fillImport(db, ib)); return j(await importAll(db, ib)); }
       if (p === '/api/roster-conflicts' && m === 'GET') { await db.prepare('CREATE TABLE IF NOT EXISTS roster_conflict (id INTEGER PRIMARY KEY AUTOINCREMENT, src TEXT, emp_id TEXT, name TEXT, field TEXT, db_val TEXT, in_val TEXT, at TEXT, resolved TEXT)').run(); return j((await db.prepare('SELECT src, name, field, db_val, in_val, at FROM roster_conflict ORDER BY id').all()).results); }
 
       if (p === '/api/export' && m === 'GET') {
@@ -676,6 +701,10 @@ function parseCSV(t){var rows=[],r=[],c='',q=false;t=t.replace(/^﻿/,'');
 async function importText(t){t=(t||'').trim();if(!t)return toast('沒有內容');var body;
   try{body=t[0]==='{'||t[0]==='['?JSON.parse(t):{emps:parseCSV(t)}}catch(e){return toast('格式看不懂：'+e.message,5000)}
   try{toast('匯入中…',30000);var r=await api('/api/import',{method:'POST',body:body});
+    if(r.fill){var L2={idno:'身分證',birth:'生日',start:'到職日',name:'姓名',phone:'手機',addr:'地址'};toast('依員編補資料完成：檔案 '+r.rows+' 人｜補上空白 '+r.filled+' 人（'+r.cells+' 欄）｜沒有要補的 '+r.same+' 人｜人事後台找不到員編 '+r.miss.length+' 人｜不一致 '+r.conflicts.length+' 項（原有的保留，已下載對照表）',20000);
+      var q2=function(v){return '"'+String(v==null?'':v).replace(/"/g,'""')+'"'};var csv2='\ufeff'+['姓名','欄位','原有資料（保留）','匯入的資料'].map(q2).join(',')+'\n'+r.conflicts.map(function(c){return [c.name,L2[c.field]||c.field,c.db,c.in].map(q2).join(',')}).join('\n')+(r.miss.length?'\n\n'+q2('人事後台找不到這些員編（沒有新增）')+'\n'+r.miss.map(q2).join('\n'):'');
+      if(r.conflicts.length||r.miss.length){var a2=document.createElement('a');a2.href=URL.createObjectURL(new Blob([csv2],{type:'text/csv'}));a2.download='依員編補資料_對照_'+r.src+'.csv';a2.click()}
+      load();return}
     if(r.roster){var L={idno:'身分證',birth:'生日',start:'到職日',name:'姓名',leave:'在離職'};toast('名冊匯入完成：留底 '+r.archived+' 筆（'+r.people+' 人）｜新增 '+r.added+'（其中在職 '+(r.active||0)+'）｜補空白 '+r.filled+'｜原本就有 '+r.same+'｜不一致 '+r.conflicts.length+' 項（兩份並列，已下載對照表）',15000);
       if(r.conflicts.length){var q=function(v){return '"'+String(v==null?'':v).replace(/"/g,'""')+'"'};var csv='\ufeff'+['姓名','欄位','原有資料（保留）','名冊的資料'].map(q).join(',')+'\n'+r.conflicts.map(function(c){return [c.name,L[c.field]||c.field,c.db,c.in].map(q).join(',')}).join('\n');var a=document.createElement('a');a.href=URL.createObjectURL(new Blob([csv],{type:'text/csv'}));a.download='名冊比對_不一致_'+r.src+'.csv';a.click()}
       load();return}
