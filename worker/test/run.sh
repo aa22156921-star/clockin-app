@@ -11,3 +11,4 @@ start; node punch-fix.mjs | grep -E "^FAIL" || echo "補卡檢核 7/7 PASS"; sto
 start; node leave.mjs | grep -E "^FAIL|^PASS [0-9]"; stop
 start; node att.mjs | grep -E "^FAIL|^PASS [0-9]"; stop
 start; node approve.mjs | grep -E "^FAIL|^PASS [0-9]"; stop
+start; node nueip-leave.mjs | grep -E "^FAIL|^PASS [0-9]|^SKIP"; stop

@@ -48,7 +48,7 @@ CREATE TABLE IF NOT EXISTS pay_rule_assign (name TEXT NOT NULL, dept TEXT NOT NU
 
 CREATE TABLE IF NOT EXISTS pay_rule_def (id INTEGER PRIMARY KEY AUTOINCREMENT, name TEXT NOT NULL, kind TEXT NOT NULL, params TEXT NOT NULL DEFAULT '{}', note TEXT, updated_ms INTEGER);
 
-CREATE TABLE IF NOT EXISTS pay_struct (id INTEGER PRIMARY KEY AUTOINCREMENT, period TEXT NOT NULL, name TEXT NOT NULL, dept TEXT, title TEXT, status TEXT, base REAL, daily REAL, duty REAL, full_att REAL, perf REAL, other REAL, days REAL, net REAL, grade REAL, created_at TEXT DEFAULT (datetime('now')), note TEXT, UNIQUE(period,name,dept));
+CREATE TABLE IF NOT EXISTS pay_struct (id INTEGER PRIMARY KEY AUTOINCREMENT, period TEXT NOT NULL, name TEXT NOT NULL, dept TEXT, title TEXT, status TEXT, base REAL, daily REAL, duty REAL, full_att REAL, perf REAL, other REAL, days REAL, net REAL, grade REAL, created_at TEXT DEFAULT (datetime('now')), note TEXT, idno TEXT, hire_date TEXT, leave_date TEXT, total REAL, bank TEXT, branch TEXT, account TEXT, diff10 TEXT, UNIQUE(period,name,dept));
 
 CREATE TABLE IF NOT EXISTS payroll_draft (period TEXT NOT NULL, emp_no TEXT NOT NULL, name TEXT, site TEXT, sched_days INTEGER, sched_min INTEGER, work_days INTEGER, work_min INTEGER, ot_min INTEGER, late_min INTEGER, early_min INTEGER, miss_in INTEGER, miss_out INTEGER, absent_days INTEGER, leave_json TEXT, base INTEGER, allow INTEGER, ot_pay INTEGER, leave_deduct INTEGER, other_deduct INTEGER, labor INTEGER, health INTEGER, pension_self INTEGER, gross INTEGER, net INTEGER, manual_json TEXT, flags TEXT, calc_ms INTEGER, confirmed_by TEXT, confirmed_ms INTEGER, PRIMARY KEY (period, emp_no));
 
@@ -224,3 +224,8 @@ CREATE TRIGGER IF NOT EXISTS nueip_keep_upd AFTER UPDATE OF nueip_in, nueip_out 
     nueip_out = COALESCE((SELECT substr(MAX(CASE WHEN t < COALESCE((SELECT MIN(t) FROM nueip_punch_log WHERE date = NEW.date AND emp_no = UPPER(NEW.emp_no) AND kind = 'in'), '00:00') THEN '1' ELSE '0' END || t), 2) FROM nueip_punch_log WHERE date = NEW.date AND emp_no = UPPER(NEW.emp_no) AND kind = 'out'), nueip_out)
   WHERE date = NEW.date AND emp_no = NEW.emp_no;
 END;
+
+-- 人易（NUEIP）請假單、加班單（陳軒朋 12/12）：每天由排程從人易抓已通過的單寫入，只存算出勤需要的欄位，不存事由；gone=1＝人易那邊已經查不到
+CREATE TABLE IF NOT EXISTS nueip_leave (leave_id TEXT PRIMARY KEY, emp_no TEXT NOT NULL, name TEXT, leave_type TEXT, date TEXT NOT NULL, date_to TEXT, time TEXT, time_to TEXT, minutes INTEGER, sign_status TEXT, gone INTEGER NOT NULL DEFAULT 0, first_ms INTEGER, seen_ms INTEGER);
+CREATE INDEX IF NOT EXISTS idx_nueip_leave_no ON nueip_leave(emp_no, date);
+CREATE TABLE IF NOT EXISTS nueip_ot (emp_no TEXT NOT NULL, kind TEXT NOT NULL, date TEXT NOT NULL, time TEXT NOT NULL DEFAULT '', date_to TEXT, time_to TEXT, name TEXT, type_name TEXT, minutes INTEGER, sign_status TEXT, gone INTEGER NOT NULL DEFAULT 0, first_ms INTEGER, seen_ms INTEGER, PRIMARY KEY (emp_no, kind, date, time));

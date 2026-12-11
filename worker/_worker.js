@@ -1950,6 +1950,18 @@ var ADMIN_HTML = `<!DOCTYPE html>
           <input type="date" id="mfDate"><select id="mfIo"><option value="in">上班</option><option value="out">下班</option></select><input type="time" id="mfTime" value="09:00">
           <input id="mfNote" placeholder="原因（例：手機壞了）" size="16"><button class="primary" id="mfGo">送出</button><span class="muted" id="mfMsg"></span></div>
       </details>
+      <details class="card" id="lmCard"><summary style="font-weight:700;font-size:16px;cursor:pointer">代登請假（紙本假單）</summary>
+        <p class="muted" style="margin:6px 0">同仁交紙本假單時在這裡代登：找人 → 選假別、日期（整天或時段）→ 送出，直接記為已核准，會算進出勤與薪資試算，特休、補休照樣扣額度。登錯了到下面清單選「已核准」按「撤銷」。</p>
+        <div class="row"><input id="lmWho" list="mfList" placeholder="姓名或員編" size="14"><select id="lmType"></select>
+          <input type="date" id="lmFrom">到<input type="date" id="lmTo"><label><input type="checkbox" id="lmAll" checked> 整天</label>
+          <span id="lmTimes" style="display:none"><input type="time" id="lmT1" value="09:00">–<input type="time" id="lmT2" value="13:00"></span>
+          <input id="lmNote" placeholder="備註（例：12/10 收到紙本假單）" size="20"><button class="primary" id="lmGo">送出</button><span class="muted" id="lmMsg"></span></div>
+      </details>
+      <details class="card" id="nlCard"><summary style="font-weight:700;font-size:16px;cursor:pointer">人易抓進來的請假、加班（唯讀） <span class="muted" id="nlSum"></span></summary>
+        <p class="muted" style="margin:6px 0">排程每天從人易抓已通過的請假單、加班單。請假會算進出勤與薪資試算（那一天 App 已經有請假就不重複算）；加班單只用來認列「那天有核准加班」，不會自動算錢。要不要算可以在「月結與薪資 → 規則設定 → 其他規則 → 人易的請假、加班單」改。</p>
+        <div class="row"><input type="month" id="nlMonth"><button id="nlLoad">查詢</button><span class="muted" id="nlMsg"></span></div>
+        <div class="scroll"><table><thead><tr><th>類別</th><th>日期</th><th>姓名</th><th>員編</th><th>假別／加班類型</th><th>時間</th><th>時數</th><th>人易狀態</th><th>有沒有算</th></tr></thead><tbody id="nlRows"></tbody></table></div>
+      </details>
       <details class="card" id="fxCard" open><summary style="font-weight:700;font-size:16px;cursor:pointer">補卡紀錄（案場同仁每人每月 3 次，第 4 次起系統不受理） <span class="muted" id="fxSum"></span></summary>
         <div class="row" style="margin-top:8px"><input type="month" id="fxMonth"><button id="fxLoad">查詢</button><button id="fxCsv">下載 Excel（CSV）</button><label><input type="checkbox" id="fxSup"> 也顯示幹部（不限次數）</label><span class="muted" id="fxMsg"></span></div>
         <p class="muted" style="margin:6px 0">只算補 12/8 以後日期的補卡；補 12/7 以前（含 12/7）的日子不算、不限次數。待核准、已核准都算一次；被退回的不算。幹部、主管、內勤不限次數。</p>
@@ -2160,7 +2172,7 @@ var ADMIN_HTML = `<!DOCTYPE html>
         <p class="muted" style="margin:6px 0">原本寫死在程式裡的規則都在這裡改；改完按儲存，下一次計算就照新規則。工時、補休、夜間加班、報班、加退保、登入、人員資料的規則在各自頁面。</p>
         <div class="row"><label>遲到／早退：幾分鐘內只提醒<input type="number" id="rgWm" style="width:64px"></label><label>每月前幾次只提醒<input type="number" id="rgWt" style="width:64px"></label><label>從哪天開始算<input type="date" id="rgRf"></label></div>
         <div class="row"><label>補卡每月幾次<input type="number" id="rgFl" style="width:64px"></label><label>補卡次數從哪天的卡開始算<input type="date" id="rgFf"></label><label title="App 補卡除了最近 7 天，也可以補到這天（陳軒朋 12/10：可以補 1 號開始的）；空白＝只能補最近 7 天">補卡最早可以補到<input type="date" id="rgFb"></label></div>
-        <div class="row"><label>打卡後幾秒內不能改成另一種卡<input type="number" id="rgPl" style="width:70px"></label><label>請假（非整天）最小單位<input type="number" step="0.5" id="rgLu" style="width:60px"> 小時（1＝只能請整數小時，0＝不限）</label><label>出勤計算<select id="rgDo"><option value="1">只看出勤天數（有打卡就算一天，不算早退、不對照班表）</option><option value="0">照工時算早退、缺下班卡</option></select></label><label>保全出勤規範<select id="rgGc"><option value="1">檢查：做滿 12 小時、前後合計差 40 分內（±20）才符合，不符合標早退／缺下班卡（天數照算）</option><option value="0">不檢查</option></select></label><label>夜班隔天早上的下班卡<select id="rgNt"><option value="1">算前一晚那一班（不另外算一天、不判早退）</option><option value="0">照日期算（當天有紀錄就算一天）</option></select></label><label>特休代金（保全）：月薪<input type="number" id="rgAc" style="width:80px">以下 ÷<input type="number" id="rgAl" style="width:60px">、超過 ÷<input type="number" id="rgAh" style="width:60px">，再 × 一天<input type="number" id="rgAd" style="width:50px">小時</label><label>特休代金（物業、其他）：月薪 ÷<input type="number" id="rgAp" style="width:50px">（0＝當月日曆天，大月 31、小月 30）</label><label>物業出勤規範<select id="rgPc"><option value="1">檢查：做滿 9 小時、前後合計差 30 分內（±15）才符合，不符合標早退／缺下班卡（只標出來）</option><option value="0">不檢查</option></select></label><label title="陳軒朋 12/10：目前內勤只有這幾位，其餘是長官、部門幹部（幹部規則未定）">內勤是哪幾位（員編，逗號分隔）<input id="rgOn" style="width:220px"></label><label title="陳軒朋 12/10「物業編號 保全編號 不再搞錯」：員編 cc／x、t、w 的人，只有職稱符合這些、部門寫（幹部）或後台加入的才算幹部；案場的經理、副理、主任、社區經理照員編算物業／保全">有員編開頭的人，哪些職稱才算幹部<input id="rgCt" style="width:320px"></label><label title="陳軒朋 12/10「只是我個人了解 現場合理乎」「不用告知所有人」：內勤早退與「如果照分鐘扣」只有這幾位在 App 看得到，後台照常">App 上誰看得到內勤早退／照分鐘扣試算（員編）<input id="rgOs" style="width:120px"></label><label>內勤出勤規範<select id="rgOc"><option value="1">檢查：照工時規則內勤的小時與緩衝，不符合標早退（只標出來，下班後當天就看得到）</option><option value="0">不檢查</option></select></label></div>
+        <div class="row"><label>打卡後幾秒內不能改成另一種卡<input type="number" id="rgPl" style="width:70px"></label><label>請假（非整天）最小單位<input type="number" step="0.5" id="rgLu" style="width:60px"> 小時（1＝只能請整數小時，0＝不限）</label><label>出勤計算<select id="rgDo"><option value="1">只看出勤天數（有打卡就算一天，不算早退、不對照班表）</option><option value="0">照工時算早退、缺下班卡</option></select></label><label>保全出勤規範<select id="rgGc"><option value="1">檢查：做滿 12 小時、前後合計差 40 分內（±20）才符合，不符合標早退／缺下班卡（天數照算）</option><option value="0">不檢查</option></select></label><label>夜班隔天早上的下班卡<select id="rgNt"><option value="1">算前一晚那一班（不另外算一天、不判早退）</option><option value="0">照日期算（當天有紀錄就算一天）</option></select></label><label title="陳軒朋 12/12：排程每天從人易抓已通過的請假單、加班單">人易的請假、加班單<select id="rgNl"><option value="1">算進出勤（那天 App 已經有請假就不重複算；加班單只認列核准加班）</option><option value="0">不算（只留紀錄）</option></select></label><label>特休代金（保全）：月薪<input type="number" id="rgAc" style="width:80px">以下 ÷<input type="number" id="rgAl" style="width:60px">、超過 ÷<input type="number" id="rgAh" style="width:60px">，再 × 一天<input type="number" id="rgAd" style="width:50px">小時</label><label>特休代金（物業、其他）：月薪 ÷<input type="number" id="rgAp" style="width:50px">（0＝當月日曆天，大月 31、小月 30）</label><label>物業出勤規範<select id="rgPc"><option value="1">檢查：做滿 9 小時、前後合計差 30 分內（±15）才符合，不符合標早退／缺下班卡（只標出來）</option><option value="0">不檢查</option></select></label><label title="陳軒朋 12/10：目前內勤只有這幾位，其餘是長官、部門幹部（幹部規則未定）">內勤是哪幾位（員編，逗號分隔）<input id="rgOn" style="width:220px"></label><label title="陳軒朋 12/10「物業編號 保全編號 不再搞錯」：員編 cc／x、t、w 的人，只有職稱符合這些、部門寫（幹部）或後台加入的才算幹部；案場的經理、副理、主任、社區經理照員編算物業／保全">有員編開頭的人，哪些職稱才算幹部<input id="rgCt" style="width:320px"></label><label title="陳軒朋 12/10「只是我個人了解 現場合理乎」「不用告知所有人」：內勤早退與「如果照分鐘扣」只有這幾位在 App 看得到，後台照常">App 上誰看得到內勤早退／照分鐘扣試算（員編）<input id="rgOs" style="width:120px"></label><label>內勤出勤規範<select id="rgOc"><option value="1">檢查：照工時規則內勤的小時與緩衝，不符合標早退（只標出來，下班後當天就看得到）</option><option value="0">不檢查</option></select></label></div>
         <div class="row"><label style="flex:1">只收「有人找我」的通知（員編，逗號分開；系統提醒如綁定錯誤、人員資料、自動出編不顯示）<input id="rgNq" style="width:100%"></label></div>
         <div class="row"><label style="flex:1">不列入案場 KPI 的案場（案場名稱=從哪天起，逗號分開；例：王者鄉=2026-12-11。查詢的期間有到那天以後，整段期間都不算這個案場）<input id="rgKs" style="width:100%"></label></div>
         <div class="row"><label style="flex:1">幹部判定：職稱含<input id="rgSt" style="width:100%"></label></div>
@@ -2875,7 +2887,7 @@ var ADMIN_HTML = `<!DOCTYPE html>
         b1.onclick = function () { go('cur'); }; b2.onclick = function () { go('imp'); }; b3.onclick = function () { go('edit', ip.value); };
         [b1, b2, ip, b3].forEach(function (x) { x.style.marginRight = '4px'; td.appendChild(x); }); tr.appendChild(td); tb.appendChild(tr); }); }).catch(err('cfMsg')); }
   /* 個人完整資料下載（陳軒朋 12/08） */
-  var PD_TAB = { employees: '員工', profiles: '人員資料', profile_extra: '自訂欄位', profile_log: '人員資料歷史', profile_conflict: '匯入不一樣', pings: '打卡', reports: '報班', requests: '申請', req_msgs: '申請留言', schedule: '排班', devices: '綁定裝置', comp_leave: '補休', comp_offer: '補休詢問', att_exempt: '免打卡註記', att_review: '出勤審核', ot_decl: '夜間加班', emp_tips: '顯示提醒', emp_msg: '訊息', emp_rule: '人員規則', fix_reset: '補卡重置', al_settle: '特休結算', staff: '人易資料', nueip_diff: '人易比對', hr_line_queue: '人事LINE', audit: '操作紀錄' };
+  var PD_TAB = { employees: '員工', profiles: '人員資料', profile_extra: '自訂欄位', profile_log: '人員資料歷史', profile_conflict: '匯入不一樣', pings: '打卡', reports: '報班', requests: '申請', req_msgs: '申請留言', schedule: '排班', devices: '綁定裝置', comp_leave: '補休', comp_offer: '補休詢問', att_exempt: '免打卡註記', att_review: '出勤審核', ot_decl: '夜間加班', emp_tips: '顯示提醒', emp_msg: '訊息', emp_rule: '人員規則', fix_reset: '補卡重置', al_settle: '特休結算', staff: '人易資料', nueip_diff: '人易比對', nueip_leave: '人易請假', nueip_ot: '人易加班', hr_line_queue: '人事LINE', audit: '操作紀錄' };
   function pdDump(id, name) { msg('pfMsg', '下載 ' + name + ' 全部資料中…'); Promise.all([loadXLSX(), api('/person-dump?id=' + id)]).then(function (res) { var d = res[1], wb = XLSX.utils.book_new(), used = {}, n = 0;
       if (!d.tables.length) throw new Error('沒有資料');
       d.tables.forEach(function (t) { var cols = t.cols.slice(), tc = [];
@@ -3179,8 +3191,49 @@ var ADMIN_HTML = `<!DOCTYPE html>
     if (!confirm('幫「' + e.name + '」補 ' + $('mfDate').value + ' ' + (io === 'in' ? '上班' : '下班') + ' ' + $('mfTime').value + '？')) return;
     api('/requests/manual', { emp_id: e.id, date: $('mfDate').value, io: io, time: $('mfTime').value, note: $('mfNote').value }).then(function (d) { msg('mfMsg', '已補：' + d.name + ' ' + $('mfDate').value + ' ' + (io === 'in' ? '上班' : '下班') + ' ' + $('mfTime').value, 'ok'); $('mfNote').value = ''; }).catch(err('mfMsg'));
   };
+  /* 代登請假（紙本假單，陳軒朋 12/12「都做」）：直接已核准，走跟核准一樣的流程；假別清單讀 /requests/manual-leave */
+  function lmInit() {
+    if (!$('lmFrom').value) { $('lmFrom').value = today(); $('lmTo').value = today(); }
+    var s = $('lmType'); if (s.options.length) return;
+    api('/requests/manual-leave').then(function (d) { (d.types || []).forEach(function (t) { var o = document.createElement('option'); o.value = t; o.textContent = t; s.appendChild(o); }); }).catch(err('lmMsg'));
+  }
+  $('lmAll').onchange = function () { $('lmTimes').style.display = this.checked ? 'none' : ''; $('lmTo').disabled = !this.checked; if (!this.checked) $('lmTo').value = $('lmFrom').value; };
+  $('lmFrom').onchange = function () { if (!$('lmAll').checked || !$('lmTo').value || $('lmTo').value < this.value) $('lmTo').value = this.value; };
+  $('lmGo').onclick = function () {
+    var v = $('lmWho').value.trim(), n = v.split(' ')[0];
+    var e = (EMPS || []).filter(function (x) { return x.active && (x.name === n || (x.emp_no && x.emp_no.toUpperCase() === v.toUpperCase())); })[0];
+    if (!e) return msg('lmMsg', '找不到「' + v + '」', 'err');
+    var all = $('lmAll').checked, f = $('lmFrom').value, t = all ? ($('lmTo').value || f) : f, ty = $('lmType').value;
+    if (!f || !ty) return msg('lmMsg', '請選假別和日期', 'err');
+    var txt = f + (t !== f ? '～' + t : '') + (all ? ' 整天' : ' ' + $('lmT1').value + '–' + $('lmT2').value);
+    if (!confirm('幫「' + e.name + '」登記 ' + ty + '：' + txt + '？（直接算已核准）')) return;
+    api('/requests/manual-leave', { emp_id: e.id, leave_type: ty, date: f, date_to: t, allDay: all, time: $('lmT1').value, time_to: $('lmT2').value, note: $('lmNote').value }).then(function (d) { msg('lmMsg', '已登記：' + d.name + ' ' + d.type + ' ' + txt + '（下面清單選「已核准」看得到）', 'ok'); $('lmNote').value = ''; }).catch(err('lmMsg'));
+  };
+  /* 人易抓進來的請假、加班（唯讀清單，陳軒朋 12/12）：打開卡片才載入 */
+  function nlLoad() {
+    if (!$('nlMonth').value) $('nlMonth').value = today().slice(0, 7);
+    $('nlMsg').textContent = '載入中…';
+    api('/nueip-leave?month=' + $('nlMonth').value).then(function (d) {
+      var tb = $('nlRows'); tb.innerHTML = '';
+      var ST = { '0': '無須簽核', '1': '簽核中', '2': '已通過', '3': '不通過' };
+      var hh = function (m) { m = +m || 0; return m ? (Math.round(m / 6) / 10) + ' 小時' : ''; };
+      var row = function (kind, x, what, used, note) {
+        var tr = el('tr'); td(tr, kind); td(tr, x.date + (x.date_to && x.date_to !== x.date ? '～' + x.date_to : '')); td(tr, x.name || ''); td(tr, x.emp_no || ''); td(tr, what || '');
+        td(tr, x.time ? x.time + '–' + (x.time_to || '') : '整天'); td(tr, hh(x.minutes)); td(tr, x.gone ? '人易已刪除' : (ST[x.sign_status] || x.sign_status || ''));
+        td(tr, el('span', note, 'tag ' + (used ? 't-ok' : 't-pending'))); tb.appendChild(tr);
+      };
+      var why = function (x) { return x.gone ? '不算（人易已刪除）' : !d.on ? '不算（規則關閉）' : '不算（人易未通過）'; };
+      d.leaves.forEach(function (x) { var u = x.used && d.on; row('請假', x, x.leave_type, u, u ? '有算' + (x.dup ? '（其中 ' + x.dup + ' 天 App 已有請假，不重複）' : '') : x.dup && !x.gone ? '不算（App 已有請假）' : why(x)); });
+      d.ots.forEach(function (x) { var u = x.used && d.on; row(x.kind === 'overtime' ? '加班' : '減班', x, x.type_name, u, u ? '認列核准加班' : x.kind !== 'overtime' && !x.gone ? '只記錄' : why(x)); });
+      if (!d.leaves.length && !d.ots.length) { var tr = el('tr'); var c = td(tr, '這個月人易沒有請假單或加班單'); c.colSpan = 9; c.className = 'muted'; tb.appendChild(tr); }
+      $('nlMsg').textContent = '請假 ' + d.leaves.length + ' 筆、加班 ' + d.ots.length + ' 筆';
+      $('nlSum').textContent = d.last ? '上次抓取 ' + d.last.at : '還沒有抓過';
+    }).catch(err('nlMsg'));
+  }
+  $('nlLoad').onclick = nlLoad; $('nlMonth').onchange = nlLoad;
+  $('nlCard').addEventListener('toggle', function () { if (this.open) nlLoad(); });
   loaders.req = function () {
-    mfInit();
+    mfInit(); lmInit();
     fxLoad();
     $('qMsg').textContent = '\u8F09\u5165\u4E2D\u2026';
     api('/requests?status=' + $('qStatus').value).then(function (d) {
@@ -4079,7 +4132,7 @@ var ADMIN_HTML = `<!DOCTYPE html>
     this.value = '';
   };
   /* 工時規則編輯（陳軒朋 12/08：規則寫在後台，可以修改編輯） */
-  var RGF = [['rgWm', 'warnMin', 1], ['rgWt', 'warnTimes', 1], ['rgRf', 'ruleFrom'], ['rgFl', 'fixLimit', 1], ['rgFf', 'fixFrom'], ['rgFb', 'fixBack'], ['rgPl', 'punchLockSec', 1], ['rgLu', 'leaveUnitH', 1], ['rgDo', 'daysOnly', 1], ['rgGc', 'guardCheck', 1], ['rgNt', 'nightTail', 1], ['rgAc', 'alcCut', 1], ['rgAl', 'alcLow', 1], ['rgAh', 'alcHigh', 1], ['rgAd', 'alcDayH', 1], ['rgAp', 'alcPropDiv', 1], ['rgPc', 'propCheck', 1], ['rgOc', 'officeCheck', 1], ['rgOn', 'officeNos'], ['rgOs', 'officeShow'], ['rgCt', 'cadreTitles'], ['rgNq', 'ntcQuiet'], ['rgKs', 'kpiSkip'], ['rgSt', 'supTitles'], ['rgSd', 'supDepts'], ['rgNr', 'noRules']];
+  var RGF = [['rgWm', 'warnMin', 1], ['rgWt', 'warnTimes', 1], ['rgRf', 'ruleFrom'], ['rgFl', 'fixLimit', 1], ['rgFf', 'fixFrom'], ['rgFb', 'fixBack'], ['rgPl', 'punchLockSec', 1], ['rgLu', 'leaveUnitH', 1], ['rgDo', 'daysOnly', 1], ['rgGc', 'guardCheck', 1], ['rgNt', 'nightTail', 1], ['rgNl', 'nueipLeave', 1], ['rgAc', 'alcCut', 1], ['rgAl', 'alcLow', 1], ['rgAh', 'alcHigh', 1], ['rgAd', 'alcDayH', 1], ['rgAp', 'alcPropDiv', 1], ['rgPc', 'propCheck', 1], ['rgOc', 'officeCheck', 1], ['rgOn', 'officeNos'], ['rgOs', 'officeShow'], ['rgCt', 'cadreTitles'], ['rgNq', 'ntcQuiet'], ['rgKs', 'kpiSkip'], ['rgSt', 'supTitles'], ['rgSd', 'supDepts'], ['rgNr', 'noRules']];
   function rgFill(c) { RGF.forEach(function (f) { $(f[0]).value = c[f[1]] == null ? '' : c[f[1]]; }); }
   function rgLoad() { api('/rules-cfg').then(function (d) { RG_DEF = d.def; rgFill(d.cfg); }).catch(err('rgMsg')); }
   var RG_DEF = null;
@@ -5373,6 +5426,12 @@ async function ensureSchema(env) {
     env.DB.prepare(`CREATE INDEX IF NOT EXISTS idx_req_msgs ON req_msgs(req_id)`),
     // 人易（NUEIP）每日出勤：由排程從人易抓當天有打卡的人寫入（nueip_in/out）；admin_* 與 status 由幹部稽核排程填
     env.DB.prepare(`CREATE TABLE IF NOT EXISTS nueip_diff (date TEXT NOT NULL, emp_no TEXT NOT NULL, name TEXT, admin_in TEXT, admin_out TEXT, nueip_in TEXT, nueip_out TEXT, nueip_method TEXT, status TEXT, exported_ms INTEGER, checked_ms INTEGER, PRIMARY KEY (date, emp_no))`),
+    // 人易（NUEIP）請假單、加班單：每天由排程從人易抓已通過的單寫入（陳軒朋 12/12）；只存算出勤需要的欄位，不存事由。gone=1＝人易那邊已經查不到（被刪除或撤回）
+    env.DB.prepare(`CREATE TABLE IF NOT EXISTS nueip_leave (leave_id TEXT PRIMARY KEY, emp_no TEXT NOT NULL, name TEXT, leave_type TEXT, date TEXT NOT NULL, date_to TEXT, time TEXT, time_to TEXT,
+      minutes INTEGER, sign_status TEXT, gone INTEGER NOT NULL DEFAULT 0, first_ms INTEGER, seen_ms INTEGER)`),
+    env.DB.prepare(`CREATE INDEX IF NOT EXISTS idx_nueip_leave_no ON nueip_leave(emp_no, date)`),
+    env.DB.prepare(`CREATE TABLE IF NOT EXISTS nueip_ot (emp_no TEXT NOT NULL, kind TEXT NOT NULL, date TEXT NOT NULL, time TEXT NOT NULL DEFAULT '', date_to TEXT, time_to TEXT, name TEXT, type_name TEXT,
+      minutes INTEGER, sign_status TEXT, gone INTEGER NOT NULL DEFAULT 0, first_ms INTEGER, seen_ms INTEGER, PRIMARY KEY (emp_no, kind, date, time))`),
     // 系統設定（例：Google 雲端硬碟上傳網址）
     env.DB.prepare(`CREATE TABLE IF NOT EXISTS profile_log (id INTEGER PRIMARY KEY AUTOINCREMENT, emp_id INTEGER NOT NULL, ms INTEGER NOT NULL, data TEXT NOT NULL)`),
     // 每次填寫都留底
@@ -6904,7 +6963,7 @@ async function lawCheck(env, month) {
 __name(lawCheck, "lawCheck");
 var RULE_FROM = "2026-12-07", WARN_MIN = 15, WARN_TIMES = 3, PUNCH_LOCK_SEC = 20;
 /* 其他規則（陳軒朋 12/08「所有規則後台可編輯」）：settings.rules_cfg，後台「出勤月結 → 其他規則（可編輯）」改；每次請求讀一次（60 秒快取） */
-var RULES_DEF = { kpiSkip: "", ntcQuiet: "Q103", leaveUnitH: 1, daysOnly: 1, nightTail: 0, alcCut: 38200, alcLow: 240, alcHigh: 288, alcDayH: 10, alcPropDiv: 0, guardCheck: 1, propCheck: 1, officeCheck: 1, officeNos: "Q052,Q094,Q109,Q103", officeShow: "Q103", cadreTitles: "督導|襄理|協理|處長|副總|總經理|營運長|技術長|管理長|董事長", ruleFrom: "2026-12-07", warnMin: 15, warnTimes: 3, fixLimit: 3, fixFrom: "2026-12-08", fixBack: "2026-12-01", punchLockSec: 20, supTitles: "副總|經理|協理|襄理|督導|副理|幹部|主任|主管|處長|總經理|營運長|技術長|管理長", supDepts: "幹部|內勤|後勤|總管理處|財務|稽核|行政|人資|董事長", noRules: "ccx=秘書|財秘|行秘\ncct=總幹事|社區經理\nw=機動\nt=夜班|安管\nq=總公司|內勤|協理|幹部|經理|副理|襄理|行政|督導|會計|人資|助理|專員|主任|處長|副總|課長|組長|主管\nx=日班|保全|管理員|特勤|警衛|門禁" };
+var RULES_DEF = { kpiSkip: "", ntcQuiet: "Q103", leaveUnitH: 1, daysOnly: 1, nightTail: 0, nueipLeave: 1, alcCut: 38200, alcLow: 240, alcHigh: 288, alcDayH: 10, alcPropDiv: 0, guardCheck: 1, propCheck: 1, officeCheck: 1, officeNos: "Q052,Q094,Q109,Q103", officeShow: "Q103", cadreTitles: "督導|襄理|協理|處長|副總|總經理|營運長|技術長|管理長|董事長", ruleFrom: "2026-12-07", warnMin: 15, warnTimes: 3, fixLimit: 3, fixFrom: "2026-12-08", fixBack: "2026-12-01", punchLockSec: 20, supTitles: "副總|經理|協理|襄理|督導|副理|幹部|主任|主管|處長|總經理|營運長|技術長|管理長", supDepts: "幹部|內勤|後勤|總管理處|財務|稽核|行政|人資|董事長", noRules: "ccx=秘書|財秘|行秘\ncct=總幹事|社區經理\nw=機動\nt=夜班|安管\nq=總公司|內勤|協理|幹部|經理|副理|襄理|行政|督導|會計|人資|助理|專員|主任|處長|副總|課長|組長|主管\nx=日班|保全|管理員|特勤|警衛|門禁" };
 var rulesCache = { ms: 0, v: null };
 async function loadRules(DB, force) {
   if (!force && rulesCache.v && Date.now() - rulesCache.ms < 6e4) return rulesCache.v;
@@ -8037,6 +8096,15 @@ async function dutySummary(env, emp, month, days, app) {
   for (const r of (await DB.prepare("SELECT date, date_to, time, time_to, leave_type FROM requests WHERE emp_id IN (SELECT value FROM json_each(?)) AND kind = 'leave' AND status = 'approved' AND date <= ? AND COALESCE(date_to, date) >= ?").bind(JSON.stringify(ids), end, from).all()).results)
     for (let d = r.date; d <= (r.date_to || r.date); d = addDays(d, 1)) { let m = needM; if (r.time && r.time_to) { const a = hm(r.time); let b = hm(r.time_to); if (b <= a) b += 1440; m = Math.min(needM, b - a); } lv.set(d, (lv.get(d) || 0) + m);
       if (d >= from && d < today) { const fr = Math.min(1, m / needM), t = String(r.leave_type || ""); if (/事假|家庭照顧/.test(t)) lvPay.unpaid += fr; else if (/病假|生理/.test(t)) lvPay.half += fr; else lvPay.paid += fr; } }
+  /* 人易的請假也算（陳軒朋 12/12「都做」「定期抓也可以」）：排程每天把人易已通過的請假單寫進 nueip_leave；rules_cfg.nueipLeave 預設 1，後台「規則設定 → 其他規則」可關。
+     那一天 App 已經有核准請假就不重複算（以打卡系統為主）；給薪、半薪、不給薪的分法跟 App 請假一樣 */
+  const NH = emp.emp_no && Number(RC.nueipLeave ?? 1) === 1 ? await nueipHas(DB) : { lv: false, ot: false };
+  if (NH.lv) try {
+    const appLv = new Set(lv.keys());
+    for (const x of (await DB.prepare("SELECT leave_type, date, date_to, time, time_to, minutes FROM nueip_leave WHERE UPPER(emp_no) = UPPER(?) AND gone = 0 AND sign_status IN ('0', '2') AND date <= ? AND COALESCE(date_to, date) >= ?").bind(emp.emp_no, end, from).all()).results)
+      for (const [d, m0] of nueipLeaveDays(x, needM)) { if (appLv.has(d)) continue; const m = Math.min(needM, m0); lv.set(d, Math.min(needM, (lv.get(d) || 0) + m));
+        if (d >= from && d < today) { const fr = Math.min(1, m / needM), t = String(x.leave_type || ""); if (/事假|家庭照顧/.test(t)) lvPay.unpaid += fr; else if (/病假|生理/.test(t)) lvPay.half += fr; else lvPay.paid += fr; } }
+  } catch (e) {}
   try { await DB.prepare(ATT_EXEMPT_SQL).run(); for (const r of (await DB.prepare("SELECT date, part FROM att_exempt WHERE emp_id = ? AND date BETWEEN ? AND ? AND part <> 'void'").bind(emp.id, from, end).all()).results) ex.set(r.date, (ex.get(r.date) || 0) + (r.part === "all" || r.part === "整天" ? 1 : 0.5)); } catch (e) {}
   try { for (const r of (await DB.prepare("SELECT date, days FROM comp_leave WHERE emp_id = ? AND date BETWEEN ? AND ? AND days < 0").bind(emp.id, from, end).all()).results) ex.set(r.date, (ex.get(r.date) || 0) + Math.abs(r.days)); } catch (e) {}
   /* 不算出勤（陳軒朋 12/09「扣掉」）：管理員標記的日子（att_exempt part='void'，例：休假誤打的卡）整天不算，不算出勤也不算曠職；原始打卡照留 */
@@ -8046,6 +8114,8 @@ async function dutySummary(env, emp, month, days, app) {
      保全每月 guard.fullDays（24），物業每月 prop.monthDays（小月 22）／prop.monthDaysBig（大月 31 天的月份 23）；超過的天數那天有核准的加班申請（要填原因）才列「核准加班」，其餘列「多打卡」；只顯示，不自動算錢 */
   const otAll = new Set(), wDates = []; if (D.role === "guard" || D.role === "prop") try { for (const r of (await DB.prepare("SELECT date FROM requests WHERE emp_id IN (SELECT value FROM json_each(?)) AND kind = 'ot' AND status = 'approved' AND date BETWEEN ? AND ?").bind(JSON.stringify(ids), from, end).all()).results) otAll.add(r.date); } catch (e) {}
   const otD = new Set(); if (D.role === "office" || D.role === "sup") try { for (const r of (await DB.prepare("SELECT date FROM requests WHERE emp_id IN (SELECT value FROM json_each(?)) AND kind = 'ot' AND status = 'approved' AND date BETWEEN ? AND ?").bind(JSON.stringify(ids), from, end).all()).results) otD.add(r.date); } catch (e) {}
+  /* 人易已通過的加班單也認列核准加班（陳軒朋 12/12，同上 rules_cfg.nueipLeave）：只用來判斷那天是不是核准加班，不自動算錢 */
+  if (NH.ot) try { for (const x of (await DB.prepare("SELECT date FROM nueip_ot WHERE UPPER(emp_no) = UPPER(?) AND gone = 0 AND kind = 'overtime' AND sign_status IN ('0', '2') AND date BETWEEN ? AND ?").bind(emp.emp_no, from, end).all()).results) (D.role === "guard" || D.role === "prop" ? otAll : otD).add(x.date); } catch (e) {}
   const out = { cat: D.label, role: D.role, hours: D.hours, tol: tolM, rule: D.role === "office" ? "" : D.role === "sup" ? "幹部：不看上下班時數，平日有任何紀錄（打卡、簽到、報班）就算有上班；沒請假又整天沒紀錄才算曠職" : D.label + "：每班 " + D.hours + " 小時，容許 " + tolM + " 分鐘" + (fw ? "，一週上 " + (R.prop.weekDays || 5) + " 天、休哪天不限" : wk ? "，週一到週五" : "，有出勤才算天數"), need: wk ? 0 : null, worked: 0, ok: 0, leave: 0, absent: 0, early: 0, earlyMin: 0, noout: 0, flags: {}, from: start };
   for (let d = from; d <= end; d = addDays(d, 1)) {
     const w = new Date(d + "T00:00:00Z").getUTCDay(), workday = w !== 0 && w !== 6 && !LEAVE_HOLIDAYS.has(d);
@@ -8103,6 +8173,34 @@ async function dutySummary(env, emp, month, days, app) {
   return out;
 }
 __name(dutySummary, "dutySummary");
+/* 後台代登請假的預設假別（leave_types 還沒同步時才用） */
+var LEAVE_MANUAL_DEF = ["特休", "補休/調休", "事假", "病假", "生理假", "家庭照顧假", "公假", "婚假", "喪假", "產假", "陪產檢及陪產假", "產檢假"];
+/* 人易請假、加班有沒有資料（60 秒快取，陳軒朋 12/12）：人易大多數時候是空的，空的就不必每個人都多查兩次（薪資總表一次算很多人） */
+var nueipAny = { ms: 0, lv: false, ot: false };
+async function nueipHas(DB) {
+  if (Date.now() - nueipAny.ms < 6e4) return nueipAny;
+  let lv = false, ot = false;
+  try { lv = !!(await DB.prepare("SELECT 1 AS x FROM nueip_leave WHERE gone = 0 LIMIT 1").first()); } catch (e) {}
+  try { ot = !!(await DB.prepare("SELECT 1 AS x FROM nueip_ot WHERE gone = 0 LIMIT 1").first()); } catch (e) {}
+  nueipAny = { ms: Date.now(), lv, ot };
+  return nueipAny;
+}
+/* 人易假單攤到每一天（陳軒朋 12/12）：回傳 [[日期, 分鐘], …]。單日＝人易算的分鐘，滿 8 小時（或沒有分鐘、時間）當整天（needM）；
+   跨日＝總分鐘 ÷ 8 小時進位成天數（不超過日曆天），先排平日（週一到五、非國定假日），不夠再排其餘日子，每天算整天 */
+function nueipLeaveDays(x, needM) {
+  const a = String(x.date || ""), b = x.date_to && x.date_to >= a ? String(x.date_to) : a, tot = Number(x.minutes) || 0;
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(a)) return [];
+  if (a === b) {
+    let m = tot;
+    if (!m && x.time && x.time_to) { m = hm(x.time_to) - hm(x.time); if (m <= 0) m += 1440; }
+    return [[a, !m || m >= 480 ? needM : m]];
+  }
+  const days = []; for (let d = a; d <= b && days.length < 92; d = addDays(d, 1)) days.push(d);
+  const n = tot > 0 ? Math.min(days.length, Math.ceil(tot / 480)) : days.length;
+  const pick = days.filter((d) => { const w = new Date(d + "T00:00:00Z").getUTCDay(); return w !== 0 && w !== 6 && !LEAVE_HOLIDAYS.has(d); }).slice(0, n);
+  for (const d of days) { if (pick.length >= n) break; if (!pick.includes(d)) pick.push(d); }
+  return pick.sort().map((d) => [d, needM]);
+}
 /* 薪資試算（陳軒朋 12/09）：依薪資結構（monthlyPay）算曠職、早退扣款；一天＝月薪 ÷ 30（duty_rules.prop.payDiv），一小時＝一天 ÷ 每天工時（保全 12、其他 duty_rules.prop.dayWork 8）。只供參考，不帶進薪資 */
 /* 本人填寫的約定薪資（陳軒朋 12/09）：系統沒有薪資資料時，同仁可自己補「當時約定的薪資結構」，只拿來試算、標「本人填寫（待確認）」，不改正式薪資資料 */
 var PAY_SELF_SQL = "CREATE TABLE IF NOT EXISTS pay_self (emp_id INTEGER PRIMARY KEY, month_pay INTEGER, note TEXT, ms INTEGER)";
@@ -8161,6 +8259,9 @@ async function attendanceFor(env, emp, m, app) {
     for (let d = r.date < from ? from : r.date; d <= (r.date_to || r.date) && d <= to; d = addDays(d, 1))
       day(d).leave = r.leave_type + (r.time ? " " + r.time + "\u2013" + r.time_to : "") + (r.status === "pending" ? "\uFF08\u5F85\u6838\u51C6\uFF09" : "");
   }
+  /* 人易的請假也標在那一天（陳軒朋 12/12，同 dutySummary；那天 App 已經有請假就不蓋掉） */
+  if (emp.emp_no) try { if (Number((await loadRules(DB)).nueipLeave ?? 1) === 1 && (await nueipHas(DB)).lv) for (const x of (await DB.prepare("SELECT leave_type, date, date_to, time, time_to, minutes FROM nueip_leave WHERE UPPER(emp_no) = UPPER(?) AND gone = 0 AND sign_status IN ('0', '2') AND date <= ? AND COALESCE(date_to, date) >= ?").bind(emp.emp_no, to, from).all()).results)
+    for (const [d] of nueipLeaveDays(x, 480)) if (d >= from && d <= to && !day(d).leave) day(d).leave = (x.leave_type || "請假") + ((x.date_to || x.date) === x.date && x.time && x.time_to ? " " + x.time + "–" + x.time_to : "") + "（人易）"; } catch (e) {}
   for (const r of (await DB.prepare("SELECT ms, place, gps_site, gps_addr, lat FROM reports WHERE emp_id = ? AND ms >= ? AND ms < ? ORDER BY ms").bind(emp.id, d0, d1).all()).results)
     day(twDate(r.ms)).reports.push({ time: twClock(r.ms), place: r.place || "", at: r.gps_site || r.gps_addr || (r.lat != null ? "\u6709\u5B9A\u4F4D" : "\u6C92\u6709\u5B9A\u4F4D") });
   let duty = null; try { duty = await dutySummary(env, emp, month, Object.values(days), app); } catch (e) {}
@@ -10577,6 +10678,7 @@ var ADMIN_ACTION = {
   "/duty-rules": "修改工時規則",
   "/fix-reset": "重置補卡額度",
   "/requests/manual": "後台手動補卡",
+  "/requests/manual-leave": "後台代登請假",
   "/sites/bulk": "\u6279\u6B21\u532F\u5165\u5DE5\u5730",
   "/sites/delete": "\u522A\u9664\u5DE5\u5730",
   "/employees": "\u65B0\u589E\u54E1\u5DE5",
@@ -10731,7 +10833,7 @@ async function newAccounts(env, days) {
 __name(newAccounts, "newAccounts");
 async function adminRoutes(req, env, url, p, M, DB, b) {
   if (p === "/emp-attendance" && M === "GET") {
-    const e = await DB.prepare("SELECT id, name FROM employees WHERE id = ?").bind(Number(url.searchParams.get("id")) || 0).first();
+    const e = await DB.prepare("SELECT id, name, emp_no, site_id, nueip_uid, supervisor, active FROM employees WHERE id = ?").bind(Number(url.searchParams.get("id")) || 0).first();
     if (!e)
       return json({ error: "\u627E\u4E0D\u5230\u9019\u500B\u4EBA" }, 404);
     return json(await attendanceFor(env, e, url.searchParams.get("month")));
@@ -10948,6 +11050,71 @@ async function adminRoutes(req, env, url, p, M, DB, b) {
     }
     const people = [...by.values()].sort((a, b) => (!!a.sup - !!b.sup) || (b.used - a.used) || String(a.name).localeCompare(String(b.name), "zh-Hant"));
     return json({ month: mo, limit: FIX_LIMIT, from: FIX_FROM, people });
+  }
+  /* 後台代登請假（紙本假單，陳軒朋 12/12「都做」）：找人、選假別、日期（整天或時段），直接記為「已核准」，走跟核准一樣的流程
+     （decide → leaveApply：特休、補休照扣額度、留操作紀錄）；登錯了到「申請核准」清單選已核准按「撤銷」（/requests/revoke，額度會退回）。只在後台，同仁 App 不動 */
+  if (p === "/requests/manual-leave" && M === "GET") {
+    let types = [];
+    try { types = [...new Set((await DB.prepare("SELECT name FROM leave_types WHERE sort >= 0 ORDER BY sort, name").all()).results.map((x) => x.name.replace(/[（(]保全[)）]$/, "")))]; } catch (e) {}
+    if (!types.length) types = LEAVE_MANUAL_DEF.slice();
+    return json({ types });
+  }
+  if (p === "/requests/manual-leave" && M === "POST") {
+    const id = Number(b.emp_id) || 0, to = b.date_to || b.date, td = twDate(Date.now());
+    if (!id || !DATE_RE.test(b.date || "") || !DATE_RE.test(to || "") || to < b.date)
+      return json({ error: "請選人員和正確的日期" }, 400);
+    if (b.date < addDays(td, -180) || to > addDays(td, 180))
+      return json({ error: "日期超出可代登範圍（前後 180 天內）" }, 400);
+    if ((twMs(to, "00:00") - twMs(b.date, "00:00")) / 864e5 > 60)
+      return json({ error: "一次最多登 60 天" }, 400);
+    const e = await DB.prepare("SELECT id, name, emp_no, nueip_uid FROM employees WHERE id = ?").bind(id).first();
+    if (!e) return json({ error: "找不到這個人" }, 404);
+    let type = String(b.leave_type || "").trim().slice(0, 30);
+    if (!type) return json({ error: "請選假別" }, 400);
+    const allDay = !!b.allDay;
+    if (/特休|特別休假/.test(type) && !allDay)
+      return json({ error: "特休以天為單位，請選整天" }, 400);
+    type = await leaveTypeFor(env, e, type);
+    let t1 = null, t2 = null;
+    if (!allDay) {
+      if (!TIME_RE.test(b.time || "") || !TIME_RE.test(b.time_to || "") || b.time_to <= b.time)
+        return json({ error: "請選正確的請假時段" }, 400);
+      if (to !== b.date)
+        return json({ error: "時段請假一次登一天；連續多天請選整天" }, 400);
+      t1 = b.time; t2 = b.time_to;
+      /* 請假最小單位跟 App 一樣（rules_cfg.leaveUnitH，預設 1 小時） */
+      const lu = Number((await loadRules(DB)).leaveUnitH) || 0, mins = hm(t2) - hm(t1);
+      if (lu > 0 && mins % Math.round(lu * 60) !== 0)
+        return json({ error: "請假以 " + lu + " 小時為單位（目前 " + Math.floor(mins / 60) + " 小時 " + (mins % 60) + " 分）" }, 400);
+    }
+    /* 同一個人日期重疊的請假（待核准或已核准）不重複登，免得扣兩次：整天、或時段重疊才擋，同一天不同時段可以分開登 */
+    const olap = (await DB.prepare("SELECT id, date, date_to, time, time_to, leave_type, status FROM requests WHERE emp_id = ? AND kind = 'leave' AND status IN ('pending', 'approved') AND date <= ? AND COALESCE(date_to, date) >= ?").bind(id, to, b.date).all()).results.find((r) => !t1 || !r.time || !r.time_to || (t1 < r.time_to && r.time < t2));
+    if (olap)
+      return json({ error: e.name + " " + olap.date + (olap.date_to && olap.date_to !== olap.date ? "～" + olap.date_to : "") + " 已經有" + (olap.leave_type || "請假") + "（" + (olap.status === "pending" ? "待核准" : "已核准") + "），請到下面清單處理，不要重複登" }, 409);
+    const now = Date.now(), note = String(b.note || "").trim().slice(0, 100), why = "後台代登請假" + (note ? "：" + note : "");
+    const ins = await DB.prepare("INSERT INTO requests (emp_id, kind, date, date_to, time, time_to, leave_type, reason, created_ms) VALUES (?, 'leave', ?, ?, ?, ?, ?, ?, ?)").bind(id, b.date, to, t1, t2, type, why, now).run();
+    let rid = ins && ins.meta && ins.meta.last_row_id;
+    if (!rid) rid = ((await DB.prepare("SELECT id FROM requests WHERE emp_id = ? AND kind = 'leave' AND created_ms = ? ORDER BY id DESC LIMIT 1").bind(id, now).first()) || {}).id;
+    const out = await decide(env, rid, true, why, "管理員");
+    if (out.error) return json(out, out.code || 500);
+    const r2 = await DB.prepare("SELECT balance_min FROM requests WHERE id = ?").bind(rid).first();
+    return json({ ok: true, id: rid, name: e.name, type, balance_min: r2 ? r2.balance_min : null });
+  }
+  /* 人易抓進來的請假、加班（陳軒朋 12/12「都做」「定期抓也可以」）：排程每天把人易已通過的請假單、加班單寫進 nueip_leave／nueip_ot，這裡只列出來給後台核對（唯讀） */
+  if (p === "/nueip-leave" && M === "GET") {
+    const mo = /^\d{4}-\d{2}$/.test(url.searchParams.get("month") || "") ? url.searchParams.get("month") : twDate(Date.now()).slice(0, 7);
+    const from = mo + "-01", to = addDays(addDays(from, 32).slice(0, 8) + "01", -1);
+    let leaves = [], ots = [], last = null;
+    try { leaves = (await DB.prepare("SELECT leave_id, emp_no, name, leave_type, date, date_to, time, time_to, minutes, sign_status, gone, seen_ms FROM nueip_leave WHERE date <= ? AND COALESCE(date_to, date) >= ? ORDER BY date, emp_no LIMIT 2000").bind(to, from).all()).results; } catch (e) {}
+    try { ots = (await DB.prepare("SELECT emp_no, name, kind, type_name, date, date_to, time, time_to, minutes, sign_status, gone, seen_ms FROM nueip_ot WHERE date <= ? AND COALESCE(date_to, date) >= ? ORDER BY date, emp_no LIMIT 2000").bind(to, from).all()).results; } catch (e) {}
+    try { last = await DB.prepare("SELECT ms, detail FROM audit WHERE action = '匯入人易請假加班' ORDER BY ms DESC LIMIT 1").first(); } catch (e) {}
+    /* 那幾天 App 已經有核准請假的（以打卡系統為主，人易那筆不重複算）標出來 */
+    const nos = [...new Set(leaves.map((x) => String(x.emp_no || "").toUpperCase()).filter(Boolean))], appDays = new Set();
+    if (nos.length) try { for (const r of (await DB.prepare("SELECT UPPER(e.emp_no) AS no, r.date, r.date_to FROM requests r JOIN employees e ON e.id = r.emp_id WHERE r.kind = 'leave' AND r.status = 'approved' AND r.date <= ? AND COALESCE(r.date_to, r.date) >= ? AND UPPER(e.emp_no) IN (SELECT UPPER(value) FROM json_each(?))").bind(to, from, JSON.stringify(nos)).all()).results) for (let d = r.date, i = 0; d <= (r.date_to || r.date) && i < 92; d = addDays(d, 1), i++) appDays.add(r.no + "|" + d); } catch (e) {}
+    const on = Number((await loadRules(DB)).nueipLeave ?? 1) === 1, okSt = (s) => String(s) === "0" || String(s) === "2";
+    return json({ month: mo, on, last: last ? { at: twDate(last.ms) + " " + twClock(last.ms), detail: last.detail } : null,
+      leaves: leaves.map((x) => { const ds = nueipLeaveDays(x, 480).map((a) => a[0]), dup = ds.filter((d) => appDays.has(String(x.emp_no || "").toUpperCase() + "|" + d)).length; return { ...x, days: ds.length, dup, used: !x.gone && okSt(x.sign_status) && dup < ds.length }; }),
+      ots: ots.map((x) => ({ ...x, used: !x.gone && x.kind === "overtime" && okSt(x.sign_status) })) });
   }
   /* 後台手動補卡（補缺勤）：找人、選日期與上下班、填時間，直接記為「已核准」；不算進本人每月 3 次（陳軒朋 12/08） */
   if (p === "/requests/manual" && M === "POST") {
