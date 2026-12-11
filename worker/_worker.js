@@ -2092,7 +2092,7 @@ var ADMIN_HTML = `<!DOCTYPE html>
         <p class="muted" style="margin:6px 0">原本寫死在程式裡的規則都在這裡改；改完按儲存，下一次計算就照新規則。工時、補休、夜間加班、報班、加退保、登入、人員資料的規則在各自頁面。</p>
         <div class="row"><label>遲到／早退：幾分鐘內只提醒<input type="number" id="rgWm" style="width:64px"></label><label>每月前幾次只提醒<input type="number" id="rgWt" style="width:64px"></label><label>從哪天開始算<input type="date" id="rgRf"></label></div>
         <div class="row"><label>補卡每月幾次<input type="number" id="rgFl" style="width:64px"></label><label>補卡次數從哪天的卡開始算<input type="date" id="rgFf"></label><label title="App 補卡除了最近 7 天，也可以補到這天（陳軒朋 12/10：可以補 1 號開始的）；空白＝只能補最近 7 天">補卡最早可以補到<input type="date" id="rgFb"></label></div>
-        <div class="row"><label>打卡後幾秒內不能改成另一種卡<input type="number" id="rgPl" style="width:70px"></label><label>請假（非整天）最小單位<input type="number" step="0.5" id="rgLu" style="width:60px"> 小時（1＝只能請整數小時，0＝不限）</label><label>出勤計算<select id="rgDo"><option value="1">只看出勤天數（有打卡就算一天，不算早退、不對照班表）</option><option value="0">照工時算早退、缺下班卡</option></select></label><label>保全出勤規範<select id="rgGc"><option value="1">檢查：做滿 12 小時、前後合計差 40 分內（±20）才符合，不符合標早退／缺下班卡（天數照算）</option><option value="0">不檢查</option></select></label><label>物業出勤規範<select id="rgPc"><option value="1">檢查：做滿 9 小時、前後合計差 30 分內（±15）才符合，不符合標早退／缺下班卡（只標出來）</option><option value="0">不檢查</option></select></label><label title="陳軒朋 12/10：目前內勤只有這幾位，其餘是長官、部門幹部（幹部規則未定）">內勤是哪幾位（員編，逗號分隔）<input id="rgOn" style="width:220px"></label><label title="陳軒朋 12/10「物業編號 保全編號 不再搞錯」：員編 cc／x、t、w 的人，只有職稱符合這些、部門寫（幹部）或後台加入的才算幹部；案場的經理、副理、主任、社區經理照員編算物業／保全">有員編開頭的人，哪些職稱才算幹部<input id="rgCt" style="width:320px"></label><label title="陳軒朋 12/10「只是我個人了解 現場合理乎」「不用告知所有人」：內勤早退與「如果照分鐘扣」只有這幾位在 App 看得到，後台照常">App 上誰看得到內勤早退／照分鐘扣試算（員編）<input id="rgOs" style="width:120px"></label><label>內勤出勤規範<select id="rgOc"><option value="1">檢查：照工時規則內勤的小時與緩衝，不符合標早退（只標出來，下班後當天就看得到）</option><option value="0">不檢查</option></select></label></div>
+        <div class="row"><label>打卡後幾秒內不能改成另一種卡<input type="number" id="rgPl" style="width:70px"></label><label>請假（非整天）最小單位<input type="number" step="0.5" id="rgLu" style="width:60px"> 小時（1＝只能請整數小時，0＝不限）</label><label>出勤計算<select id="rgDo"><option value="1">只看出勤天數（有打卡就算一天，不算早退、不對照班表）</option><option value="0">照工時算早退、缺下班卡</option></select></label><label>保全出勤規範<select id="rgGc"><option value="1">檢查：做滿 12 小時、前後合計差 40 分內（±20）才符合，不符合標早退／缺下班卡（天數照算）</option><option value="0">不檢查</option></select></label><label>夜班隔天早上的下班卡<select id="rgNt"><option value="1">算前一晚那一班（不另外算一天、不判早退）</option><option value="0">照日期算（當天有紀錄就算一天）</option></select></label><label>物業出勤規範<select id="rgPc"><option value="1">檢查：做滿 9 小時、前後合計差 30 分內（±15）才符合，不符合標早退／缺下班卡（只標出來）</option><option value="0">不檢查</option></select></label><label title="陳軒朋 12/10：目前內勤只有這幾位，其餘是長官、部門幹部（幹部規則未定）">內勤是哪幾位（員編，逗號分隔）<input id="rgOn" style="width:220px"></label><label title="陳軒朋 12/10「物業編號 保全編號 不再搞錯」：員編 cc／x、t、w 的人，只有職稱符合這些、部門寫（幹部）或後台加入的才算幹部；案場的經理、副理、主任、社區經理照員編算物業／保全">有員編開頭的人，哪些職稱才算幹部<input id="rgCt" style="width:320px"></label><label title="陳軒朋 12/10「只是我個人了解 現場合理乎」「不用告知所有人」：內勤早退與「如果照分鐘扣」只有這幾位在 App 看得到，後台照常">App 上誰看得到內勤早退／照分鐘扣試算（員編）<input id="rgOs" style="width:120px"></label><label>內勤出勤規範<select id="rgOc"><option value="1">檢查：照工時規則內勤的小時與緩衝，不符合標早退（只標出來，下班後當天就看得到）</option><option value="0">不檢查</option></select></label></div>
         <div class="row"><label style="flex:1">只收「有人找我」的通知（員編，逗號分開；系統提醒如綁定錯誤、人員資料、自動出編不顯示）<input id="rgNq" style="width:100%"></label></div>
         <div class="row"><label style="flex:1">幹部判定：職稱含<input id="rgSt" style="width:100%"></label></div>
         <div class="row"><label style="flex:1">幹部判定：部門含<input id="rgSd" style="width:100%"></label></div>
@@ -3992,7 +3992,7 @@ var ADMIN_HTML = `<!DOCTYPE html>
     this.value = '';
   };
   /* 工時規則編輯（陳軒朋 12/08：規則寫在後台，可以修改編輯） */
-  var RGF = [['rgWm', 'warnMin', 1], ['rgWt', 'warnTimes', 1], ['rgRf', 'ruleFrom'], ['rgFl', 'fixLimit', 1], ['rgFf', 'fixFrom'], ['rgFb', 'fixBack'], ['rgPl', 'punchLockSec', 1], ['rgLu', 'leaveUnitH', 1], ['rgDo', 'daysOnly', 1], ['rgGc', 'guardCheck', 1], ['rgPc', 'propCheck', 1], ['rgOc', 'officeCheck', 1], ['rgOn', 'officeNos'], ['rgOs', 'officeShow'], ['rgCt', 'cadreTitles'], ['rgNq', 'ntcQuiet'], ['rgSt', 'supTitles'], ['rgSd', 'supDepts'], ['rgNr', 'noRules']];
+  var RGF = [['rgWm', 'warnMin', 1], ['rgWt', 'warnTimes', 1], ['rgRf', 'ruleFrom'], ['rgFl', 'fixLimit', 1], ['rgFf', 'fixFrom'], ['rgFb', 'fixBack'], ['rgPl', 'punchLockSec', 1], ['rgLu', 'leaveUnitH', 1], ['rgDo', 'daysOnly', 1], ['rgGc', 'guardCheck', 1], ['rgNt', 'nightTail', 1], ['rgPc', 'propCheck', 1], ['rgOc', 'officeCheck', 1], ['rgOn', 'officeNos'], ['rgOs', 'officeShow'], ['rgCt', 'cadreTitles'], ['rgNq', 'ntcQuiet'], ['rgSt', 'supTitles'], ['rgSd', 'supDepts'], ['rgNr', 'noRules']];
   function rgFill(c) { RGF.forEach(function (f) { $(f[0]).value = c[f[1]] == null ? '' : c[f[1]]; }); }
   function rgLoad() { api('/rules-cfg').then(function (d) { RG_DEF = d.def; rgFill(d.cfg); }).catch(err('rgMsg')); }
   var RG_DEF = null;
@@ -6793,7 +6793,7 @@ async function lawCheck(env, month) {
 __name(lawCheck, "lawCheck");
 var RULE_FROM = "2026-12-07", WARN_MIN = 15, WARN_TIMES = 3, PUNCH_LOCK_SEC = 20;
 /* 其他規則（陳軒朋 12/08「所有規則後台可編輯」）：settings.rules_cfg，後台「出勤月結 → 其他規則（可編輯）」改；每次請求讀一次（60 秒快取） */
-var RULES_DEF = { ntcQuiet: "Q103", leaveUnitH: 1, daysOnly: 1, guardCheck: 1, propCheck: 1, officeCheck: 1, officeNos: "Q052,Q094,Q109,Q103", officeShow: "Q103", cadreTitles: "督導|襄理|協理|處長|副總|總經理|營運長|技術長|管理長|董事長", ruleFrom: "2026-12-07", warnMin: 15, warnTimes: 3, fixLimit: 3, fixFrom: "2026-12-08", fixBack: "2026-12-01", punchLockSec: 20, supTitles: "副總|經理|協理|襄理|督導|副理|幹部|主任|主管|處長|總經理|營運長|技術長|管理長", supDepts: "幹部|內勤|後勤|總管理處|財務|稽核|行政|人資|董事長", noRules: "ccx=秘書|財秘|行秘\ncct=總幹事|社區經理\nw=機動\nt=夜班|安管\nq=總公司|內勤|協理|幹部|經理|副理|襄理|行政|督導|會計|人資|助理|專員|主任|處長|副總|課長|組長|主管\nx=日班|保全|管理員|特勤|警衛|門禁" };
+var RULES_DEF = { ntcQuiet: "Q103", leaveUnitH: 1, daysOnly: 1, nightTail: 0, guardCheck: 1, propCheck: 1, officeCheck: 1, officeNos: "Q052,Q094,Q109,Q103", officeShow: "Q103", cadreTitles: "督導|襄理|協理|處長|副總|總經理|營運長|技術長|管理長|董事長", ruleFrom: "2026-12-07", warnMin: 15, warnTimes: 3, fixLimit: 3, fixFrom: "2026-12-08", fixBack: "2026-12-01", punchLockSec: 20, supTitles: "副總|經理|協理|襄理|督導|副理|幹部|主任|主管|處長|總經理|營運長|技術長|管理長", supDepts: "幹部|內勤|後勤|總管理處|財務|稽核|行政|人資|董事長", noRules: "ccx=秘書|財秘|行秘\ncct=總幹事|社區經理\nw=機動\nt=夜班|安管\nq=總公司|內勤|協理|幹部|經理|副理|襄理|行政|督導|會計|人資|助理|專員|主任|處長|副總|課長|組長|主管\nx=日班|保全|管理員|特勤|警衛|門禁" };
 var rulesCache = { ms: 0, v: null };
 async function loadRules(DB, force) {
   if (!force && rulesCache.v && Date.now() - rulesCache.ms < 6e4) return rulesCache.v;
@@ -7891,6 +7891,7 @@ async function dutySummary(env, emp, month, days, app) {
   const RC = await loadRules(DB), daysOnly = Number(RC.daysOnly ?? 1) === 1;
   /* 保全照天數計薪，但要檢查出勤有沒有符合規範（陳軒朋 12/10「看出勤有沒有符合規範，沒有超出 20 ± 標準差 ttl 40 分」）：rules_cfg.guardCheck 預設 1 */
   /* 物業也檢查（陳軒朋 12/10「保全正負二十、物業十五」）：rules_cfg.propCheck 預設 1；只標出來 */
+  const nTail = Number(RC.nightTail ?? 0) === 1;
   const gChk = (D.role === "guard" && Number(RC.guardCheck ?? 1) === 1) || (D.role === "prop" && Number(RC.propCheck ?? 1) === 1);
   /* 內勤也檢查早退（陳軒朋 12/10「內勤也給我計算 我能知道合理乎」）：rules_cfg.officeCheck 預設 1；照工時規則內勤的小時（hours）與緩衝（tol，預設 ±60＝120），只標出來不扣錢；下班卡打了當天就算 */
   /* 幹部非內勤（陳軒朋 12/10）：只有因為部門是內勤才被判成幹部的人算內勤；職稱是幹部、部門主管、後台加入的幹部不套 */
@@ -7909,12 +7910,12 @@ async function dutySummary(env, emp, month, days, app) {
   const ck = new Set(pg.filter((p) => p.kind === "check").map((p) => twDate(p.ms)));
   const nm = new Map();
   if (emp.emp_no) try { for (const x of (await DB.prepare("SELECT date, nueip_in, nueip_out FROM nueip_diff WHERE UPPER(emp_no) = UPPER(?) AND date BETWEEN ? AND ?").bind(emp.emp_no, from, end).all()).results) nm.set(x.date + "|" + String(emp.emp_no).toUpperCase(), x); } catch (e) {}
-  const lv = new Map(), ex = new Map(), rp = new Set(), np = new Set(), repMs = [];
+  const lv = new Map(), ex = new Map(), rp = new Set(), np = new Set(), npLate = new Set(), repMs = [];
   /* 核准的補卡也算打卡（陳軒朋 12/10「幫補」：謝劭謙 X480 12/08 補下班 19:10 已核准，卻被人易一筆 08:52 當下班，算成早退 578 分）；App 打卡沒有才用補卡，補卡優先於人易 */
   const fixD = new Map(); try { for (const r of (await DB.prepare("SELECT date, io, time FROM requests WHERE emp_id IN (SELECT value FROM json_each(?)) AND kind = 'punch' AND status = 'approved' AND date BETWEEN ? AND ?").bind(JSON.stringify(ids), from, end).all()).results) { const o = fixD.get(r.date) || {}; o[r.io] = r.time; fixD.set(r.date, o); } } catch (e) {}
   /* 內勤在外報班（含 LINE 報班）也算有上班（陳軒朋 12/09） */
   if (D.role === "office" || D.role === "sup") try { for (const r of (await DB.prepare("SELECT ms FROM reports WHERE emp_id IN (SELECT value FROM json_each(?)) AND ms >= ? AND ms < ? AND COALESCE(verdict, 'ok') = 'ok'").bind(JSON.stringify(ids), d0, d1).all()).results) { rp.add(twDate(r.ms)); repMs.push(r.ms); } } catch (e) {}
-  if (emp.emp_no) try { for (const r of (await DB.prepare("SELECT DISTINCT date FROM nueip_punch_log WHERE UPPER(emp_no) = UPPER(?) AND date BETWEEN ? AND ?").bind(emp.emp_no, from, end).all()).results) np.add(r.date); } catch (e) {}
+  if (emp.emp_no) try { for (const r of (await DB.prepare("SELECT date, MAX(t) AS mt FROM nueip_punch_log WHERE UPPER(emp_no) = UPPER(?) AND date BETWEEN ? AND ? GROUP BY date").bind(emp.emp_no, from, end).all()).results) { np.add(r.date); if (String(r.mt || "") >= "12:00") npLate.add(r.date); } } catch (e) {}
   /* 請假：事假不給薪、病假（生理假）半薪、其他假給薪（陳軒朋 12/09：請假也算出勤天數，但事假要扣錢） */
   const lvPay = { unpaid: 0, half: 0, paid: 0 };
   for (const r of (await DB.prepare("SELECT date, date_to, time, time_to, leave_type FROM requests WHERE emp_id IN (SELECT value FROM json_each(?)) AND kind = 'leave' AND status = 'approved' AND date <= ? AND COALESCE(date_to, date) >= ?").bind(JSON.stringify(ids), end, from).all()).results)
@@ -7938,6 +7939,15 @@ async function dutySummary(env, emp, month, days, app) {
     if (inMs) outMs = (pg.find((p) => p.kind === "out" && p.ms > inMs && p.ms <= inMs + 16 * 36e5) || {}).ms || null;
     else { const o = pg.filter((p) => p.kind === "out" && p.ms >= a0 && p.ms < a1).pop(); if (o && !pg.some((p) => p.kind === "in" && p.ms < o.ms && p.ms >= o.ms - 16 * 36e5)) outMs = o.ms; }
     const fq = fixD.get(d);
+    /* 夜班隔天早上的下班卡算前一晚那一班（陳軒朋 12/11「修」，rules_cfg.nightTail，後台「其他規則」可改）：保全前一天中午以後有上班卡（App 或補卡）＝前一晚有班。
+       ①當天沒有新的上班卡、紀錄都在中午以前 → 是前一班的下班，不另外算一天、也不判早退；②當天早上多按到「上班」、晚上另有上班卡 → 用晚上那張當這一班的上班。
+       起因：魏百嶽 T128 夜班，12/8 休假卻被算出勤一天、標早退 686 分（人易把早上 07:01 下班記成上班）。原始打卡不動，只改怎麼算 */
+    if (nTail && D.role === "guard") { const pf = fixD.get(addDays(d, -1)), noon = a0 + 12 * 36e5;
+      const prevIn = pg.some((p) => p.kind === "in" && p.ms >= a0 - 12 * 36e5 && p.ms < a0) || !!(pf && pf.in && String(pf.in) >= "12:00");
+      if (prevIn) { const hasIn = !!inMs || !!(fq && fq.in), late = pg.some((p) => p.ms >= noon && p.ms < a1) || npLate.has(d) || !!(fq && fq.out && String(fq.out) >= "12:00");
+        if (!hasIn && !late) continue;
+        const eve = inMs && inMs < noon ? pg.find((p) => p.kind === "in" && p.ms >= noon && p.ms < a1) : null;
+        if (eve) { inMs = eve.ms; outMs = (pg.find((p) => p.kind === "out" && p.ms > inMs && p.ms <= inMs + 16 * 36e5) || {}).ms || null; } } }
     if (fq) { if (!inMs && fq.in) inMs = twMs(d, String(fq.in).slice(0, 5)); if (!outMs && fq.out) { let o = twMs(d, String(fq.out).slice(0, 5)); if (inMs && o <= inMs) o += 864e5; outMs = o; } }
     const nr = emp.emp_no ? nm.get(d + "|" + String(emp.emp_no).toUpperCase()) : null;
     if (nr) { if (!inMs && nr.nueip_in) inMs = twMs(d, String(nr.nueip_in).slice(0, 5)); if (!outMs && nr.nueip_out) { let o = twMs(d, String(nr.nueip_out).slice(0, 5)); if (inMs && o <= inMs) o += 864e5; outMs = o; } }
@@ -8008,9 +8018,11 @@ async function attendanceFor(env, emp, m, app) {
   const month = /^\d{4}-\d{2}$/.test(m || "") ? m : today.slice(0, 7);
   const from = month + "-01", last = new Date(Date.UTC(+month.slice(0, 4), +month.slice(5, 7), 0)).getUTCDate(), to = month + "-" + String(last).padStart(2, "0");
   const d0 = Date.parse(from + "T00:00:00Z") - TZ_OFFSET, d1 = Date.parse(to + "T00:00:00Z") - TZ_OFFSET + 864e5;
-  const sites = await activeSites(env), days = {};
+  const sites = await activeSites(env), days = {}, PG = [];
   const day = /* @__PURE__ */ __name((d) => days[d] ||= { date: d, shift: "", in: null, out: null, checks: [], reports: [], outs: [], leave: "", fix: [] }, "day");
-  for (const p of (await DB.prepare("SELECT ms, kind, lat, lng FROM pings WHERE emp_id = ? AND ms >= ? AND ms < ? AND kind IN ('in', 'out', 'check') ORDER BY ms").bind(emp.id, d0, d1).all()).results) {
+  for (const p of (await DB.prepare("SELECT ms, kind, lat, lng FROM pings WHERE emp_id = ? AND ms >= ? AND ms < ? AND kind IN ('in', 'out', 'check') ORDER BY ms").bind(emp.id, d0 - 12 * 36e5, d1 + 16 * 36e5).all()).results) {
+    if (p.kind !== "check") PG.push({ ms: p.ms, kind: p.kind, at: p.lat != null ? (matchSite(sites, p.lat, p.lng).at || {}).name || "\u4E0D\u5728\u6848\u5834" : "\u6C92\u6709\u5B9A\u4F4D\uFF08\u4E0D\u7B97\u51FA\u52E4\uFF09" });
+    if (p.ms < d0 || p.ms >= d1) continue;
     const x = day(twDate(p.ms)), at = p.lat != null ? (matchSite(sites, p.lat, p.lng).at || {}).name || "\u4E0D\u5728\u6848\u5834" : "\u6C92\u6709\u5B9A\u4F4D\uFF08\u4E0D\u7B97\u51FA\u52E4\uFF09";
     if (p.kind === "in" && (!x.in || x.in.nl && p.lat != null))
       x.in = { time: twClock(p.ms), at, nl: p.lat == null };
@@ -8036,6 +8048,14 @@ async function attendanceFor(env, emp, m, app) {
   for (const r of (await DB.prepare("SELECT ms, place, gps_site, gps_addr, lat FROM reports WHERE emp_id = ? AND ms >= ? AND ms < ? ORDER BY ms").bind(emp.id, d0, d1).all()).results)
     day(twDate(r.ms)).reports.push({ time: twClock(r.ms), place: r.place || "", at: r.gps_site || r.gps_addr || (r.lat != null ? "\u6709\u5B9A\u4F4D" : "\u6C92\u6709\u5B9A\u4F4D") });
   let duty = null; try { duty = await dutySummary(env, emp, month, Object.values(days), app); } catch (e) {}
+  /* 夜班的紀錄照「班」顯示（陳軒朋 12/11「修」，同 rules_cfg.nightTail）：保全當天中午以後有上班卡 → 上班顯示晚上那張，下班顯示它之後 16 小時內的下班卡（隔天的寫「隔天」）；
+     當天沒有上班卡、只有早上的下班卡，而前一晚有上班 → 標「前一晚的班」。原始打卡不動，只改顯示 */
+  if (duty && duty.role === "guard" && Number((await loadRules(DB)).nightTail ?? 0) === 1) for (const x of Object.values(days)) {
+    const a0 = twMs(x.date, "00:00"), noon = a0 + 12 * 36e5, a1 = a0 + 864e5;
+    const eve = PG.find((p) => p.kind === "in" && p.ms >= noon && p.ms < a1);
+    if (eve) { const o = PG.find((p) => p.kind === "out" && p.ms > eve.ms && p.ms <= eve.ms + 16 * 36e5); x.in = { time: twClock(eve.ms), at: eve.at }; x.out = o ? { time: (twDate(o.ms) !== x.date ? "隔天 " : "") + twClock(o.ms), at: o.at } : null; }
+    else if (!PG.some((p) => p.kind === "in" && p.ms >= a0 && p.ms < a1) && x.out && PG.some((p) => p.kind === "in" && p.ms >= a0 - 12 * 36e5 && p.ms < a0)) x.out = { time: x.out.time, at: x.out.at + "（前一晚的班）" };
+  }
   if (duty) for (const d of Object.keys(duty.flags)) { const x = day(d); x.flag = duty.flags[d]; }
   if (duty) try { duty.pay = await dutyPayTrial(env, emp, duty); } catch (e) {}
   const list = Object.values(days).filter((x) => x.date <= today).sort((a, b) => a.date < b.date ? 1 : -1);
@@ -11438,7 +11458,9 @@ async function adminRoutes(req, env, url, p, M, DB, b) {
     try { for (const x of (await DB.prepare("SELECT kind, salary, emp_amt, er_amt FROM ins_grade WHERE year = (SELECT MAX(year) FROM ins_grade WHERE year <= ?) ORDER BY kind, salary").bind(+mo.slice(0, 4)).all()).results) (IG[x.kind] = IG[x.kind] || []).push(x); } catch (e) {}
     const look = (k, s0, col) => { const T = IG[k] || []; if (!T.length || !s0) return null; const h = T.find((x) => x.salary > 0 && x.salary >= s0) || T[T.length - 1]; return { salary: h.salary, amt: h[col || "emp_amt"] }; };
     /* 加快（陳軒朋 12/11「跑好久」）：薪資結構、核算名冊、人員資料一次載入，不逐人查；每批內的人同時算；前端再同時跑幾批 */
-    const psM = new Map(), gM = new Map(), piM = new Map();
+    const psM = new Map(), gM = new Map(), piM = new Map(), ppM = new Map();
+    /* 薪資檔（pay_profile）記日薪、薪資結構沒有這個人時，也照「日薪 × 出勤天數」算（陳軒朋 12/11「算」：鄧厚琛 t617 日薪 2,200） */
+    for (const x of (await DB.prepare("SELECT emp_no, daily FROM pay_profile WHERE pay_type = '日薪' AND daily > 0").all().catch(() => ({ results: [] }))).results) ppM.set(String(x.emp_no || "").toUpperCase(), +x.daily);
     for (const x of (await DB.prepare("SELECT name, period, dept, title, base, daily, total, grade, bank, branch, account FROM pay_struct ORDER BY period DESC").all().catch(() => ({ results: [] }))).results) if (!psM.has(x.name)) psM.set(x.name, x);
     for (const x of (await DB.prepare("SELECT name, grade, health_grade, dependents, labor_x, health_x, health_fix, pension_self FROM pay_calc_member WHERE grade IS NOT NULL ORDER BY period DESC").all().catch(() => ({ results: [] }))).results) if (!gM.has(x.name)) gM.set(x.name, x);
     for (const x of (await DB.prepare("SELECT emp_id, labor_ins, health_ins, site, title FROM profiles").all().catch(() => ({ results: [] }))).results) piM.set(x.emp_id, x);
@@ -11454,8 +11476,9 @@ async function adminRoutes(req, env, url, p, M, DB, b) {
       const ps = psM.get(nm) || null, g = gM.get(nm) || null, pi = piM.get(e.id) || null;
       const days = (u.worked || 0) + (u.paidLeaveDays || 0) + (u.halfDays || 0) / 2;
       let gross = null, how = "", month = pt && !pt.none ? pt.month : null, src = pt && !pt.none ? pt.src : "";
-      const dailyOnly = ps && ps.daily > 0 && !(ps.base > 0) && !(ps.total > 0);
-      if (dailyOnly) { gross = Math.round(ps.daily * days); how = "日薪 " + ps.daily + " × " + days + " 天"; month = null; src = "薪資結構 " + ps.period + " 日薪"; }
+      const ppD = !ps && e.emp_no ? ppM.get(String(e.emp_no).toUpperCase()) || 0 : 0;
+      const dailyOnly = !!(ps && ps.daily > 0 && !(ps.base > 0) && !(ps.total > 0)) || ppD > 0, dly = ppD || ps && ps.daily || null;
+      if (dailyOnly) { gross = Math.round(dly * days); how = "日薪 " + dly + " × " + days + " 天"; month = null; src = ppD ? "薪資檔 日薪" : "薪資結構 " + ps.period + " 日薪"; }
       else if (pt && !pt.none) { gross = pt.net; how = pt.guard ? (pt.days < pt.normDays ? pt.base + "÷" + pt.normDays + "×" + pt.days + " 天" : pt.base + "＋" + Math.min(pt.days - pt.normDays, pt.fullDays - pt.normDays) + "×" + pt.ext) : "月薪 " + pt.month + (pt.ded ? " − 扣款 " + pt.ded + "（曠職 " + pt.absAmt + "、事假 " + pt.unpaidAmt + "、病假半薪 " + pt.halfAmt + "、早退 " + pt.earlyAmt + "）" : ""); }
       const psG = ps && ps.grade != null ? +ps.grade : null;
       const grade = g && g.grade || (psG != null ? psG : null) || pi && +pi.labor_ins || null, hgrade = g && g.health_grade || pi && +pi.health_ins || grade;
@@ -11470,7 +11493,7 @@ async function adminRoutes(req, env, url, p, M, DB, b) {
         if (!IG["勞保"]) insNote = "沒有級距表";
       }
       rows.push({ id: e.id, name: e.name, emp_no: e.emp_no || "", cat: u.cat || "", dept: ps && ps.dept || pi && pi.site || ((R.sites || []).find((x) => x.id === e.site_id) || {}).name || "", title: ps && ps.title || pi && pi.title || "",
-        month, daily: ps && ps.daily || null, src, worked: u.worked || 0, leave: u.leave || 0, absent: u.absent || 0, noout: u.noout || 0, early: u.early || 0, ded: pt && !pt.none && !dailyOnly ? pt.ded : 0, gross, how,
+        month, daily: dly, src, worked: u.worked || 0, leave: u.leave || 0, absent: u.absent || 0, noout: u.noout || 0, early: u.early || 0, ded: pt && !pt.none && !dailyOnly ? pt.ded : 0, gross, how,
         grade: grade || 0, labor, health, pension, insNote, net: gross == null ? null : gross - labor - health - pension,
         bank: ps && ps.bank || "", branch: ps && ps.branch || "", account: ps && ps.account || "", flags: Object.keys(u.flags || {}).length, self: !!(pt && pt.self) });
     }
