@@ -7496,7 +7496,12 @@ async function apiRequest(req, env) {
       const d0 = twMs(b.date, "00:00"), pi = await DB.prepare("SELECT ms FROM pings WHERE emp_id = ? AND kind = 'in' AND ms >= ? AND ms < ? ORDER BY ms LIMIT 1").bind(emp.id, d0, d0 + 864e5).first();
       if (b.io === "in" && pi)
         return json({ error: "這天 " + twClock(pi.ms) + " 已經打過上班卡，打了就不能改，不能用補卡改" }, 409);
-      if (b.io === "out" && pi) {
+      /* 12/11 修：要補的下班時間早於當天上班卡＝前一晚夜班的下班，不能拿當晚那班隔天的下班卡來擋（張應德 t619 補 12/5 06:30 被 12/6 06:17 擋） */
+      if (b.io === "out" && pi && twMs(b.date, b.time) < pi.ms) {
+        const po0 = await DB.prepare("SELECT ms FROM pings WHERE emp_id = ? AND kind = 'out' AND ms >= ? AND ms < ? ORDER BY ms LIMIT 1").bind(emp.id, d0, pi.ms).first();
+        if (po0)
+          return json({ error: "這天 " + twClock(po0.ms) + " 已經打過下班卡，打了就不能改，不能用補卡改" }, 409);
+      } else if (b.io === "out" && pi) {
         const po = await DB.prepare("SELECT ms FROM pings WHERE emp_id = ? AND kind = 'out' AND ms > ? AND ms <= ? ORDER BY ms LIMIT 1").bind(emp.id, pi.ms, pi.ms + 20 * 36e5).first();
         if (po)
           return json({ error: "這天 " + twClock(po.ms) + " 已經打過下班卡，打了就不能改，不能用補卡改" }, 409);
@@ -10933,7 +10938,10 @@ async function adminRoutes(req, env, url, p, M, DB, b) {
     if (!e) return json({ error: "找不到這個人" }, 404);
     const d0 = twMs(b.date, "00:00"), pi = await DB.prepare("SELECT ms FROM pings WHERE emp_id = ? AND kind = 'in' AND ms >= ? AND ms < ? ORDER BY ms LIMIT 1").bind(id, d0, d0 + 864e5).first();
     if (io === "in" && pi) return json({ error: e.name + " " + b.date + " " + twClock(pi.ms) + " 已經有上班卡，打了就不能改" }, 409);
-    if (io === "out" && pi) {
+    if (io === "out" && pi && twMs(b.date, b.time) < pi.ms) {
+      const po0 = await DB.prepare("SELECT ms FROM pings WHERE emp_id = ? AND kind = 'out' AND ms >= ? AND ms < ? LIMIT 1").bind(id, d0, pi.ms).first();
+      if (po0) return json({ error: e.name + " " + b.date + " " + twClock(po0.ms) + " 已經有下班卡，打了就不能改" }, 409);
+    } else if (io === "out" && pi) {
       const po = await DB.prepare("SELECT ms FROM pings WHERE emp_id = ? AND kind = 'out' AND ms > ? AND ms <= ? LIMIT 1").bind(id, pi.ms, pi.ms + 20 * 36e5).first();
       if (po) return json({ error: e.name + " " + b.date + " " + twClock(po.ms) + " 已經有下班卡，打了就不能改" }, 409);
     }
