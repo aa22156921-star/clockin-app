@@ -2115,6 +2115,7 @@ var ADMIN_HTML = `<!DOCTYPE html>
         <div class="row"><label>補卡每月幾次<input type="number" id="rgFl" style="width:64px"></label><label>補卡次數從哪天的卡開始算<input type="date" id="rgFf"></label><label title="App 補卡除了最近 7 天，也可以補到這天（陳軒朋 12/10：可以補 1 號開始的）；空白＝只能補最近 7 天">補卡最早可以補到<input type="date" id="rgFb"></label></div>
         <div class="row"><label>打卡後幾秒內不能改成另一種卡<input type="number" id="rgPl" style="width:70px"></label><label>請假（非整天）最小單位<input type="number" step="0.5" id="rgLu" style="width:60px"> 小時（1＝只能請整數小時，0＝不限）</label><label>出勤計算<select id="rgDo"><option value="1">只看出勤天數（有打卡就算一天，不算早退、不對照班表）</option><option value="0">照工時算早退、缺下班卡</option></select></label><label>保全出勤規範<select id="rgGc"><option value="1">檢查：做滿 12 小時、前後合計差 40 分內（±20）才符合，不符合標早退／缺下班卡（天數照算）</option><option value="0">不檢查</option></select></label><label>夜班隔天早上的下班卡<select id="rgNt"><option value="1">算前一晚那一班（不另外算一天、不判早退）</option><option value="0">照日期算（當天有紀錄就算一天）</option></select></label><label>特休代金（保全）：月薪<input type="number" id="rgAc" style="width:80px">以下 ÷<input type="number" id="rgAl" style="width:60px">、超過 ÷<input type="number" id="rgAh" style="width:60px">，再 × 一天<input type="number" id="rgAd" style="width:50px">小時</label><label>特休代金（物業、其他）：月薪 ÷<input type="number" id="rgAp" style="width:50px">（0＝當月日曆天，大月 31、小月 30）</label><label>物業出勤規範<select id="rgPc"><option value="1">檢查：做滿 9 小時、前後合計差 30 分內（±15）才符合，不符合標早退／缺下班卡（只標出來）</option><option value="0">不檢查</option></select></label><label title="陳軒朋 12/10：目前內勤只有這幾位，其餘是長官、部門幹部（幹部規則未定）">內勤是哪幾位（員編，逗號分隔）<input id="rgOn" style="width:220px"></label><label title="陳軒朋 12/10「物業編號 保全編號 不再搞錯」：員編 cc／x、t、w 的人，只有職稱符合這些、部門寫（幹部）或後台加入的才算幹部；案場的經理、副理、主任、社區經理照員編算物業／保全">有員編開頭的人，哪些職稱才算幹部<input id="rgCt" style="width:320px"></label><label title="陳軒朋 12/10「只是我個人了解 現場合理乎」「不用告知所有人」：內勤早退與「如果照分鐘扣」只有這幾位在 App 看得到，後台照常">App 上誰看得到內勤早退／照分鐘扣試算（員編）<input id="rgOs" style="width:120px"></label><label>內勤出勤規範<select id="rgOc"><option value="1">檢查：照工時規則內勤的小時與緩衝，不符合標早退（只標出來，下班後當天就看得到）</option><option value="0">不檢查</option></select></label></div>
         <div class="row"><label style="flex:1">只收「有人找我」的通知（員編，逗號分開；系統提醒如綁定錯誤、人員資料、自動出編不顯示）<input id="rgNq" style="width:100%"></label></div>
+        <div class="row"><label style="flex:1">不列入案場 KPI 的案場（案場名稱=從哪天起，逗號分開；例：王者鄉=2026-12-11。查詢的期間有到那天以後，整段期間都不算這個案場）<input id="rgKs" style="width:100%"></label></div>
         <div class="row"><label style="flex:1">幹部判定：職稱含<input id="rgSt" style="width:100%"></label></div>
         <div class="row"><label style="flex:1">幹部判定：部門含<input id="rgSd" style="width:100%"></label></div>
         <div class="row" style="align-items:flex-start"><label style="flex:1">員編規則（一行一條：字首=職稱關鍵字，由上往下比對）<textarea id="rgNr" rows="6" style="width:100%"></textarea></label></div>
@@ -4013,7 +4014,7 @@ var ADMIN_HTML = `<!DOCTYPE html>
     this.value = '';
   };
   /* 工時規則編輯（陳軒朋 12/08：規則寫在後台，可以修改編輯） */
-  var RGF = [['rgWm', 'warnMin', 1], ['rgWt', 'warnTimes', 1], ['rgRf', 'ruleFrom'], ['rgFl', 'fixLimit', 1], ['rgFf', 'fixFrom'], ['rgFb', 'fixBack'], ['rgPl', 'punchLockSec', 1], ['rgLu', 'leaveUnitH', 1], ['rgDo', 'daysOnly', 1], ['rgGc', 'guardCheck', 1], ['rgNt', 'nightTail', 1], ['rgAc', 'alcCut', 1], ['rgAl', 'alcLow', 1], ['rgAh', 'alcHigh', 1], ['rgAd', 'alcDayH', 1], ['rgAp', 'alcPropDiv', 1], ['rgPc', 'propCheck', 1], ['rgOc', 'officeCheck', 1], ['rgOn', 'officeNos'], ['rgOs', 'officeShow'], ['rgCt', 'cadreTitles'], ['rgNq', 'ntcQuiet'], ['rgSt', 'supTitles'], ['rgSd', 'supDepts'], ['rgNr', 'noRules']];
+  var RGF = [['rgWm', 'warnMin', 1], ['rgWt', 'warnTimes', 1], ['rgRf', 'ruleFrom'], ['rgFl', 'fixLimit', 1], ['rgFf', 'fixFrom'], ['rgFb', 'fixBack'], ['rgPl', 'punchLockSec', 1], ['rgLu', 'leaveUnitH', 1], ['rgDo', 'daysOnly', 1], ['rgGc', 'guardCheck', 1], ['rgNt', 'nightTail', 1], ['rgAc', 'alcCut', 1], ['rgAl', 'alcLow', 1], ['rgAh', 'alcHigh', 1], ['rgAd', 'alcDayH', 1], ['rgAp', 'alcPropDiv', 1], ['rgPc', 'propCheck', 1], ['rgOc', 'officeCheck', 1], ['rgOn', 'officeNos'], ['rgOs', 'officeShow'], ['rgCt', 'cadreTitles'], ['rgNq', 'ntcQuiet'], ['rgKs', 'kpiSkip'], ['rgSt', 'supTitles'], ['rgSd', 'supDepts'], ['rgNr', 'noRules']];
   function rgFill(c) { RGF.forEach(function (f) { $(f[0]).value = c[f[1]] == null ? '' : c[f[1]]; }); }
   function rgLoad() { api('/rules-cfg').then(function (d) { RG_DEF = d.def; rgFill(d.cfg); }).catch(err('rgMsg')); }
   var RG_DEF = null;
@@ -6814,7 +6815,7 @@ async function lawCheck(env, month) {
 __name(lawCheck, "lawCheck");
 var RULE_FROM = "2026-12-07", WARN_MIN = 15, WARN_TIMES = 3, PUNCH_LOCK_SEC = 20;
 /* 其他規則（陳軒朋 12/08「所有規則後台可編輯」）：settings.rules_cfg，後台「出勤月結 → 其他規則（可編輯）」改；每次請求讀一次（60 秒快取） */
-var RULES_DEF = { ntcQuiet: "Q103", leaveUnitH: 1, daysOnly: 1, nightTail: 0, alcCut: 38200, alcLow: 240, alcHigh: 288, alcDayH: 10, alcPropDiv: 0, guardCheck: 1, propCheck: 1, officeCheck: 1, officeNos: "Q052,Q094,Q109,Q103", officeShow: "Q103", cadreTitles: "督導|襄理|協理|處長|副總|總經理|營運長|技術長|管理長|董事長", ruleFrom: "2026-12-07", warnMin: 15, warnTimes: 3, fixLimit: 3, fixFrom: "2026-12-08", fixBack: "2026-12-01", punchLockSec: 20, supTitles: "副總|經理|協理|襄理|督導|副理|幹部|主任|主管|處長|總經理|營運長|技術長|管理長", supDepts: "幹部|內勤|後勤|總管理處|財務|稽核|行政|人資|董事長", noRules: "ccx=秘書|財秘|行秘\ncct=總幹事|社區經理\nw=機動\nt=夜班|安管\nq=總公司|內勤|協理|幹部|經理|副理|襄理|行政|督導|會計|人資|助理|專員|主任|處長|副總|課長|組長|主管\nx=日班|保全|管理員|特勤|警衛|門禁" };
+var RULES_DEF = { kpiSkip: "", ntcQuiet: "Q103", leaveUnitH: 1, daysOnly: 1, nightTail: 0, alcCut: 38200, alcLow: 240, alcHigh: 288, alcDayH: 10, alcPropDiv: 0, guardCheck: 1, propCheck: 1, officeCheck: 1, officeNos: "Q052,Q094,Q109,Q103", officeShow: "Q103", cadreTitles: "督導|襄理|協理|處長|副總|總經理|營運長|技術長|管理長|董事長", ruleFrom: "2026-12-07", warnMin: 15, warnTimes: 3, fixLimit: 3, fixFrom: "2026-12-08", fixBack: "2026-12-01", punchLockSec: 20, supTitles: "副總|經理|協理|襄理|督導|副理|幹部|主任|主管|處長|總經理|營運長|技術長|管理長", supDepts: "幹部|內勤|後勤|總管理處|財務|稽核|行政|人資|董事長", noRules: "ccx=秘書|財秘|行秘\ncct=總幹事|社區經理\nw=機動\nt=夜班|安管\nq=總公司|內勤|協理|幹部|經理|副理|襄理|行政|督導|會計|人資|助理|專員|主任|處長|副總|課長|組長|主管\nx=日班|保全|管理員|特勤|警衛|門禁" };
 var rulesCache = { ms: 0, v: null };
 async function loadRules(DB, force) {
   if (!force && rulesCache.v && Date.now() - rulesCache.ms < 6e4) return rulesCache.v;
@@ -8847,6 +8848,9 @@ async function deptKpiData(env, url) {
   groups0.forEach((g) => (g.depts || []).forEach((d) => { if (!deptGroup.has(d)) deptGroup.set(d, sg.length ? sgByPref.get(pref(g.name)) || "未列入部門案場表" : g.name); }));
   /* 同名案場一律合併（陳軒朋 12/07 修正清單 #2）：去掉括號、空白、社區／公寓大廈／管理委員會／大樓等字尾後比對 */
   const nk = (n) => String(n || "").replace(/（[^）]*）|[(][^)]*[)]/g, "").replace(/\s+/g, "").replace(/(公寓大廈|管理委員會|社區|大廈|大樓)$/, "").toLowerCase();
+  /* 不列入案場 KPI 的案場（陳軒朋 12/11「王者鄉不算 KPI，不給部門壓力」，rules_cfg.kpiSkip「案場=起算日」）：查詢期間有到起算日以後，整段都不算（分子、分母都拿掉） */
+  const kSkip = new Map(); String((await loadRules(DB)).kpiSkip || "").split(/[,，\n]+/).forEach((t) => { const m = /^(.+?)(?:[=＝]([0-9]{4}-[0-9]{2}-[0-9]{2}))?$/.exec(t.trim()); if (m && m[1].trim()) kSkip.set(nk(m[1].trim()), m[2] || "0000-00-00"); });
+  const isSkip = (name) => { const f = kSkip.get(nk(name)); return f != null && to >= f; };
   const siteByKey = new Map();
   for (const x of sites) { const k = nk(x.name); if (k && (!siteByKey.has(k) || (sgBy.has(x.id) && !sgBy.has(siteByKey.get(k))))) siteByKey.set(k, x.id); }
   /* 主管欄（#6）：只列現任組織架構表上的人，並帶員編 */
@@ -8870,6 +8874,7 @@ async function deptKpiData(env, url) {
     if (!sid && dx) sid = (dx.site_id && siteName.has(dx.site_id) ? dx.site_id : null) || siteByKey.get(nk(dx.dept_name)) || null;
     const grp = sg.length ? sid ? sgBy.get(sid) || (siteByKey.has(nk(siteName.get(sid))) && sgBy.get(siteByKey.get(nk(siteName.get(sid))))) || "未列入部門案場表" : e.nueip_dept && deptGroup.get(e.nueip_dept) || "未分部" : (sid && siteGroup.get(sid)) || (e.nueip_dept && deptGroup.get(e.nueip_dept)) || "未分部";
     const sk = sid ? nk(siteName.get(sid)) : "";
+    if (sid && isSkip(siteName.get(sid))) continue;
     const key = grp + "|" + (sid ? "s" + sk : "d" + (dx ? dx.dept_id : "-"));
     let r = rows.get(key);
     if (!r) {
@@ -8899,9 +8904,9 @@ async function deptKpiData(env, url) {
   for (const g of sg.length ? sg : []) {
     if (/^總公司/.test(g.name)) continue; /* 總公司是內勤，不算案場 KPI */
     const by = new Map();
-    for (const id of g.sites || []) { const nm = siteName.get(id); if (!nm) continue; const k = nk(nm); if (!by.has(k)) by.set(k, { name: siteName.get(siteByKey.get(k)) || nm, n: 0, days: {} }); }
+    for (const id of g.sites || []) { const nm = siteName.get(id); if (!nm || isSkip(nm)) continue; const k = nk(nm); if (!by.has(k)) by.set(k, { name: siteName.get(siteByKey.get(k)) || nm, n: 0, days: {} }); }
     for (const r of rows.values()) { if (!r.site_id || r.group !== g.name) continue; const o = by.get(nk(siteName.get(r.site_id))); if (!o) continue; o.n += r.n; if (r.pdays) Object.assign(o.days, r.pdays); }
-    const all = [...by.values()], list = all.filter((o) => o.n > 0), empty = all.filter((o) => !o.n).map((o) => o.name), extra = (g.extra || []).filter((n) => !by.has(nk(n)));
+    const all = [...by.values()], list = all.filter((o) => o.n > 0), empty = all.filter((o) => !o.n).map((o) => o.name), extra = (g.extra || []).filter((n) => !by.has(nk(n)) && !isSkip(n));
     const daily2 = {}; dates.forEach((d) => { daily2[d] = list.filter((o) => o.days[d]).length; });
     siteKpi[g.name] = { total: list.length, hit: list.filter((o) => Object.keys(o.days).length).length, missing: list.filter((o) => !Object.keys(o.days).length).map((o) => o.name), empty, notBuilt: extra, daily: daily2 };
   }
