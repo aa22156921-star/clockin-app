@@ -1989,10 +1989,10 @@ var ADMIN_HTML = `<!DOCTYPE html>
     <section class="sec" id="s-pf">
       <div class="card"><div class="row"><button class="primary" id="pfLoad">\u91CD\u65B0\u6574\u7406</button><label><input type="checkbox" id="pfOnlyMiss"> \u53EA\u770B\u9084\u6C92\u586B</label><label><input type="checkbox" id="pfOnlyDiff"> \u53EA\u770B\u8207\u7CFB\u7D71\u4E0D\u7B26</label><input id="pfQ" placeholder="\u641C\u5C0B\u59D3\u540D\u3001\u90E8\u9580\u3001\u6848\u5834"><button id="pfCsv">\u532F\u51FA Excel\uFF08CSV\uFF09</button><select id="pfScope"><option value="active">在職</option><option value="inactive">不在職</option><option value="all">全部</option></select><button id="pfXlsAll">匯出完整資料</button><input id="hdQ" placeholder="人事後台：姓名／員編（空白＝全部）" style="width:190px"><button id="hdXls" title="從人事資料後台（database）下載人員資訊 Excel，照左邊在職／不在職／全部">人事後台人員資訊</button><button id="pfImpBtn">匯入</button><input type="file" id="pfImp" accept=".xlsx,.xls,.csv" style="display:none"><button id="pfZip">\u5168\u90E8\u8CC7\u6599\u8868 PDF\uFF08ZIP\uFF09</button><button id="pfUp" class="primary">\u4E0A\u50B3\u5230 Google \u96F2\u7AEF\u786C\u789F</button><button id="pfGset">\u96F2\u7AEF\u8A2D\u5B9A</button><span class="muted" id="pfMsg"></span></div>
         <p class="muted" style="margin:8px 0 0">\u5DF2\u7D93\u7559\u6A94\u7684\u4EBA\u4E0D\u7528\u518D\u586B\uFF1B\u9084\u6C92\u7559\u6A94\u7684\u4EBA\uFF08\u542B\u820A\u5E33\u865F\u3001\u7BA1\u7406\u54E1\u672C\u4EBA\uFF09\u4E00\u6253\u958B\u5C31\u8981\u5148\u586B\u5B8C\u6574\uFF0C\u6C92\u586B\u5B8C\u4E0D\u80FD\u6253\u5361\u3001\u88DC\u5361\u3001\u8ACB\u5047\u3001\u5916\u51FA\u3001\u5831\u73ED\u3002\u6BCF\u6B21\u586B\u5BEB\u90FD\u7559\u5E95\u3002\u300C\u8207\u7CFB\u7D71\u8CC7\u6599\u6BD4\u5C0D\u300D\u81EA\u52D5\u5C0D\u7167\u4EBA\u4E8B\u540D\u518A\uFF08NUEIP\uFF09\u3001\u85AA\u8CC7\u7D50\u69CB\uFF0F\u85AA\u8CC7\u6A94\u3001\u4ECA\u5E74\u6838\u51C6\u7684\u7279\u4F11\uFF1B\u7279\u4F11\u61C9\u6709\u5929\u6578\u4F9D\u52DE\u57FA\u6CD5\u9031\u5E74\u5236\u3001\u4EE5\u4ECA\u5929\u7684\u5E74\u8CC7\u4F30\u7B97\u3002\u9084\u6C92\u7528\u5B8C\u6574\u8EAB\u5206\u8B49\u5B57\u865F\u9A57\u8B49\u904E\u7684\u4EBA\u6703\u4E00\u4F75\u88DC\u586B\uFF08\u53EA\u5B58\u96DC\u6E4A\uFF0C\u4E0D\u5B58\u865F\u78BC\uFF09\uFF1B\u9A57\u8B49\u904E\u4E4B\u5F8C\u6253\u5361\u4E0D\u7528\u518D\u8F38\u5165\u3002</p></div>
-      <div class="card" id="pcCard">
+      <div class="card" id="cfCard">
         <h2>匯入資料不一樣（兩份並列，人工比對）</h2>
         <p class="muted" style="margin-top:0">匯入不覆寫。跟原本不一樣的欄位列在這裡：選「用目前」「用匯入」，或在框裡自己改好按「存」。處理過的就不再顯示，紀錄留在填寫紀錄。</p>
-        <div class="scroll"><table><thead><tr><th>姓名</th><th>員編</th><th>欄位</th><th>目前資料</th><th>匯入資料</th><th>處理</th></tr></thead><tbody id="pcBody"></tbody></table></div><span class="muted" id="pcMsg"></span>
+        <div class="scroll"><table><thead><tr><th>姓名</th><th>員編</th><th>欄位</th><th>目前資料</th><th>匯入資料</th><th>處理</th></tr></thead><tbody id="cfBody"></tbody></table></div><span class="muted" id="cfMsg"></span>
       </div>
       <div class="card">
         <h2>自動出編人員</h2>
@@ -2378,7 +2378,7 @@ var ADMIN_HTML = `<!DOCTYPE html>
       <div class="card">
         <h2>打卡前確認</h2>
         <p class="muted" style="margin-top:0">開啟後，同仁按「上班」或「下班」會先跳出「確定要打卡嗎？現在幾點幾分」，按確定才打卡，避免按錯。同仁重新打開 App 後生效。</p>
-        <div class="row"><label style="flex-direction:row;align-items:center;gap:4px"><input type="checkbox" id="pcOn"> 上班、下班打卡前要確認</label><span class="muted" id="pcMsg"></span></div>
+        <div class="row"><label style="flex-direction:row;align-items:center;gap:4px"><input type="checkbox" id="pcOn"> 上班、下班打卡前要確認</label><span class="muted" id="pcOnMsg"></span></div>
       </div>
       <div class="card">
         <h2>人員資料表（第一次使用要填）</h2>
@@ -2854,15 +2854,16 @@ var ADMIN_HTML = `<!DOCTYPE html>
   };
   /* 特休統計、特休年度結算拆到自己一頁（陳軒朋 12/11「UI 列項儘可能都獨立」「可以合併就合」） */
   loaders.al = function () { alLoad(); };
-  loaders.pf = function () { if (typeof enLoad === 'function') enLoad(); pcLoad(); $('pfMsg').textContent = '\u8F09\u5165\u4E2D\u2026'; api('/profiles').then(function (d) { PF = d.rows; pfDraw(); }).catch(err('pfMsg')); };
+  loaders.pf = function () { if (typeof enLoad === 'function') enLoad(); cfLoad(); $('pfMsg').textContent = '\u8F09\u5165\u4E2D\u2026'; api('/profiles').then(function (d) { PF = d.rows; pfDraw(); }).catch(err('pfMsg')); };
   $('pfLoad').onclick = loaders.pf; $('pfQ').oninput = pfDraw; $('pfOnlyMiss').onchange = pfDraw; $('pfOnlyDiff').onchange = pfDraw;
-  function pcLoad() { api('/profiles/conflicts').then(function (d) { var tb = $('pcBody'); tb.innerHTML = '';
+  /* 12/11 改名：原本叫 pcLoad／pcBody／pcMsg，跟下面「薪資核算工具」同名（同一層 function 後宣告的蓋掉前面的、getElementById 只拿到第一個同 id），這張卡片一直被填成薪資核算紀錄、看不到不一樣的資料 */
+  function cfLoad() { api('/profiles/conflicts').then(function (d) { var tb = $('cfBody'); tb.innerHTML = '';
       if (!d.rows.length) { var tr0 = el('tr'); var c0 = el('td', '沒有不一樣的資料', 'muted'); c0.colSpan = 6; tr0.appendChild(c0); tb.appendChild(tr0); }
       d.rows.forEach(function (r) { var tr = el('tr'); [r.name, r.emp_no || '', r.field, r.cur, r.imp].forEach(function (x) { tr.appendChild(el('td', x)); });
-        var td = el('td'), go = function (pick, v) { api('/profiles/conflicts/resolve', { id: r.id, pick: pick, value: v }).then(function (x) { msg('pcMsg', r.name + ' ' + r.field + '：' + x.value, 'ok'); pcLoad(); }).catch(err('pcMsg')); };
+        var td = el('td'), go = function (pick, v) { api('/profiles/conflicts/resolve', { id: r.id, pick: pick, value: v }).then(function (x) { msg('cfMsg', r.name + ' ' + r.field + '：' + x.value, 'ok'); cfLoad(); }).catch(err('cfMsg')); };
         var b1 = el('button', '用目前', 'sm'), b2 = el('button', '用匯入', 'sm'), ip = el('input'), b3 = el('button', '存', 'sm'); ip.value = r.cur; ip.size = 14;
         b1.onclick = function () { go('cur'); }; b2.onclick = function () { go('imp'); }; b3.onclick = function () { go('edit', ip.value); };
-        [b1, b2, ip, b3].forEach(function (x) { x.style.marginRight = '4px'; td.appendChild(x); }); tr.appendChild(td); tb.appendChild(tr); }); }).catch(err('pcMsg')); }
+        [b1, b2, ip, b3].forEach(function (x) { x.style.marginRight = '4px'; td.appendChild(x); }); tr.appendChild(td); tb.appendChild(tr); }); }).catch(err('cfMsg')); }
   /* 個人完整資料下載（陳軒朋 12/08） */
   var PD_TAB = { employees: '員工', profiles: '人員資料', profile_extra: '自訂欄位', profile_log: '人員資料歷史', profile_conflict: '匯入不一樣', pings: '打卡', reports: '報班', requests: '申請', req_msgs: '申請留言', schedule: '排班', devices: '綁定裝置', comp_leave: '補休', comp_offer: '補休詢問', att_exempt: '免打卡註記', att_review: '出勤審核', ot_decl: '夜間加班', emp_tips: '顯示提醒', emp_msg: '訊息', emp_rule: '人員規則', fix_reset: '補卡重置', al_settle: '特休結算', staff: '人易資料', nueip_diff: '人易比對', hr_line_queue: '人事LINE', audit: '操作紀錄' };
   function pdDump(id, name) { msg('pfMsg', '下載 ' + name + ' 全部資料中…'); Promise.all([loadXLSX(), api('/person-dump?id=' + id)]).then(function (res) { var d = res[1], wb = XLSX.utils.book_new(), used = {}, n = 0;
@@ -4188,7 +4189,7 @@ var ADMIN_HTML = `<!DOCTYPE html>
   $('clAdd').onclick = function () { api('/comp-leave', { name: $('clName').value, days: $('clDays').value === '' ? 0 : +$('clDays').value, hours: $('clHrs').value === '' ? 0 : +$('clHrs').value, cat: $('clCat').value, note: $('clNote').value })
     .then(function (d) { msg('clMsg', d.name + '：' + (d.days > 0 ? '+' : '') + d.days + ' 天，餘額 ' + d.balance + ' 天', 'ok'); $('clDays').value = ''; $('clHrs').value = ''; $('clNote').value = ''; clLoad(); }).catch(err('clMsg')); };
   $('pfcSave').onclick = function () { var x = document.querySelector('input[name=pfMode]:checked'); api('/profile-cfg', { mode: x ? x.value : 'pass', fields: $('pfFields').value.split('\\n') }).then(function (d) { $('pfFields').value = d.cfg.fields.join('\\n'); msg('pfcMsg', '已儲存：' + (d.cfg.mode === 'block' ? '阻擋' : '放行') + (d.cfg.fields.length ? '，自訂欄位 ' + d.cfg.fields.length + ' 個' : ''), 'ok'); }).catch(err('pfcMsg')); };
-  $('pcOn').onchange = function () { var on = $('pcOn').checked; api('/punch-confirm', { on: on }).then(function () { msg('pcMsg', on ? '已開啟：打卡前要確認' : '已關閉：一按就打卡', 'ok'); }).catch(err('pcMsg')); };
+  $('pcOn').onchange = function () { var on = $('pcOn').checked; api('/punch-confirm', { on: on }).then(function () { msg('pcOnMsg', on ? '已開啟：打卡前要確認' : '已關閉：一按就打卡', 'ok'); }).catch(err('pcOnMsg')); };
   /* 員工頁拆開（陳軒朋 12/11「UI 列項儘可能都獨立」）：顯示提醒一頁、補休與免打卡一頁、登入與報班設定一頁（陳軒朋「可以合併就合」）；clLoad 順便填姓名選單（clNames） */
   loaders.tips = function () { tpLoad(); clLoad(); };
   loaders.comp = function () { clLoad(); erLoad(); exLoad(); };
