@@ -1653,7 +1653,7 @@ window.ckTips = function (tips, seen) {
   var q = (tips || []).slice(); if (!q.length) return;
   function next() {
     var t = q.shift(); if (!t) return; var n = document.getElementById('news'); if (!n) return;
-    n.innerHTML = ''; (t.lines || []).forEach(function (s, i) { var d = document.createElement(i ? 'div' : 'b'); d.textContent = (i ? '• ' : '') + s; if (!i) d.style.cssText = 'display:block;font-size:16px;margin-bottom:4px'; else d.style.cssText = 'text-align:left;font-weight:500'; n.appendChild(d); });
+    /* 第一行內文是稱呼（結尾是冒號，例「各位長官、幹部好：」）就照信件排版，不加「•」（陳軒朋 12/11「與文字版排版一致」） */ var plain = /[：:]$/.test(String((t.lines || [])[1] || '')); n.innerHTML = ''; (t.lines || []).forEach(function (s, i) { var d = document.createElement(i ? 'div' : 'b'); d.textContent = (i && !plain ? '• ' : '') + s; if (!i) d.style.cssText = 'display:block;font-size:16px;margin-bottom:4px'; else d.style.cssText = 'text-align:left;font-weight:500'; n.appendChild(d); });
     var fb = null; if (t.form === 'alcash') { fb = document.createElement('div'); fb.textContent = '填寫'; fb.style.cssText = 'margin:10px auto 2px;padding:9px 0;border-radius:10px;background:#fff;color:#0f766e;font-size:16px;font-weight:700'; n.appendChild(fb); }
     var sm = document.createElement('small'); sm.textContent = fb ? '不需要的話，點旁邊關閉' : '點一下關閉'; n.appendChild(sm);
     n.style.display = ''; n.classList.remove('on'); void n.offsetWidth; n.classList.add('on'); if (seen) seen(t.id);
