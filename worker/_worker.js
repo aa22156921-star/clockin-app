@@ -1694,8 +1694,8 @@ window.alCashOpen = function () {
     else if (kd.value === '補休') ln('你的補休剩餘 ' + (D.comp || 0) + ' 天', 'font-weight:700');
     else ln('其他項目請在備註寫清楚是什麼，公司會人工核對');
     var m = (D.mine || []).filter(function (x) { return x.kind === kd.value; })[0];
-    if (m && m.status === 'approved') { ln('這一項已經通過 ' + (m.ok_days != null ? m.ok_days : m.days) + ' 天' + (m.pay_month ? '，計入 ' + m.pay_month.slice(5) + ' 月份薪資' : ''), 'color:var(--ok,#15803d);font-weight:700'); d.value = m.days; nt.value = m.note || ''; }
-    else if (m) { ln((m.status === 'rejected' ? '這一項上次登記 ' + m.days + ' 天沒有通過，可以重新填' : '這一項你已經登記過 ' + m.days + ' 天（審核中），再送出會改成新的天數'), 'color:var(--warn,#b45309)'); d.value = m.days; nt.value = m.note || ''; } else { d.value = ''; nt.value = ''; }
+    if (m && m.status === 'approved') { ln('這一項已經登記 ' + (m.ok_days != null ? m.ok_days : m.days) + ' 天' + (m.pay_month ? '，列入 ' + (+m.pay_month.slice(5)) + ' 月份薪資（下個月發放）' : ''), 'color:var(--ok,#15803d);font-weight:700'); d.value = m.days; nt.value = m.note || ''; }
+    else if (m) { ln((m.status === 'rejected' ? '這一項公司核定不核發，有疑問請用「問題反映」' : '這一項你已經登記過 ' + m.days + ' 天，再送出會改成新的天數'), 'color:var(--warn,#b45309)'); d.value = m.days; nt.value = m.note || ''; } else { d.value = ''; nt.value = ''; }
   }
   kd.onchange = draw;
   fetch('/api/al-cash', { credentials: 'same-origin', headers: hd }).then(function (r) { return r.json(); }).then(function (x) { D = x && x.ok ? x : null; draw(); }).catch(function () { D = null; draw(); });
@@ -1938,8 +1938,8 @@ var ADMIN_HTML = `<!DOCTYPE html>
     <section class="sec" id="s-req">
       <div class="card">
         <div class="row"><h2 style="margin:0 auto 0 0">代金申請：特休／補休（同仁在 App 填的） <span id="acN" class="muted"></span></h2><button id="acXlsx">下載 Excel</button></div>
-        <p class="muted" style="margin:6px 0 8px;white-space:normal">同仁在 App 主頁按「代金申請」或在提醒上按「填寫」送出的都在這裡。金額試算的算法在「出勤月結 → 其他規則 → 特休代金」可改（保全：月薪 ÷ 240 或 288 × 10 小時；物業：月薪 ÷ 當月日曆天）。只供統計、人工檢視，不自動帶進薪資；匯入前先給上層看過。要關閉登記，到「員工 → 顯示提醒」把那批提醒整批刪掉。</p>
-        <div class="scroll"><table><thead><tr><th>部門</th><th>案場</th><th>姓名</th><th>員編</th><th>類別</th><th>代金天數</th><th>月薪</th><th>一天</th><th>代金金額（試算）</th><th>算法</th><th>到職日</th><th>應有</th><th>已休</th><th>剩餘</th><th>比對</th><th>備註</th><th>填寫時間</th><th>狀態</th><th>通過天數</th><th>計入月份</th><th>代金小計</th><th>審核</th></tr></thead><tbody id="acRows"></tbody></table></div>
+        <p class="muted" style="margin:6px 0 8px;white-space:normal">同仁在 App 主頁按「代金申請」或在提醒上按「填寫」送出的都在這裡。送出就直接核發、列入當月薪資表（下個月發放）；不發的人按「不核發」。金額試算的算法在「出勤月結 → 其他規則 → 特休代金」可改（保全：月薪 ÷ 240 或 288 × 10 小時；物業：月薪 ÷ 當月日曆天）。只供統計、人工檢視，不自動帶進薪資；匯入前先給上層看過。要關閉登記，到「員工 → 顯示提醒」把那批提醒整批刪掉。</p>
+        <div class="scroll"><table><thead><tr><th>部門</th><th>案場</th><th>姓名</th><th>員編</th><th>類別</th><th>代金天數</th><th>月薪</th><th>一天</th><th>代金金額（試算）</th><th>算法</th><th>到職日</th><th>應有</th><th>已休</th><th>剩餘</th><th>比對</th><th>備註</th><th>填寫時間</th><th>狀態</th><th>核發天數</th><th>列入薪資月份</th><th>代金小計</th><th>核發／不核發</th></tr></thead><tbody id="acRows"></tbody></table></div>
       </div>
       <details class="card" id="mfCard"><summary style="font-weight:700;font-size:16px;cursor:pointer">手動補卡（補缺勤）</summary>
         <p class="muted" style="margin:6px 0">找人 → 選日期、上班或下班、時間 → 送出，直接記為已核准，會算進出勤；不算進本人每月 3 次。已經打過的卡不能改。</p>
@@ -2152,7 +2152,7 @@ var ADMIN_HTML = `<!DOCTYPE html>
     <!-- \u7D50\u7B97\u7CFB\u7D71 -->
     <section class="sec" id="s-pay">
       <div class="card"><div class="row"><b style="font-size:16px">薪資總表（出具前檢視）</b><label>月份<input type="month" id="shMonth"></label><button class="primary" id="shRun">全部計算</button><button id="shXls">下載 Excel</button><button id="shPrint">列印（含簽核欄）</button><input id="shQ" placeholder="查詢：案場或姓名" size="14"><label style="flex-direction:row;gap:4px"><input type="checkbox" id="shOnly"> 只看要注意的</label><span class="muted" id="shMsg"></span></div>
-        <div class="row" style="margin-top:6px"><span id="shCash" class="muted">代金申請（特休／補休）：讀取中…</span><button class="sm" id="shCashGo">去審核代金申請</button></div>
+        <div class="row" style="margin-top:6px"><span id="shCash" class="muted">代金申請（特休／補休）：讀取中…</span><button class="sm" id="shCashGo">看代金申請名單</button></div>
         <p class="muted" style="margin:6px 0">步驟：① 下面「薪資級距」確認每人的薪資結構（可修改）→ ② 按「全部計算」→ ③ 列印給幹部主管、總管理處、財務比對簽核 → ④ 確認後交出納。應領＝出勤規則試算（保全照天數、物業／內勤／幹部月薪扣缺曠與事假、日薪的人＝日薪 × 出勤天數），再扣勞保、健保、勞退自提。<b>本表僅依出勤紀錄計算，尚未加減其餘小計（例：加班費、特休代金、借支、法扣、眷屬健保、補發／補扣等）</b>，請在紙本上加減。系統只出表，不會自動發薪。</p>
         <div class="stats" id="shSum"></div>
         <div class="scroll" id="shBox" style="display:none"><table><thead><tr><th>案場</th><th>姓名</th><th>員編</th><th>類別</th><th>月薪／日薪</th><th>出勤</th><th>請假</th><th>缺曠</th><th>扣款</th><th>應領</th><th>代金小計</th><th>投保級距</th><th>勞保</th><th>健保</th><th>勞退自提</th><th>實發</th><th>銀行／分行</th><th>帳號</th><th>說明</th></tr></thead><tbody id="shBody"></tbody></table></div>
@@ -2796,25 +2796,25 @@ var ADMIN_HTML = `<!DOCTYPE html>
   var AC = null;
   function acLoad() {
     api('/al-cash').then(function (d) {
-      AC = d; var tb = $('acRows'); tb.innerHTML = ''; $('acN').textContent = '（共 ' + d.rows.length + ' 筆｜待審 ' + (d.pend || 0) + ' 筆｜已通過 ' + (d.okN || 0) + ' 筆、' + (d.okDays || 0) + ' 天、代金小計 ' + (d.okAmt || 0).toLocaleString() + ' 元）';
-      var ST = { pending: '待審', approved: '已通過', rejected: '不通過' };
+      AC = d; var tb = $('acRows'); tb.innerHTML = ''; $('acN').textContent = '（共 ' + d.rows.length + ' 筆｜核發 ' + (d.okN || 0) + ' 筆、' + (d.okDays || 0) + ' 天、代金小計 ' + (d.okAmt || 0).toLocaleString() + ' 元｜不核發 ' + (d.rejN || 0) + ' 筆）';
+      var ST = { pending: '待處理', approved: '核發', rejected: '不核發' };
       d.rows.forEach(function (x) { var tr = el('tr'); [x.dept, x.site, x.name, x.emp_no, x.kind, x.days, x.month === '' ? '' : (+x.month).toLocaleString(), x.day === '' ? '' : (+x.day).toLocaleString(), x.amt === '' ? '' : (+x.amt).toLocaleString(), x.how, x.hire, x.entitled, x.used, x.remain, x.cmp, x.note, x.at].forEach(function (v, i) { var c = td(tr, v); if (i === 14 && /超過/.test(v)) c.style.color = '#b91c1c'; });
         var sc = td(tr, ST[x.status] || x.status); sc.style.fontWeight = '700'; sc.style.color = x.status === 'approved' ? '#15803d' : x.status === 'rejected' ? '#b91c1c' : '#b45309'; if (x.decided) sc.title = x.decided;
         td(tr, x.ok_days == null ? '' : x.ok_days); td(tr, x.pay_month || ''); td(tr, x.ok_amt == null ? (x.status === 'approved' ? '人工核算' : '') : (+x.ok_amt).toLocaleString());
         var box = el('span'), go = function (body) { body.emp_id = x.emp_id; body.kind = x.kind; api('/al-cash/decide', body).then(acLoad).catch(function (e) { alert(e.message); }); };
-        if (x.status !== 'approved') { var ok = el('button', '通過', 'sm'); ok.onclick = function () { var dy = prompt(x.name + '｜' + x.kind + '代金\\n申請 ' + x.days + ' 天' + (x.cmp ? '（' + x.cmp + '）' : '') + '\\n\\n通過幾天？（可以改）', x.days); if (dy == null) return; var mo = prompt('計入哪個月的薪資？（YYYY-MM）', d.month); if (mo == null) return; go({ act: 'approve', days: dy, month: mo.trim() }); }; box.appendChild(ok); box.appendChild(document.createTextNode(' ')); }
-        if (x.status === 'pending') { var no = el('button', '不通過', 'sm'); no.onclick = function () { if (confirm(x.name + '｜' + x.kind + ' ' + x.days + ' 天：確定不通過？')) go({ act: 'reject' }); }; box.appendChild(no); }
-        if (x.status !== 'pending') { var rs = el('button', '改回待審', 'sm'); rs.onclick = function () { if (confirm(x.name + '｜' + x.kind + '：改回待審？（代金小計會先拿掉）')) go({ act: 'reset' }); }; box.appendChild(rs); }
+        var ask = function () { var dy = prompt(x.name + '｜' + x.kind + '代金\\n申請 ' + x.days + ' 天' + (x.cmp ? '（' + x.cmp + '）' : '') + '\\n\\n核發幾天？（可以改）', x.ok_days != null ? x.ok_days : x.days); if (dy == null) return; var mo = prompt('列入哪個月的薪資表？（YYYY-MM；當月薪資表下個月發放）', x.pay_month || d.month); if (mo == null) return; go({ act: 'approve', days: dy, month: mo.trim() }); };
+        if (x.status === 'approved') { var no = el('button', '不核發', 'sm'); no.onclick = function () { if (confirm(x.name + '｜' + x.kind + ' ' + x.days + ' 天：確定不核發？（會從代金小計拿掉）')) go({ act: 'reject' }); }; box.appendChild(no); box.appendChild(document.createTextNode(' ')); var ed = el('button', '改天數／月份', 'sm'); ed.onclick = ask; box.appendChild(ed); }
+        else { var ok = el('button', '核發', 'sm'); ok.onclick = ask; box.appendChild(ok); }
         td(tr, box); tb.appendChild(tr); });
       if (!d.rows.length) { var tr = el('tr'), c = td(tr, '還沒有人填'); c.colSpan = 22; c.className = 'muted'; tb.appendChild(tr); }
     }).catch(function () {});
   }
   $('acXlsx').onclick = function () {
     if (!AC) return;
-    var ST = { pending: '待審', approved: '已通過', rejected: '不通過' };
-    var rows = [['部門', '案場', '姓名', '員編', '類別', '申請天數', '月薪', '一天', '代金金額（試算）', '算法', '到職日', '特休應有', '已休', '剩餘', '比對', '備註', '填寫時間', '狀態', '通過天數', '計入月份', '代金小計']];
+    var ST = { pending: '待處理', approved: '核發', rejected: '不核發' };
+    var rows = [['部門', '案場', '姓名', '員編', '類別', '申請天數', '月薪', '一天', '代金金額（試算）', '算法', '到職日', '特休應有', '已休', '剩餘', '比對', '備註', '填寫時間', '狀態', '核發天數', '列入薪資月份', '代金小計']];
     AC.rows.forEach(function (x) { rows.push([x.dept, x.site, x.name, x.emp_no, x.kind, x.days, x.month, x.day, x.amt, x.how, x.hire, x.entitled, x.used, x.remain, x.cmp, x.note, x.at, ST[x.status] || x.status, x.ok_days == null ? '' : x.ok_days, x.pay_month || '', x.ok_amt == null ? '' : x.ok_amt]); });
-    rows.push(['合計', '', AC.rows.length + ' 筆', '', '', AC.total, '', '', AC.amt || 0, '', '', '', '', '', '', '', '', '已通過 ' + (AC.okN || 0) + ' 筆', AC.okDays || 0, '', AC.okAmt || 0]);
+    rows.push(['合計', '', AC.rows.length + ' 筆', '', '', AC.total, '', '', AC.amt || 0, '', '', '', '', '', '', '', '', '核發 ' + (AC.okN || 0) + ' 筆', AC.okDays || 0, '', AC.okAmt || 0]);
     loadXLSX().then(function () { var ws = XLSX.utils.aoa_to_sheet(rows), wb = XLSX.utils.book_new(); XLSX.utils.book_append_sheet(wb, ws, '代金申請'); XLSX.writeFile(wb, '代金申請_' + today() + '.xlsx'); });
   };
   loaders.pf = function () { alLoad(); if (typeof enLoad === 'function') enLoad(); pcLoad(); $('pfMsg').textContent = '\u8F09\u5165\u4E2D\u2026'; api('/profiles').then(function (d) { PF = d.rows; pfDraw(); }).catch(err('pfMsg')); };
@@ -3573,7 +3573,7 @@ var ADMIN_HTML = `<!DOCTYPE html>
     msg('shMsg', '計算中…'); one(0, 0); };
   $('shQ').oninput = shDraw; $('shOnly').onchange = shDraw;
   /* 結算頁上方直接看得到代金申請的狀態（陳軒朋 12/11「結算那邊代金申請試算」）：通過後、計入那個月的才會進「代金小計」 */
-  function shCashLoad() { api('/al-cash').then(function (d) { $('shCash').textContent = '代金申請（特休／補休）：共 ' + d.rows.length + ' 筆，試算 ' + (d.amt || 0).toLocaleString() + ' 元｜待審 ' + (d.pend || 0) + ' 筆｜已通過 ' + (d.okN || 0) + ' 筆、代金小計 ' + (d.okAmt || 0).toLocaleString() + ' 元（通過後按「全部計算」才會列進下面的代金小計）'; $('shCash').style.color = d.pend ? '#b45309' : ''; }).catch(function () { $('shCash').textContent = '代金申請：讀不到'; }); }
+  function shCashLoad() { api('/al-cash').then(function (d) { $('shCash').textContent = '代金申請（特休／補休）：共 ' + d.rows.length + ' 筆，試算 ' + (d.amt || 0).toLocaleString() + ' 元｜核發 ' + (d.okN || 0) + ' 筆、代金小計 ' + (d.okAmt || 0).toLocaleString() + ' 元｜不核發 ' + (d.rejN || 0) + ' 筆（申請後直接核發，列入當月薪資表、下個月發放；不發的人到申請核准頁按「不核發」）'; }).catch(function () { $('shCash').textContent = '代金申請：讀不到'; }); }
   $('shCashGo').onclick = function () { tab('req'); };
   var SH_H = ['案場', '姓名', '員編', '類別', '月薪', '日薪', '出勤天數', '請假', '缺曠', '扣款', '應領', '代金小計', '代金說明', '投保級距', '勞保自付', '健保自付', '勞退自提', '實發', '銀行', '分行', '帳號', '注意事項', '算式'];
   function shAoa() { return shList().map(function (r) { return [r.dept, r.name, r.emp_no, r.cat, r.month, r.daily, r.worked, r.leave || '', r.absent || '', r.ded || '', r.gross, r.cash || '', r.cashNote || '', r.grade || '', r.labor || '', r.health || '', r.pension || '', r.net, r.bank, r.branch, r.account, shWarn(r).join('、'), r.how].map(function (v) { return v == null ? '' : v; }); }); }
@@ -11699,6 +11699,10 @@ async function adminRoutes(req, env, url, p, M, DB, b) {
     const td0 = twDate(Date.now()), rows = [], RCa = await loadRules(DB);
     for (const x of (await DB.prepare("SELECT c.emp_id, c.kind, c.days, c.note, c.ms, c.status, c.ok_days, c.pay_month, c.amt AS ok_amt, c.decided_ms, c.decided_by, e.name, e.emp_no, e.site_id, si.name AS sn, p.site AS ps, p.hire_date AS hd FROM al_cash_k c JOIN employees e ON e.id = c.emp_id LEFT JOIN sites si ON si.id = e.site_id LEFT JOIN profiles p ON p.emp_id = e.id ORDER BY c.ms").all()).results) {
       const eFull = await DB.prepare("SELECT * FROM employees WHERE id = ?").bind(x.emp_id).first(), pay = await alCashAmt(env, eFull || { id: x.emp_id, name: x.name, emp_no: x.emp_no }, x.days, RCa, td0, x.kind);
+      /* 還沒處理的一律直接核發（陳軒朋 12/11「現在都直接通過，列入下月」）：計入填寫當月的薪資表（下個月發放），金額照當時規則算好存起來 */
+      if ((x.status || "pending") === "pending") { const moP = twDate(x.ms).slice(0, 7), payP = await alCashAmt(env, eFull || { id: x.emp_id, name: x.name, emp_no: x.emp_no }, x.days, RCa, moP + "-15", x.kind), amtP = payP.amt === "" || payP.amt == null ? null : Math.round(+payP.amt);
+        await DB.prepare("UPDATE al_cash_k SET status = 'approved', ok_days = ?, pay_month = ?, amt = ?, decided_ms = ?, decided_by = '系統自動' WHERE emp_id = ? AND kind = ? AND status = 'pending'").bind(x.days, moP, amtP, Date.now(), x.emp_id, x.kind).run();
+        x.status = "approved"; x.ok_days = x.days; x.pay_month = moP; x.ok_amt = amtP; x.decided_ms = Date.now(); x.decided_by = "系統自動"; }
       const site = x.sn || x.ps || "", g = SG.find((y) => (y.sites || []).includes(x.site_id) || (site && (y.extra || []).includes(site)));
       /* 跟到職日算出來的特休比對（陳軒朋 12/11「同樣比對他到職日然後計算」）：同「假期餘額」算法；超過剩餘的標出來給人工看，不自動改 */
       let al = null, cmp = "";
@@ -11711,7 +11715,7 @@ async function adminRoutes(req, env, url, p, M, DB, b) {
     const sent = (await DB.prepare("SELECT COUNT(*) AS n, MAX(until) AS until FROM emp_tips WHERE lines LIKE ?").bind("%" + AL_CASH_MARK + "%").first().catch(() => null)) || {};
     const okR = rows.filter((x) => x.status === "approved");
     return json({ rows, total: rows.reduce((a, x) => a + x.days, 0), amt: rows.reduce((a, x) => a + (+x.amt || 0), 0), sent: sent.n || 0, until: sent.until || "", month: td0.slice(0, 7),
-      pend: rows.filter((x) => x.status === "pending").length, okN: okR.length, okDays: okR.reduce((a, x) => a + (+x.ok_days || 0), 0), okAmt: okR.reduce((a, x) => a + (+x.ok_amt || 0), 0) });
+      pend: rows.filter((x) => x.status === "pending").length, rejN: rows.filter((x) => x.status === "rejected").length, okN: okR.length, okDays: okR.reduce((a, x) => a + (+x.ok_days || 0), 0), okAmt: okR.reduce((a, x) => a + (+x.ok_amt || 0), 0) });
   }
   /* 代金審核（陳軒朋 12/11「有申請計入記錄，然後登記並計算，加給小計 代金特休」「同步當月新增計算」）：通過時可改天數、選計入月份（預設當月），
      金額照 alCashAmt 當下算好存起來；薪資總表那個月的「代金小計」就列這筆。不自動發薪、不自動扣特休或補休 */
@@ -12618,8 +12622,12 @@ var worker_default = {
         await env.DB.prepare(AL_CASH_SQL).run();
         /* 已通過的不讓本人改掉（陳軒朋 12/11：申請 → 通過 → 計入當月代金小計）；待審、不通過的可以重填，重填後回到待審 */
         const old = await env.DB.prepare("SELECT status, ok_days FROM al_cash_k WHERE emp_id = ? AND kind = ?").bind(emp.id, kind).first().catch(() => null);
-        if (old && old.status === "approved") return json({ error: "這一項已經通過 " + (old.ok_days != null ? old.ok_days : "") + " 天，要更改請用「問題反映」找管理處" }, 409);
+        /* 12/11 陳軒朋「現在都直接通過，列入下月，按鈕留核發／不核發」：送出就直接核發（系統自動）、計入當月薪資表（下個月發放）；管理員按過核發／不核發的，本人不能再改 */
+        const oldBy = old ? (await env.DB.prepare("SELECT decided_by FROM al_cash_k WHERE emp_id = ? AND kind = ?").bind(emp.id, kind).first().catch(() => null) || {}).decided_by : null;
+        if (old && oldBy && oldBy !== "系統自動") return json({ error: old.status === "approved" ? "這一項公司已經核定 " + (old.ok_days != null ? old.ok_days : "") + " 天，要更改請用「問題反映」找管理處" : "這一項公司已核定不核發，有疑問請用「問題反映」找管理處" }, 409);
         await env.DB.prepare("INSERT INTO al_cash_k (emp_id, kind, days, note, ms) VALUES (?, ?, ?, ?, ?) ON CONFLICT(emp_id, kind) DO UPDATE SET days = excluded.days, note = excluded.note, ms = excluded.ms, status = 'pending', ok_days = NULL, pay_month = NULL, amt = NULL, decided_ms = NULL, decided_by = NULL").bind(emp.id, kind, days, note || null, Date.now()).run();
+        try { const moA = twDate(Date.now()).slice(0, 7), payA = await alCashAmt(env, emp, days, await loadRules(env.DB), moA + "-15", kind), amtA = payA.amt === "" || payA.amt == null ? null : Math.round(+payA.amt);
+          await env.DB.prepare("UPDATE al_cash_k SET status = 'approved', ok_days = ?, pay_month = ?, amt = ?, decided_ms = ?, decided_by = '系統自動' WHERE emp_id = ? AND kind = ?").bind(days, moA, amtA, Date.now(), emp.id, kind).run(); } catch (x) {}
         await audit(env, emp.name, "本人登記" + (kind === "其他" ? "其他代金" : kind + "代金"), days + " 天" + (note ? "｜" + note : ""));
         return json({ ok: true, days, kind });
       }
