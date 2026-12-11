@@ -1874,6 +1874,8 @@ var ADMIN_HTML = `<!DOCTYPE html>
       <button data-t="ins">\u52A0\u9000\u4FDD\u7D00\u9304</button>
       <span class="tabSep"></span>
       <button data-t="att">\u51FA\u52E4\u6708\u7D50</button>
+      <button data-t="rules">規則設定</button>
+      <button data-t="dsum">個人出勤統計</button>
       <button data-t="cash">代金（特休／補休）</button>
       <button data-t="pay">\u85AA\u8CC7\u7D1A\u8DDD</button>
       <button data-t="paycalc">\u7D50\u7B97\u7CFB\u7D71</button>
@@ -2098,7 +2100,7 @@ var ADMIN_HTML = `<!DOCTYPE html>
     <section class="sec" id="s-supot">
       <div class="card">
         <div class="row"><h2 style="margin:0 auto 0 0">加班換補休（幹部夜間加班） <span id="soN" class="muted"></span></h2><button id="soReload">重新整理</button><span class="muted" id="soMsg"></span></div>
-        <p class="muted" style="margin:6px 0 8px;white-space:normal">幹部晚上打卡時在 App 回覆「有加班，要換補休」的都在這裡，待核准的排最上面。時數可以改再按核准，核准後才算進補休額度；換算照「出勤月結 → 工時規則」的加班幾小時換 1 天。只記錄，不自動算進薪資。</p>
+        <p class="muted" style="margin:6px 0 8px;white-space:normal">幹部晚上打卡時在 App 回覆「有加班，要換補休」的都在這裡，待核准的排最上面。時數可以改再按核准，核准後才算進補休額度；換算照「規則設定 → 工時規則」的加班幾小時換 1 天。只記錄，不自動算進薪資。</p>
         <div class="scroll"><table><thead><tr><th>狀態</th><th>日期</th><th>姓名</th><th>員編</th><th>案場</th><th>職稱</th><th>當天上班卡</th><th>晚上打卡</th><th>本人回覆</th><th>時數</th><th>換算補休</th><th>目前補休餘額</th><th>送出時間</th><th>處理</th></tr></thead><tbody id="soBody"></tbody></table></div>
       </div>
     </section>
@@ -2106,7 +2108,7 @@ var ADMIN_HTML = `<!DOCTYPE html>
     <section class="sec" id="s-cash">
       <div class="card">
         <div class="row"><h2 style="margin:0 auto 0 0">代金申請：特休／補休（同仁在 App 填的） <span id="acN" class="muted"></span></h2><button id="acXlsx">下載 Excel</button></div>
-        <p class="muted" style="margin:6px 0 8px;white-space:normal">同仁在 App 主頁按「代金申請」或在提醒上按「填寫」送出的都在這裡。送出就直接核發、列入當月薪資表（下個月發放）；不發的人按「不核發」。金額試算的算法在「出勤月結 → 其他規則 → 特休代金」可改（保全：月薪 ÷ 240 或 288 × 10 小時；物業：月薪 ÷ 當月日曆天）。只供統計、人工檢視，不自動帶進薪資；匯入前先給上層看過。要關閉登記，到「員工 → 顯示提醒」把那批提醒整批刪掉。</p>
+        <p class="muted" style="margin:6px 0 8px;white-space:normal">同仁在 App 主頁按「代金申請」或在提醒上按「填寫」送出的都在這裡。送出就直接核發、列入當月薪資表（下個月發放）；不發的人按「不核發」。金額試算的算法在「規則設定 → 其他規則 → 特休代金」可改（保全：月薪 ÷ 240 或 288 × 10 小時；物業：月薪 ÷ 當月日曆天）。只供統計、人工檢視，不自動帶進薪資；匯入前先給上層看過。要關閉登記，到「人員資料 → 顯示提醒」把那批提醒整批刪掉。</p>
         <div class="scroll"><table><thead><tr><th>部門</th><th>案場</th><th>姓名</th><th>員編</th><th>類別</th><th>代金天數</th><th>月薪</th><th>一天</th><th>代金金額（試算）</th><th>算法</th><th>到職日</th><th>應有</th><th>已休</th><th>剩餘</th><th>比對</th><th>備註</th><th>填寫時間</th><th>狀態</th><th>核發天數</th><th>列入薪資月份</th><th>代金小計</th><th>核發／不核發</th></tr></thead><tbody id="acRows"></tbody></table></div>
       </div>
     </section>
@@ -2131,24 +2133,15 @@ var ADMIN_HTML = `<!DOCTYPE html>
           <div class="row"><label>\u4E0A\u73ED\u5361\u5BEC\u9650\uFF08\u5206\uFF09<input type="number" id="atG" style="width:90px"></label><label>\u5831\u73ED\u671F\u9650\uFF08\u5206\uFF09<input type="number" id="atR" style="width:90px"></label><label>\u5831\u73ED\u5F8C\u6253\u5361\u671F\u9650\uFF08\u5206\uFF09<input type="number" id="atA" style="width:90px"></label><label>\u4E0B\u73ED\u524D\u5831\u73ED\u53EF\u4EE3\u66FF\u4E0B\u73ED\u5361\uFF08\u5206\uFF09<input type="number" id="atO" style="width:90px"></label><label>\u4E0B\u73ED\u904E\u665A\u4E0D\u80FD\u76F4\u63A5\u6253\u5361\uFF08\u5206\uFF09<input type="number" id="atL" style="width:90px"></label><button id="atSaveRule">\u5132\u5B58\u53C3\u6578</button></div>
         </details>
       </div>
-      <details class="card" id="rgCard"><summary style="font-weight:700;font-size:16px;cursor:pointer">其他規則（可編輯）</summary>
-        <p class="muted" style="margin:6px 0">原本寫死在程式裡的規則都在這裡改；改完按儲存，下一次計算就照新規則。工時、補休、夜間加班、報班、加退保、登入、人員資料的規則在各自頁面。</p>
-        <div class="row"><label>遲到／早退：幾分鐘內只提醒<input type="number" id="rgWm" style="width:64px"></label><label>每月前幾次只提醒<input type="number" id="rgWt" style="width:64px"></label><label>從哪天開始算<input type="date" id="rgRf"></label></div>
-        <div class="row"><label>補卡每月幾次<input type="number" id="rgFl" style="width:64px"></label><label>補卡次數從哪天的卡開始算<input type="date" id="rgFf"></label><label title="App 補卡除了最近 7 天，也可以補到這天（陳軒朋 12/10：可以補 1 號開始的）；空白＝只能補最近 7 天">補卡最早可以補到<input type="date" id="rgFb"></label></div>
-        <div class="row"><label>打卡後幾秒內不能改成另一種卡<input type="number" id="rgPl" style="width:70px"></label><label>請假（非整天）最小單位<input type="number" step="0.5" id="rgLu" style="width:60px"> 小時（1＝只能請整數小時，0＝不限）</label><label>出勤計算<select id="rgDo"><option value="1">只看出勤天數（有打卡就算一天，不算早退、不對照班表）</option><option value="0">照工時算早退、缺下班卡</option></select></label><label>保全出勤規範<select id="rgGc"><option value="1">檢查：做滿 12 小時、前後合計差 40 分內（±20）才符合，不符合標早退／缺下班卡（天數照算）</option><option value="0">不檢查</option></select></label><label>夜班隔天早上的下班卡<select id="rgNt"><option value="1">算前一晚那一班（不另外算一天、不判早退）</option><option value="0">照日期算（當天有紀錄就算一天）</option></select></label><label>特休代金（保全）：月薪<input type="number" id="rgAc" style="width:80px">以下 ÷<input type="number" id="rgAl" style="width:60px">、超過 ÷<input type="number" id="rgAh" style="width:60px">，再 × 一天<input type="number" id="rgAd" style="width:50px">小時</label><label>特休代金（物業、其他）：月薪 ÷<input type="number" id="rgAp" style="width:50px">（0＝當月日曆天，大月 31、小月 30）</label><label>物業出勤規範<select id="rgPc"><option value="1">檢查：做滿 9 小時、前後合計差 30 分內（±15）才符合，不符合標早退／缺下班卡（只標出來）</option><option value="0">不檢查</option></select></label><label title="陳軒朋 12/10：目前內勤只有這幾位，其餘是長官、部門幹部（幹部規則未定）">內勤是哪幾位（員編，逗號分隔）<input id="rgOn" style="width:220px"></label><label title="陳軒朋 12/10「物業編號 保全編號 不再搞錯」：員編 cc／x、t、w 的人，只有職稱符合這些、部門寫（幹部）或後台加入的才算幹部；案場的經理、副理、主任、社區經理照員編算物業／保全">有員編開頭的人，哪些職稱才算幹部<input id="rgCt" style="width:320px"></label><label title="陳軒朋 12/10「只是我個人了解 現場合理乎」「不用告知所有人」：內勤早退與「如果照分鐘扣」只有這幾位在 App 看得到，後台照常">App 上誰看得到內勤早退／照分鐘扣試算（員編）<input id="rgOs" style="width:120px"></label><label>內勤出勤規範<select id="rgOc"><option value="1">檢查：照工時規則內勤的小時與緩衝，不符合標早退（只標出來，下班後當天就看得到）</option><option value="0">不檢查</option></select></label></div>
-        <div class="row"><label style="flex:1">只收「有人找我」的通知（員編，逗號分開；系統提醒如綁定錯誤、人員資料、自動出編不顯示）<input id="rgNq" style="width:100%"></label></div>
-        <div class="row"><label style="flex:1">不列入案場 KPI 的案場（案場名稱=從哪天起，逗號分開；例：王者鄉=2026-12-11。查詢的期間有到那天以後，整段期間都不算這個案場）<input id="rgKs" style="width:100%"></label></div>
-        <div class="row"><label style="flex:1">幹部判定：職稱含<input id="rgSt" style="width:100%"></label></div>
-        <div class="row"><label style="flex:1">幹部判定：部門含<input id="rgSd" style="width:100%"></label></div>
-        <div class="row" style="align-items:flex-start"><label style="flex:1">員編規則（一行一條：字首=職稱關鍵字，由上往下比對）<textarea id="rgNr" rows="6" style="width:100%"></textarea></label></div>
-        <p class="muted" style="margin:4px 0">關鍵字用「|」分開。</p>
-        <div class="row"><button class="primary" id="rgSave">儲存</button><button id="rgDef">恢復預設</button><span class="muted" id="rgMsg"></span></div>
-      </details>
-      <details class="card" id="dsCard"><summary style="font-weight:700;font-size:16px;cursor:pointer">個人出勤統計（薪資參考）</summary>
-        <p class="muted" style="margin:6px 0">跟同仁 App「出勤情況」同一個算法：物業、內勤週一到五算應上班，保全有出勤才算；做不滿（每班小時 − 容許分鐘）記早退，平日整天沒打卡記曠職。從工時規則生效日起、算到昨天。試算扣款＝月薪 ÷ 30 × 曠職天數 ＋ 早退按小時，<b>只供人工檢視，不會帶進薪資</b>。</p>
-        <div class="row"><label>月份<input type="month" id="dsMonth"></label><button class="primary" id="dsRun">計算</button><label style="flex-direction:row;gap:4px"><input type="checkbox" id="dsOnly"> 只看有曠職／早退／缺下班卡</label><button id="dsXls">下載 Excel</button><span class="muted" id="dsMsg"></span></div>
-        <div class="scroll"><table><thead><tr><th>姓名</th><th>員編</th><th>類別</th><th>案場</th><th>上班天數</th><th>應上班</th><th>正常</th><th>請假</th><th>曠職</th><th>早退（次／分）</th><th>缺下班卡</th><th>月薪</th><th>試算扣款</th><th>明細</th></tr></thead><tbody id="dsBody"></tbody></table></div>
-      </details>
+      <div class="card"><h2>\u6BCF\u4EBA\u5C0F\u8A08</h2><div class="scroll"><table><thead><tr><th>\u59D3\u540D</th><th>\u54E1\u7DE8</th><th>\u5224\u5B9A\u4F9D\u64DA</th><th>\u6708\u85AA\uFF08\u63DB\u7B97\u4F86\u6E90\uFF09</th><th>\u61C9\u4E0A\u73ED</th><th>\u6B63\u5E38</th><th>\u9072\u5230</th><th>\u65E9\u9000</th><th>\u66E0\u8077</th><th>\u7F3A\u4E0B\u73ED\u5361</th><th>\u52A0\u73ED\uFF08\u6838\u51C6\uFF09\uFF0F\u52A0\u73ED\u8CBB</th><th>\u8ACB\u5047\u6263\u85AA</th><th>\u5F85\u78BA\u8A8D</th><th>\u5DF2\u78BA\u8A8D\u6263\u6B3E</th></tr></thead><tbody id="atPeople"></tbody></table></div></div>
+      <div class="card" id="atNsCard" style="display:none"><h2>\u9019\u500B\u6708\u6C92\u6709\u6392\u73ED\u7684\u4FDD\u5168\u3001\u7269\u696D <span id="atNsN" class="muted"></span></h2>
+        <p class="muted" style="margin-top:0">\u73ED\u8868\u4E0A\u7DDA\u5F8C\uFF0C\u4FDD\u5168\u3001\u7269\u696D\u6574\u500B\u6708\u90FD\u6C92\u6392\u73ED\u5C31\u8996\u70BA\u4E0D\u5728\u8077\u3002\u78BA\u8A8D\u5F8C\u6309\u300C\u505C\u7528\u300D\uFF08\u4E0D\u522A\u8CC7\u6599\uFF0C\u53EA\u662F\u4E0D\u80FD\u518D\u6253\u5361\uFF09\u3002</p>
+        <div class="scroll"><table><thead><tr><th>\u59D3\u540D</th><th>\u54E1\u7DE8</th><th>\u8077\u7A31</th><th>\u90E8\u9580</th><th>\u6700\u5F8C\u4E00\u6B21\u5B9A\u4F4D</th><th></th></tr></thead><tbody id="atNs"></tbody></table></div></div>
+      <div class="card"><h2>\u7570\u5E38\u660E\u7D30</h2><div class="scroll"><table><thead><tr><th>\u65E5\u671F</th><th>\u59D3\u540D</th><th>\u4E0A\u73ED\u6642\u9593</th><th>\u4E0A\u73ED\u5361</th><th>\u6700\u65E9\u5831\u73ED</th><th>\u5224\u5B9A</th><th>\u5206\u9418</th><th>\u6A19\u8A18</th><th>\u9810\u4F30\u6263\u6B3E</th><th>\u8655\u7406</th></tr></thead><tbody id="atRows"></tbody></table></div></div>
+    </section>
+
+    <!-- 規則設定（12/12 從出勤月結頁拆出：工時規則、其他規則；原樣搬過來） -->
+    <section class="sec" id="s-rules">
       <details class="card" id="duCard"><summary style="font-weight:700;font-size:16px;cursor:pointer">工時規則（可編輯）</summary>
         <p class="muted" style="margin:6px 0">從上班卡算起要做滿幾小時；差在容許分鐘內不算，做不滿記早退（差幾分記幾分）。不看排班時段、不算遲到。督導、高層、部門架構裡的主管不適用。改完按儲存，今日異常、出勤月結、員工下班卡提示都照新規則算。</p>
         <div class="scroll"><table><thead><tr><th>類別</th><th>啟用</th><th>名稱</th><th>每班小時</th><th>上下班容許（前後各差幾分不算）</th><th>含休息（小時）</th><th>加班幾小時換 1 天補休</th><th>判斷方式</th><th>其他</th></tr></thead><tbody>
@@ -2163,11 +2156,28 @@ var ADMIN_HTML = `<!DOCTYPE html>
         <div class="row" style="margin-top:8px"><label>生效日<input type="date" id="duFrom"></label><label>交班可提早（分）<input type="number" id="duHo" style="width:70px"></label><button class="primary" id="duSave">儲存</button><span class="muted" id="duMsg"></span></div>
         <p class="muted" style="margin:6px 0 0">職稱用「|」分隔，例：保全|安管|機動。<b>加班一律要申請、主管核准才算</b>；沒申請的不算加班，打卡時間多出來的視為個人意願留下（公司沒有核准、也沒有禁止），不自動算加班。</p>
       </details>
-      <div class="card"><h2>\u6BCF\u4EBA\u5C0F\u8A08</h2><div class="scroll"><table><thead><tr><th>\u59D3\u540D</th><th>\u54E1\u7DE8</th><th>\u5224\u5B9A\u4F9D\u64DA</th><th>\u6708\u85AA\uFF08\u63DB\u7B97\u4F86\u6E90\uFF09</th><th>\u61C9\u4E0A\u73ED</th><th>\u6B63\u5E38</th><th>\u9072\u5230</th><th>\u65E9\u9000</th><th>\u66E0\u8077</th><th>\u7F3A\u4E0B\u73ED\u5361</th><th>\u52A0\u73ED\uFF08\u6838\u51C6\uFF09\uFF0F\u52A0\u73ED\u8CBB</th><th>\u8ACB\u5047\u6263\u85AA</th><th>\u5F85\u78BA\u8A8D</th><th>\u5DF2\u78BA\u8A8D\u6263\u6B3E</th></tr></thead><tbody id="atPeople"></tbody></table></div></div>
-      <div class="card" id="atNsCard" style="display:none"><h2>\u9019\u500B\u6708\u6C92\u6709\u6392\u73ED\u7684\u4FDD\u5168\u3001\u7269\u696D <span id="atNsN" class="muted"></span></h2>
-        <p class="muted" style="margin-top:0">\u73ED\u8868\u4E0A\u7DDA\u5F8C\uFF0C\u4FDD\u5168\u3001\u7269\u696D\u6574\u500B\u6708\u90FD\u6C92\u6392\u73ED\u5C31\u8996\u70BA\u4E0D\u5728\u8077\u3002\u78BA\u8A8D\u5F8C\u6309\u300C\u505C\u7528\u300D\uFF08\u4E0D\u522A\u8CC7\u6599\uFF0C\u53EA\u662F\u4E0D\u80FD\u518D\u6253\u5361\uFF09\u3002</p>
-        <div class="scroll"><table><thead><tr><th>\u59D3\u540D</th><th>\u54E1\u7DE8</th><th>\u8077\u7A31</th><th>\u90E8\u9580</th><th>\u6700\u5F8C\u4E00\u6B21\u5B9A\u4F4D</th><th></th></tr></thead><tbody id="atNs"></tbody></table></div></div>
-      <div class="card"><h2>\u7570\u5E38\u660E\u7D30</h2><div class="scroll"><table><thead><tr><th>\u65E5\u671F</th><th>\u59D3\u540D</th><th>\u4E0A\u73ED\u6642\u9593</th><th>\u4E0A\u73ED\u5361</th><th>\u6700\u65E9\u5831\u73ED</th><th>\u5224\u5B9A</th><th>\u5206\u9418</th><th>\u6A19\u8A18</th><th>\u9810\u4F30\u6263\u6B3E</th><th>\u8655\u7406</th></tr></thead><tbody id="atRows"></tbody></table></div></div>
+      <details class="card" id="rgCard"><summary style="font-weight:700;font-size:16px;cursor:pointer">其他規則（可編輯）</summary>
+        <p class="muted" style="margin:6px 0">原本寫死在程式裡的規則都在這裡改；改完按儲存，下一次計算就照新規則。工時、補休、夜間加班、報班、加退保、登入、人員資料的規則在各自頁面。</p>
+        <div class="row"><label>遲到／早退：幾分鐘內只提醒<input type="number" id="rgWm" style="width:64px"></label><label>每月前幾次只提醒<input type="number" id="rgWt" style="width:64px"></label><label>從哪天開始算<input type="date" id="rgRf"></label></div>
+        <div class="row"><label>補卡每月幾次<input type="number" id="rgFl" style="width:64px"></label><label>補卡次數從哪天的卡開始算<input type="date" id="rgFf"></label><label title="App 補卡除了最近 7 天，也可以補到這天（陳軒朋 12/10：可以補 1 號開始的）；空白＝只能補最近 7 天">補卡最早可以補到<input type="date" id="rgFb"></label></div>
+        <div class="row"><label>打卡後幾秒內不能改成另一種卡<input type="number" id="rgPl" style="width:70px"></label><label>請假（非整天）最小單位<input type="number" step="0.5" id="rgLu" style="width:60px"> 小時（1＝只能請整數小時，0＝不限）</label><label>出勤計算<select id="rgDo"><option value="1">只看出勤天數（有打卡就算一天，不算早退、不對照班表）</option><option value="0">照工時算早退、缺下班卡</option></select></label><label>保全出勤規範<select id="rgGc"><option value="1">檢查：做滿 12 小時、前後合計差 40 分內（±20）才符合，不符合標早退／缺下班卡（天數照算）</option><option value="0">不檢查</option></select></label><label>夜班隔天早上的下班卡<select id="rgNt"><option value="1">算前一晚那一班（不另外算一天、不判早退）</option><option value="0">照日期算（當天有紀錄就算一天）</option></select></label><label>特休代金（保全）：月薪<input type="number" id="rgAc" style="width:80px">以下 ÷<input type="number" id="rgAl" style="width:60px">、超過 ÷<input type="number" id="rgAh" style="width:60px">，再 × 一天<input type="number" id="rgAd" style="width:50px">小時</label><label>特休代金（物業、其他）：月薪 ÷<input type="number" id="rgAp" style="width:50px">（0＝當月日曆天，大月 31、小月 30）</label><label>物業出勤規範<select id="rgPc"><option value="1">檢查：做滿 9 小時、前後合計差 30 分內（±15）才符合，不符合標早退／缺下班卡（只標出來）</option><option value="0">不檢查</option></select></label><label title="陳軒朋 12/10：目前內勤只有這幾位，其餘是長官、部門幹部（幹部規則未定）">內勤是哪幾位（員編，逗號分隔）<input id="rgOn" style="width:220px"></label><label title="陳軒朋 12/10「物業編號 保全編號 不再搞錯」：員編 cc／x、t、w 的人，只有職稱符合這些、部門寫（幹部）或後台加入的才算幹部；案場的經理、副理、主任、社區經理照員編算物業／保全">有員編開頭的人，哪些職稱才算幹部<input id="rgCt" style="width:320px"></label><label title="陳軒朋 12/10「只是我個人了解 現場合理乎」「不用告知所有人」：內勤早退與「如果照分鐘扣」只有這幾位在 App 看得到，後台照常">App 上誰看得到內勤早退／照分鐘扣試算（員編）<input id="rgOs" style="width:120px"></label><label>內勤出勤規範<select id="rgOc"><option value="1">檢查：照工時規則內勤的小時與緩衝，不符合標早退（只標出來，下班後當天就看得到）</option><option value="0">不檢查</option></select></label></div>
+        <div class="row"><label style="flex:1">只收「有人找我」的通知（員編，逗號分開；系統提醒如綁定錯誤、人員資料、自動出編不顯示）<input id="rgNq" style="width:100%"></label></div>
+        <div class="row"><label style="flex:1">不列入案場 KPI 的案場（案場名稱=從哪天起，逗號分開；例：王者鄉=2026-12-11。查詢的期間有到那天以後，整段期間都不算這個案場）<input id="rgKs" style="width:100%"></label></div>
+        <div class="row"><label style="flex:1">幹部判定：職稱含<input id="rgSt" style="width:100%"></label></div>
+        <div class="row"><label style="flex:1">幹部判定：部門含<input id="rgSd" style="width:100%"></label></div>
+        <div class="row" style="align-items:flex-start"><label style="flex:1">員編規則（一行一條：字首=職稱關鍵字，由上往下比對）<textarea id="rgNr" rows="6" style="width:100%"></textarea></label></div>
+        <p class="muted" style="margin:4px 0">關鍵字用「|」分開。</p>
+        <div class="row"><button class="primary" id="rgSave">儲存</button><button id="rgDef">恢復預設</button><span class="muted" id="rgMsg"></span></div>
+      </details>
+    </section>
+
+    <!-- 個人出勤統計（12/12 從出勤月結頁拆出；原樣搬過來） -->
+    <section class="sec" id="s-dsum">
+      <details class="card" id="dsCard"><summary style="font-weight:700;font-size:16px;cursor:pointer">個人出勤統計（薪資參考）</summary>
+        <p class="muted" style="margin:6px 0">跟同仁 App「出勤情況」同一個算法：物業、內勤週一到五算應上班，保全有出勤才算；做不滿（每班小時 − 容許分鐘）記早退，平日整天沒打卡記曠職。從工時規則生效日起、算到昨天。試算扣款＝月薪 ÷ 30 × 曠職天數 ＋ 早退按小時，<b>只供人工檢視，不會帶進薪資</b>。</p>
+        <div class="row"><label>月份<input type="month" id="dsMonth"></label><button class="primary" id="dsRun">計算</button><label style="flex-direction:row;gap:4px"><input type="checkbox" id="dsOnly"> 只看有曠職／早退／缺下班卡</label><button id="dsXls">下載 Excel</button><span class="muted" id="dsMsg"></span></div>
+        <div class="scroll"><table><thead><tr><th>姓名</th><th>員編</th><th>類別</th><th>案場</th><th>上班天數</th><th>應上班</th><th>正常</th><th>請假</th><th>曠職</th><th>早退（次／分）</th><th>缺下班卡</th><th>月薪</th><th>試算扣款</th><th>明細</th></tr></thead><tbody id="dsBody"></tbody></table></div>
+      </details>
     </section>
 
     <!-- \u7D50\u7B97\u7CFB\u7D71 -->
@@ -2313,7 +2323,7 @@ var ADMIN_HTML = `<!DOCTYPE html>
     <section class="sec" id="s-comp">
       <div class="card">
         <h2>補休（可編輯天數）</h2>
-        <p class="muted" style="margin-top:0">直接填天數（扣掉填負數，例 -1），或填加班時數＋類別自動換算：照「出勤月結 → 工時規則」的「加班幾小時換 1 天補休」：現場保全 10 小時；非保全（物業、幹部、內勤）都照物業 8 小時。類別選「自動」會看職稱判斷。每筆都留紀錄，只記錄，不自動算進薪資。</p>
+        <p class="muted" style="margin-top:0">直接填天數（扣掉填負數，例 -1），或填加班時數＋類別自動換算：照「規則設定 → 工時規則」的「加班幾小時換 1 天補休」：現場保全 10 小時；非保全（物業、幹部、內勤）都照物業 8 小時。類別選「自動」會看職稱判斷。每筆都留紀錄，只記錄，不自動算進薪資。</p>
         <div class="row"><label>姓名或員編<input id="clName" list="clNames" size="10"></label><datalist id="clNames"></datalist>
           <label>天數<input type="number" step="0.5" id="clDays" style="width:70px"></label>
           <span class="muted">或</span><label>加班時數<input type="number" step="0.5" id="clHrs" style="width:70px"></label>
@@ -2590,7 +2600,7 @@ var ADMIN_HTML = `<!DOCTYPE html>
     Array.prototype.forEach.call($('tabs').children, function (b) { if (b.dataset.t) b.className = b.dataset.t === t ? 'on' : ''; });
     if (tabGroupOf[t] != null) showGroup(tabGroupOf[t]);
     var sec = t === 'paycalc' ? 'pay' : t;
-    ['today', 'dk', 'msg', 'req', 'report', 'sched', 'emp', 'staff', 'pf', 'lab', 'law', 'hr', 'shift', 'site', 'ping', 'app', 'audit', 'pay', 'att', 'ins', 'cash', 'supot', 'tips', 'comp', 'bind', 'al'].forEach(function (s) { $('s-' + s).style.display = s === sec ? 'block' : 'none'; });
+    ['today', 'dk', 'msg', 'req', 'report', 'sched', 'emp', 'staff', 'pf', 'lab', 'law', 'hr', 'shift', 'site', 'ping', 'app', 'audit', 'pay', 'att', 'ins', 'cash', 'supot', 'tips', 'comp', 'bind', 'al', 'rules', 'dsum'].forEach(function (s) { $('s-' + s).style.display = s === sec ? 'block' : 'none'; });
     if (loaders[t]) loaders[t]();
   }
   Array.prototype.forEach.call($('tabs').children, function (b) { if (b.dataset.t) b.onclick = function () { tab(b.dataset.t); }; });
@@ -3273,7 +3283,9 @@ var ADMIN_HTML = `<!DOCTYPE html>
       msg('atMsg', d.from ? '\u8A08\u7B97\u5340\u9593 ' + d.from + '\uFF5E' + d.to + '\uFF08\u5230\u6628\u5929\uFF09\uFF1A' + d.people.length + ' \u4EBA\uFF0C\u7570\u5E38 ' + d.rows.length + ' \u7B46\uFF0C\u5F85\u78BA\u8A8D ' + pend + ' \u7B46\u3002' : '\u9019\u500B\u6708\u9084\u6C92\u958B\u59CB', '');
     }).catch(err('atMsg'));
   }
-  loaders.att = function () { duLoad(); atLoad(); }; $('atLoad').onclick = atLoad; $('atOnlyPend').onchange = atDraw;
+  /* 12/12 工時規則、其他規則拆到「規則設定」分頁，個人出勤統計自己一頁（陳軒朋看過名單回「對」）；月結頁只載入月結 */
+  loaders.rules = function () { duLoad(); };
+  loaders.att = function () { atLoad(); }; $('atLoad').onclick = atLoad; $('atOnlyPend').onchange = atDraw;
   $('atSaveRule').onclick = function () { api('/att-rule', { grace: +$('atG').value, report: +$('atR').value, after: +$('atA').value, outRep: +$('atO').value, lateOut: +$('atL').value }).then(atLoad).catch(err('atMsg')); };
   $('atPay').onclick = function () {
     var b = this; if (b.textContent.indexOf('\u78BA\u5B9A') < 0) { b.textContent = '\u78BA\u5B9A\u5BEB\u5165\uFF1F\uFF08\u53EA\u5BEB\u5DF2\u78BA\u8A8D\u7684\uFF09'; return; }
