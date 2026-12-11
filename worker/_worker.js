@@ -1868,6 +1868,7 @@ var ADMIN_HTML = `<!DOCTYPE html>
       <button data-t="comp">補休與免打卡</button>
       <button data-t="bind">登入與報班設定</button>
       <button data-t="pf">\u4EBA\u54E1\u8CC7\u6599</button>
+      <button data-t="al">特休</button>
       <button data-t="staff">\u4EBA\u4E8B\u540D\u518A</button>
       <button data-t="hr">\u4EBA\u4E8B\u5EFA\u6A94</button>
       <button data-t="ins">\u52A0\u9000\u4FDD\u7D00\u9304</button>
@@ -1999,19 +2000,6 @@ var ADMIN_HTML = `<!DOCTYPE html>
         <div class="row"><button class="primary" id="enLoad">所有出編人員</button><button id="enXls">下載 Excel</button><span class="muted">加欄位：</span><label style="flex-direction:row;gap:4px"><input type="checkbox" class="enCol" value="phone"> 手機</label><label style="flex-direction:row;gap:4px"><input type="checkbox" class="enCol" value="address"> 地址</label><label style="flex-direction:row;gap:4px"><input type="checkbox" class="enCol" value="email"> Email</label><label style="flex-direction:row;gap:4px"><input type="checkbox" class="enCol" value="hire"> 到職日</label><span class="muted" id="enMsg"></span></div>
         <div class="scroll" style="margin-top:6px"><table><thead><tr><th>部門</th><th>職稱</th><th>案場</th><th>姓名</th><th>員編</th><th>出編時間</th><th>方式</th><th>人易</th><th>狀態</th></tr></thead><tbody id="enBody"></tbody></table></div>
       </div>
-      <div class="card" id="alqCard">
-        <h2 style="margin-top:0">特休統計（查詢）</h2>
-        <div class="row"><label style="flex:1;min-width:200px">姓名或員編<input id="alqQ" type="search" placeholder="例：陳軒朋、Q103"></label><button class="primary" id="alqGo">查詢</button><span class="muted" id="alqMsg"></span></div>
-        <div class="scroll" style="margin-top:8px"><table><thead><tr><th>姓名</th><th>剩餘</th><th>已休</th><th>應有</th><th>特休年度</th><th>到職日</th><th>資料來源</th></tr></thead><tbody id="alqRows"></tbody></table></div>
-        <p class="muted" style="margin:6px 0 0;font-size:12px;white-space:normal">與員工 App「假期餘額」同一套算法：有到職日的依勞基法§38 計算（應有＋上年度遞延－已休），沒有的用人易匯入的特休餘額。單位：天。</p>
-      </div>
-      <div class="card">
-        <div class="row"><h2 style="margin:0 auto 0 0">\u7279\u4F11\u5E74\u5EA6\u7D50\u7B97\uFF08\u905E\u5EF6\uFF0F\u6298\u767C\u4EE3\u91D1\uFF09 <span id="alN" class="muted"></span></h2><button id="alXlsx">\u7D50\u7B97\u7D00\u9304\u532F\u51FA Excel</button></div>
-        <p class="muted" style="margin:6px 0 8px">\u4F9D\u52DE\u57FA\u6CD5\xA738 \u9031\u5E74\u5236\uFF08\u6EFF\u534A\u5E74 3 \u5929\u3001\u6EFF 1 \u5E74 7 \u5929\u30012 \u5E74 10 \u5929\u30013 \u5E74 14 \u5929\u30015 \u5E74 15 \u5929\u300110 \u5E74\u8D77\u6BCF\u5E74\u52A0 1 \u5929\uFF0C\u6700\u591A 30 \u5929\uFF09\u3002\u7279\u4F11\u5E74\u5EA6\u7D50\u675F\u9084\u6C92\u4F11\u5B8C\u7684\u6703\u5217\u5728\u9019\u88E1\uFF1A\u300C\u905E\u5EF6\u300D\u4F75\u5165\u4E0B\u4E00\u5E74\u5EA6\uFF1B\u905E\u5EF6\u904E\u7684\u5E74\u5EA6\u518D\u6C92\u4F11\u5B8C\u53EA\u80FD\u300C\u6298\u767C\u4EE3\u91D1\u300D\u3002\u7D50\u7B97\u5F8C\u6C38\u4E45\u7559\u5B58\uFF0C\u4E0D\u80FD\u522A\u9664\u3002</p>
-        <div class="scroll"><table><thead><tr><th>\u59D3\u540D</th><th>\u54E1\u7DE8</th><th>\u5230\u8077\u65E5</th><th>\u7279\u4F11\u5E74\u5EA6</th><th>\u61C9\u6709</th><th>\u5DF2\u4F11</th><th>\u672A\u4F11</th><th>\u8655\u7406</th></tr></thead><tbody id="alDue"></tbody></table></div>
-        <details style="margin-top:10px"><summary>\u7D50\u7B97\u7D00\u9304 <span id="alDoneN" class="muted"></span></summary>
-          <div class="scroll"><table><thead><tr><th>\u7D50\u7B97\u6642\u9593</th><th>\u59D3\u540D</th><th>\u54E1\u7DE8</th><th>\u7279\u4F11\u5E74\u5EA6</th><th>\u61C9\u6709</th><th>\u5DF2\u4F11</th><th>\u672A\u4F11</th><th>\u8655\u7406</th><th>\u5929\u6578</th><th>\u905E\u5EF6\u5230</th><th>\u5099\u8A3B</th></tr></thead><tbody id="alDone"></tbody></table></div></details>
-      </div>
       <div class="card" id="pfGbox" style="display:none">
         <h2 style="margin-top:0">Google \u96F2\u7AEF\u786C\u789F\u8A2D\u5B9A\uFF08\u53EA\u8981\u505A\u4E00\u6B21\uFF09</h2>
         <ol style="line-height:1.9;margin:0 0 10px;padding-left:22px">
@@ -2025,6 +2013,23 @@ var ADMIN_HTML = `<!DOCTYPE html>
         <p class="muted" style="margin:8px 0 0">\u6A94\u6848\u6703\u5B58\u5728\u96F2\u7AEF\u786C\u789F\u300C\u6D2A\u82F1\u4EBA\u54E1\u8CC7\u6599\u8868\uFF0F\u90E8\u9580\u300D\u8CC7\u6599\u593E\uFF0C\u540C\u540D\u6A94\u6703\u63DB\u6210\u6700\u65B0\u7248\u3002\u7A0B\u5F0F\u78BC\u88E1\u7684\u901A\u884C\u78BC\u53EA\u6709\u9019\u500B\u5F8C\u53F0\u77E5\u9053\uFF0C\u5225\u4EBA\u7121\u6CD5\u4E0A\u50B3\u3002</p>
       </div>
       <div class="card"><div class="scroll"><table><thead><tr><th>\u586B\u5BEB\u6642\u9593</th><th>\u59D3\u540D</th><th>\u8CC7\u6599\u8868</th><th>\u8207\u7CFB\u7D71\u8CC7\u6599\u6BD4\u5C0D</th><th>\u54E1\u7DE8</th><th>\u90E8\u9580</th><th>\u8077\u7A31</th><th>\u6848\u5834</th><th>\u5165\u8077\u65E5</th><th>\u7279\u4F11\uFF08\u61C9\u6709\uFF0F\u5DF2\u4F11\uFF0F\u5269\uFF09</th><th>\u624B\u6A5F</th><th>\u901A\u8A0A\u5730\u5740</th><th>Email</th><th>\u85AA\u8CC7</th><th>\u52DE\u4FDD</th><th>\u5065\u4FDD</th><th>\u8EAB\u5206\u8B49\u9A57\u8B49</th><th>\u624B\u6A5F\u7D81\u5B9A</th></tr></thead><tbody id="pfRows"></tbody></table></div></div>
+    </section>
+
+    <!-- 特休（12/11 從人員資料頁拆出：特休統計查詢、特休年度結算） -->
+    <section class="sec" id="s-al">
+      <div class="card" id="alqCard">
+        <h2 style="margin-top:0">特休統計（查詢）</h2>
+        <div class="row"><label style="flex:1;min-width:200px">姓名或員編<input id="alqQ" type="search" placeholder="例：陳軒朋、Q103"></label><button class="primary" id="alqGo">查詢</button><span class="muted" id="alqMsg"></span></div>
+        <div class="scroll" style="margin-top:8px"><table><thead><tr><th>姓名</th><th>剩餘</th><th>已休</th><th>應有</th><th>特休年度</th><th>到職日</th><th>資料來源</th></tr></thead><tbody id="alqRows"></tbody></table></div>
+        <p class="muted" style="margin:6px 0 0;font-size:12px;white-space:normal">與員工 App「假期餘額」同一套算法：有到職日的依勞基法§38 計算（應有＋上年度遞延－已休），沒有的用人易匯入的特休餘額。單位：天。</p>
+      </div>
+      <div class="card">
+        <div class="row"><h2 style="margin:0 auto 0 0">\u7279\u4F11\u5E74\u5EA6\u7D50\u7B97\uFF08\u905E\u5EF6\uFF0F\u6298\u767C\u4EE3\u91D1\uFF09 <span id="alN" class="muted"></span></h2><button id="alXlsx">\u7D50\u7B97\u7D00\u9304\u532F\u51FA Excel</button></div>
+        <p class="muted" style="margin:6px 0 8px">\u4F9D\u52DE\u57FA\u6CD5\xA738 \u9031\u5E74\u5236\uFF08\u6EFF\u534A\u5E74 3 \u5929\u3001\u6EFF 1 \u5E74 7 \u5929\u30012 \u5E74 10 \u5929\u30013 \u5E74 14 \u5929\u30015 \u5E74 15 \u5929\u300110 \u5E74\u8D77\u6BCF\u5E74\u52A0 1 \u5929\uFF0C\u6700\u591A 30 \u5929\uFF09\u3002\u7279\u4F11\u5E74\u5EA6\u7D50\u675F\u9084\u6C92\u4F11\u5B8C\u7684\u6703\u5217\u5728\u9019\u88E1\uFF1A\u300C\u905E\u5EF6\u300D\u4F75\u5165\u4E0B\u4E00\u5E74\u5EA6\uFF1B\u905E\u5EF6\u904E\u7684\u5E74\u5EA6\u518D\u6C92\u4F11\u5B8C\u53EA\u80FD\u300C\u6298\u767C\u4EE3\u91D1\u300D\u3002\u7D50\u7B97\u5F8C\u6C38\u4E45\u7559\u5B58\uFF0C\u4E0D\u80FD\u522A\u9664\u3002</p>
+        <div class="scroll"><table><thead><tr><th>\u59D3\u540D</th><th>\u54E1\u7DE8</th><th>\u5230\u8077\u65E5</th><th>\u7279\u4F11\u5E74\u5EA6</th><th>\u61C9\u6709</th><th>\u5DF2\u4F11</th><th>\u672A\u4F11</th><th>\u8655\u7406</th></tr></thead><tbody id="alDue"></tbody></table></div>
+        <details style="margin-top:10px"><summary>\u7D50\u7B97\u7D00\u9304 <span id="alDoneN" class="muted"></span></summary>
+          <div class="scroll"><table><thead><tr><th>\u7D50\u7B97\u6642\u9593</th><th>\u59D3\u540D</th><th>\u54E1\u7DE8</th><th>\u7279\u4F11\u5E74\u5EA6</th><th>\u61C9\u6709</th><th>\u5DF2\u4F11</th><th>\u672A\u4F11</th><th>\u8655\u7406</th><th>\u5929\u6578</th><th>\u905E\u5EF6\u5230</th><th>\u5099\u8A3B</th></tr></thead><tbody id="alDone"></tbody></table></div></details>
+      </div>
     </section>
 
     <section class="sec" id="s-law">
@@ -2585,7 +2590,7 @@ var ADMIN_HTML = `<!DOCTYPE html>
     Array.prototype.forEach.call($('tabs').children, function (b) { if (b.dataset.t) b.className = b.dataset.t === t ? 'on' : ''; });
     if (tabGroupOf[t] != null) showGroup(tabGroupOf[t]);
     var sec = t === 'paycalc' ? 'pay' : t;
-    ['today', 'dk', 'msg', 'req', 'report', 'sched', 'emp', 'staff', 'pf', 'lab', 'law', 'hr', 'shift', 'site', 'ping', 'app', 'audit', 'pay', 'att', 'ins', 'cash', 'supot', 'tips', 'comp', 'bind'].forEach(function (s) { $('s-' + s).style.display = s === sec ? 'block' : 'none'; });
+    ['today', 'dk', 'msg', 'req', 'report', 'sched', 'emp', 'staff', 'pf', 'lab', 'law', 'hr', 'shift', 'site', 'ping', 'app', 'audit', 'pay', 'att', 'ins', 'cash', 'supot', 'tips', 'comp', 'bind', 'al'].forEach(function (s) { $('s-' + s).style.display = s === sec ? 'block' : 'none'; });
     if (loaders[t]) loaders[t]();
   }
   Array.prototype.forEach.call($('tabs').children, function (b) { if (b.dataset.t) b.onclick = function () { tab(b.dataset.t); }; });
@@ -2847,7 +2852,9 @@ var ADMIN_HTML = `<!DOCTYPE html>
     rows.push(['合計', '', AC.rows.length + ' 筆', '', '', AC.total, '', '', AC.amt || 0, '', '', '', '', '', '', '', '', '核發 ' + (AC.okN || 0) + ' 筆', AC.okDays || 0, '', AC.okAmt || 0]);
     loadXLSX().then(function () { var ws = XLSX.utils.aoa_to_sheet(rows), wb = XLSX.utils.book_new(); XLSX.utils.book_append_sheet(wb, ws, '代金申請'); XLSX.writeFile(wb, '代金申請_' + today() + '.xlsx'); });
   };
-  loaders.pf = function () { alLoad(); if (typeof enLoad === 'function') enLoad(); pcLoad(); $('pfMsg').textContent = '\u8F09\u5165\u4E2D\u2026'; api('/profiles').then(function (d) { PF = d.rows; pfDraw(); }).catch(err('pfMsg')); };
+  /* 特休統計、特休年度結算拆到自己一頁（陳軒朋 12/11「UI 列項儘可能都獨立」「可以合併就合」） */
+  loaders.al = function () { alLoad(); };
+  loaders.pf = function () { if (typeof enLoad === 'function') enLoad(); pcLoad(); $('pfMsg').textContent = '\u8F09\u5165\u4E2D\u2026'; api('/profiles').then(function (d) { PF = d.rows; pfDraw(); }).catch(err('pfMsg')); };
   $('pfLoad').onclick = loaders.pf; $('pfQ').oninput = pfDraw; $('pfOnlyMiss').onchange = pfDraw; $('pfOnlyDiff').onchange = pfDraw;
   function pcLoad() { api('/profiles/conflicts').then(function (d) { var tb = $('pcBody'); tb.innerHTML = '';
       if (!d.rows.length) { var tr0 = el('tr'); var c0 = el('td', '沒有不一樣的資料', 'muted'); c0.colSpan = 6; tr0.appendChild(c0); tb.appendChild(tr0); }
