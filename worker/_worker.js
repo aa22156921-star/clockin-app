@@ -908,7 +908,8 @@ if (/\\bLine\\//i.test(navigator.userAgent) && location.search.indexOf('openExte
       c.onclick = function () { c.disabled = true; api('/api/request/cancel', { method: 'POST', body: JSON.stringify({ id: r.id }) }).then(loadMy); };
       a.appendChild(c); d.appendChild(a);
     }
-    if (!mine) {
+    if (!mine && r.kind === 'punch') { d.appendChild(el('div', '補卡由後台核准')); }
+    else if (!mine) {
       var a2 = el('div', null, 'acts'), ok = el('button', '\u540C\u610F', 'ok'), no = el('button', '\u9000\u56DE');
       var go = function (yes) {
         ok.disabled = no.disabled = true;
@@ -1087,7 +1088,7 @@ if (/\\bLine\\//i.test(navigator.userAgent) && location.search.indexOf('openExte
     var fl = $('fLeft'), fx = my && my.fix; fl.style.display = 'none'; fl.style.color = '';
     var fmd = function (x) { return String(x || '').slice(5).replace('-', '/'); }, tdy = (my && my.today) || '';
     var over = !!(fx && !fx.sup && fx.active && fx.used >= fx.limit); if (FIXUP) FIXUP.style.display = over ? 'flex' : 'none';
-    if (fx && !fx.sup && fx.active) { fl.style.display = ''; fl.textContent = '本月補卡已用 ' + fx.used + '／' + fx.limit + ' 次' + (over ? '：第 ' + (fx.limit + 1) + ' 次起照樣可以送，但要有照片主管才能核准（打卡鐘卡紙，或現場主管簽名的勤務簽到表，看得到日期、班別、案場），請按下面的＋加照片' : '（前 ' + fx.limit + ' 次直接通過）'); if (over) { fl.style.color = 'var(--bad, #b91c1c)'; fl.style.fontWeight = '700'; } }
+    if (fx && !fx.sup && fx.active) { fl.style.display = ''; fl.textContent = '本月補卡已用 ' + fx.used + '／' + fx.limit + ' 次' + (over ? '：第 ' + (fx.limit + 1) + ' 次起照樣可以送，但要有照片後台才能核准（打卡鐘卡紙，或現場主管簽名的勤務簽到表，看得到日期、班別、案場），請按下面的＋加照片' : '（前 ' + fx.limit + ' 次直接通過）'); if (over) { fl.style.color = 'var(--bad, #b91c1c)'; fl.style.fontWeight = '700'; } }
     else if (fx && fx.cut && tdy && tdy <= fx.cut) { fl.style.display = ''; fl.textContent = '補卡 ' + fmd(fx.cut) + ' 晚上截止：之前漏打的卡請在 ' + fmd(fx.cut) + '（含）以前補完，之後就不能補了'; fl.style.color = 'var(--warn, #b45309)'; }
     fixDefaultTime(); show('vFix'); window.scrollTo(0, 0);
   };
@@ -1103,7 +1104,7 @@ if (/\\bLine\\//i.test(navigator.userAgent) && location.search.indexOf('openExte
       $('fGo').disabled = false;
       if (d.error) { $('fMsg').className = 'msg big err'; $('fMsg').textContent = d.error; return; }
       if (d.rejected) { $('fMsg').className = 'msg big err'; $('fMsg').textContent = '\u5DF2\u9000\u56DE\uFF1A' + d.message; loadMy(); return; }
-      $('fMsg').textContent = d.fix && d.fix.auto ? '已通過 ✓（本月補卡剩 ' + d.fix.left + ' 次）' : d.fix && d.fix.photo ? '已送出 ✓ 第 4 次起要有照片主管才能核准：沒附的請從「問題反映」傳照片' : '\u5DF2\u9001\u51FA \u2713 \u7B49\u4E3B\u7BA1\u6838\u51C6' + (d.fix ? '（本月剩 ' + d.fix.left + ' 次）' : ''); setTimeout(function () { show('vMain'); loadMy(); }, d.fix ? 2500 : 1200);
+      $('fMsg').textContent = d.fix && d.fix.auto ? '已通過 ✓（本月補卡剩 ' + d.fix.left + ' 次）' : d.fix && d.fix.photo ? '已送出 ✓ 第 4 次起要有照片才能核准，由後台核准：沒附的請從「問題反映」傳照片' : '已送出 ✓ 等後台核准' + (d.fix ? '（本月剩 ' + d.fix.left + ' 次）' : ''); setTimeout(function () { show('vMain'); loadMy(); }, d.fix ? 2500 : 1200);
     }).catch(function () { $('fGo').disabled = false; $('fMsg').className = 'msg big err'; $('fMsg').textContent = '\u7DB2\u8DEF\u932F\u8AA4\uFF0C\u8ACB\u518D\u6309\u4E00\u6B21'; });
   };
 
@@ -1639,7 +1640,7 @@ if (/\\bLine\\//i.test(navigator.userAgent) && location.search.indexOf('openExte
 <div id="news" role="status" aria-live="polite"></div>
 <script>
 (function () {
-  var NEWS = { id: "2026-12-13b", times: 3, lines: ["畫面小更新（12/13）", "「問題反映」多一個選單：出勤、薪資、規定有疑問，選這個會給你的案場主管對接，每一則都留紀錄", "補卡畫面：本月補卡超過 3 次時，「補充說明」下面會出現＋，可以附照片（打卡鐘卡紙，或現場主管簽名的勤務簽到表）"] };
+  var NEWS = { id: "2026-12-13c", times: 3, lines: ["畫面小更新（12/13）", "「問題反映」多一個選單：出勤、薪資、規定有疑問，選這個會給你的案場主管對接，每一則都留紀錄", "補卡畫面：本月補卡超過 3 次時，「補充說明」下面會出現＋，可以附照片（打卡鐘卡紙，或現場主管簽名的勤務簽到表）", "補卡改由後台核准：主管不再核准補卡，只核准請假"] };
   function get(k) { try { return localStorage.getItem(k); } catch (e) { return null; } }
   function set(k, v) { try { localStorage.setItem(k, v); } catch (e) {} }
   var seen = (get('news_seen') || '').split('|'), cnt = seen[0] === NEWS.id ? (+seen[1] || 0) : 0;
@@ -7558,7 +7559,7 @@ async function apiMy(req, env) {
     const pend = (await DB.prepare(`SELECT ${REQ_COLS} FROM requests r JOIN employees e ON e.id = r.emp_id WHERE r.status = 'pending' AND r.emp_id <> ? ORDER BY r.id LIMIT 300`).bind(emp.id).all()).results;
     const mineSet = await myApprovees(env, emp);
     for (const r of pend)
-      if (mineSet.has(r.emp_id) && approvals.length < 50)
+      if (mineSet.has(r.emp_id) && r.kind !== "punch" && approvals.length < 50)
         approvals.push(r);
   }
   const types = [...new Set((await DB.prepare("SELECT name FROM leave_types WHERE sort >= 0 ORDER BY sort, name").all()).results.map((x) => x.name.replace(/[（(]保全[)）]$/, "")))];
@@ -7626,10 +7627,10 @@ async function apiRequest(req, env) {
     }
     /* 補卡每人每月最多 3 次（遲到、早退、忘記打卡、定位失敗合併計算），第 4 次起自動阻攔；12/7 起生效；幹部不限（陳軒朋 12/05） */
     /* 補卡規則（陳軒朋 12/13 晚，以這版為準）：補卡截止日（FIX_CUT）起每人每月前 FIX_LIMIT（3）次直接通過、不用附照片（幹部、主管也一樣算）；
-       第 4 次起照收、等主管核准，要附照片才能核准：①有打卡鐘卡紙 → 拍卡紙上的上下班紀錄；②沒有卡紙 → 拍勤務簽到表，要有現場主管（案場或勤務主管）簽名證明是本人，看得到日期、班別、案場。
+       第 4 次起照收、等後台核准（12/13 晚起補卡一律後台核准，主管只核准請假），要附照片才能核准：①有打卡鐘卡紙 → 拍卡紙上的上下班紀錄；②沒有卡紙 → 拍勤務簽到表，要有現場主管（案場或勤務主管）簽名證明是本人，看得到日期、班別、案場。
        兩種都沒有不算出勤；主管自己補卡要由另一位主管核准（不能審自己，原本就有）。截止日以前的舊規則（不限次數、要主管核准、幹部不限）照舊 */
     const fixCnt = b.date >= FIX_FROM && (!!FIX_CUT || !await supReason(DB, emp)), fixN = fixCnt ? await fixUsed(DB, emp.id, b.date) : 0, fixOver = fixCnt && fixN >= FIX_LIMIT;
-    /* 第 4 次起不擋送出（陳軒朋 12/13 晚「第 4 次起不擋，但要附照片才能核准」）：原因開頭加標記、等主管核准；沒照片 decide() 不給核准 */
+    /* 第 4 次起不擋送出（陳軒朋 12/13 晚「第 4 次起不擋，但要附照片才能核准」）：原因開頭加標記、等後台核准；沒照片 decide() 不給核准 */
     /* 打了就不能改卡（陳軒朋 12/08）：這天已經有打卡紀錄的上班／下班，不能再用補卡改 */
     {
       const d0 = twMs(b.date, "00:00"), pi = await DB.prepare("SELECT ms FROM pings WHERE emp_id = ? AND kind = 'in' AND ms >= ? AND ms < ? ORDER BY ms LIMIT 1").bind(emp.id, d0, d0 + 864e5).first();
@@ -8520,6 +8521,9 @@ async function apiApprove(req, env) {
     return json({ error: "\u627E\u4E0D\u5230\u9019\u5F35\u7533\u8ACB" }, 404);
   if (!await canApprove(env, emp, r.emp_id))
     return json({ error: "\u4F60\u4E0D\u662F\u9019\u4F4D\u540C\u4EC1\u7684\u4E3B\u7BA1" }, 403);
+  /* 補卡改由後台核准（陳軒朋 12/13 晚「補卡不由主管批准，改由後台批准，主管只能批准請假」）：主管端（App、簽核頁）不能核准或退回補卡 */
+  if ((await env.DB.prepare("SELECT kind FROM requests WHERE id = ?").bind(b.id).first() || {}).kind === "punch")
+    return json({ error: "補卡由後台看過照片或紀錄後核准，主管不能核准或退回；有問題可以按「詢問／留言」" }, 403);
   const out = await decide(env, b.id, !!b.ok, b.note, emp.name);
   return json(out, out.code || 200);
 }
@@ -8704,6 +8708,7 @@ a{color:var(--pri)}
     (r.msgs || []).forEach(function (m) { c.appendChild(MF.fill(el('div', null, 'msg' + (m.who === 'emp' ? ' emp' : '')), (m.who === 'emp' ? r.name : m.who === 'admin' ? '管理處' : '主管 ' + (m.name || '')) + '（' + m.at + '）：' + m.text)); });
     if (r.status !== 'pending') { c.appendChild(el('div', r.statusName + (r.decided_by ? '（' + r.decided_by + '）' : ''), 'tag ' + (r.status === 'approved' ? 'ok' : 'bad'))); return c; }
     if (r.waiting) c.appendChild(el('div', '等同仁回覆', 'tag wait'));
+    if (r.kind === 'punch') { c.appendChild(el('div', '補卡由後台核准', 'tag wait')); return c; }
     var act = el('div', null, 'act'), ok = el('button', '核准', 'yes'), no = el('button', '退回', 'no'), ask = el('button', '詢問／留言');
     var box = el('div', null, 'ask'), ta = el('textarea'), send = el('button', '送出');
     ta.placeholder = '要問 ' + r.name + ' 什麼？（同仁打開手機會看到並回覆）';
@@ -14201,7 +14206,7 @@ async function hysApprovals(req, env) {
   const mineSet = admin ? null : await myApprovees(env, emp);
   if (!admin && !mineSet.size) return json({ sup: false, items: [] });
   const pend = (await env.DB.prepare(`SELECT ${REQ_COLS} FROM requests r JOIN employees e ON e.id = r.emp_id WHERE r.status = 'pending' AND r.emp_id <> ? ORDER BY r.id LIMIT 300`).bind(emp.id).all()).results;
-  const rows = pend.filter((r) => admin || mineSet.has(r.emp_id)).slice(0, 50);
+  const rows = pend.filter((r) => admin || mineSet.has(r.emp_id) && r.kind !== "punch").slice(0, 50);
   const sites = rows.some((r) => r.kind === "out" || r.kind === "punch") ? await activeSites(env) : [];
   const locOf = async (r) => {
     if (r.kind !== "out" && r.kind !== "punch" || !r.date || !r.time) return "";
@@ -14237,7 +14242,9 @@ async function hysApprove(req, env) {
   const r = await env.DB.prepare("SELECT emp_id FROM requests WHERE id = ?").bind(b.id).first();
   if (!r) return json({ error: "找不到這張申請" }, 404);
   if (r.emp_id === emp.id) return json({ error: "不能審自己的申請" }, 403);
-  if (!await hysPhoneAdmin(env, emp) && !await canApprove(env, emp, r.emp_id)) return json({ error: "你不是這位同仁的主管" }, 403);
+  const hAdm = await hysPhoneAdmin(env, emp);
+  if (!hAdm && !await canApprove(env, emp, r.emp_id)) return json({ error: "你不是這位同仁的主管" }, 403);
+  if (!hAdm && (await env.DB.prepare("SELECT kind FROM requests WHERE id = ?").bind(b.id).first() || {}).kind === "punch") return json({ error: "補卡由後台核准，主管不能核准或退回" }, 403);
   const out = await decide(env, b.id, !!b.ok, b.note, emp.name);
   return json(out, out.code || 200);
 }

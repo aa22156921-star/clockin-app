@@ -15,7 +15,7 @@ for (const [id, n, uid, d] of emps) {
 }
 sql.push(`INSERT INTO dept_deputy (dept_id, uid, start) VALUES ('DA','UD','2000-01-01');`);
 sql.push(`INSERT INTO approver_override (emp_id, approver_uid, note) VALUES (66,'UO','內勤→指定審核'),(65,'ADMIN_ONLY','只有後台');`);
-sql.push(`INSERT INTO requests (id,emp_id,kind,status,date,io,time,reason,created_ms) VALUES (901,64,'punch','pending','${today}','in','09:00','t',1),(902,66,'punch','pending','${today}','in','09:00','t',1),(903,65,'punch','pending','${today}','in','09:00','t',1),(904,61,'punch','pending','${today}','in','09:00','t',1);`);
+sql.push(`INSERT INTO requests (id,emp_id,kind,status,date,time,time_to,reason,created_ms) VALUES (901,64,'out','pending','${today}','09:00','10:00','t',1),(902,66,'out','pending','${today}','09:00','10:00','t',1),(903,65,'out','pending','${today}','09:00','10:00','t',1),(904,61,'out','pending','${today}','09:00','10:00','t',1); INSERT INTO requests (id,emp_id,kind,status,date,io,time,reason,created_ms) VALUES (905,64,'punch','pending','${today}','in','09:00','t',1);`);
 const twd = (ms) => new Date(ms + 8 * 3600e3).toISOString(), st = Date.now() - 3 * 3600e3, sDate = twd(st).slice(0, 10), hh = (ms) => twd(ms).slice(11, 16);
 sql.push(`INSERT INTO settings (k, v) VALUES ('sup_notice_from', '2000-01-01') ON CONFLICT(k) DO UPDATE SET v = excluded.v; INSERT OR REPLACE INTO shifts (code,name,start,end) VALUES ('SN','測','${hh(st)}','${hh(st + 8 * 3600e3)}'); INSERT OR REPLACE INTO schedule (emp_id,date,shift_code) VALUES (64,'${sDate}','SN'),(66,'${sDate}','SN'); INSERT INTO pings (emp_id,ms,lat,lng,kind) VALUES (66,${st + 50 * 60e3},25,121,'in');`);
 execSync(`npx --yes wrangler@3 d1 execute testdb --local --command "${sql.join(' ').replace(/"/g, '\\"')}"`, { stdio: 'ignore' });
@@ -37,7 +37,9 @@ check('主管 App 部屬出勤消息：甲員工沒上班卡（待確認）', sp
 check('不是他部屬的（乙員工遲到，指定給別人審）不出現在甲主管', !sp.notices.some((n) => /乙員工/.test(n.text)), sp.notices);
 const sp3 = (await my(63)).sup;
 check('指定審核人看到乙員工遲到 50 分', sp3 && sp3.notices.some((n) => n.kind === 'late' && n.minutes >= 50 && n.minutes <= 51 && /乙員工/.test(n.text)), sp3);
-check('主管看到部屬申請（甲員工補卡）', sp.reqs.some((r) => r.name === '甲員工' && r.kindName === '補卡'), sp.reqs);
+check('主管看得到部屬的補卡（只看，由後台核准）', sp.reqs.some((r) => r.name === '甲員工' && r.kindName === '補卡'), sp.reqs);
+const ap5 = await fetch(B + '/api/approve', { method: 'POST', headers: { 'Content-Type': 'application/json', 'X-Device': tk(61) }, body: JSON.stringify({ id: 905, ok: true }) }).then((r) => r.json());
+check('補卡由後台核准：主管核准清單沒有補卡、按核准會被擋', !(await ids(61)).includes(905) && /後台/.test(ap5.error || ''), ap5);
 const d61 = (await my(61)).deputy, d66 = (await my(66)).deputy, d65 = (await my(65)).deputy, d64 = (await my(64)).deputy;
 check('代理人卡：主管看到甲部門代理人、乙部門沒有', d61.depts.find((x) => x.dept_name === '甲部門').deputies.join() === '甲代理' && !d61.depts.find((x) => x.dept_name === '乙部門').deputies.length, d61.depts);
 check('代理人卡：送給誰（指定／部門主管／只由後台）', /指定審核（指定）/.test(d66.route) && /只由管理後台/.test(d65.route) && /甲主管（部門主管）/.test(d64.route) && /甲代理/.test(d64.backup), [d66.route, d65.route, d64.route, d64.backup]);
