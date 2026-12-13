@@ -1030,7 +1030,7 @@ if (/\\bLine\\//i.test(navigator.userAgent) && location.search.indexOf('openExte
       var p = u.pay, hr = el('hr'); hr.style.cssText = 'border:0;border-top:1px solid var(--line, #e3e8e6);margin:10px 0'; bx.appendChild(hr);
       if (p && !p.none) {
         line('月薪 ' + p.month.toLocaleString() + ' 元' + (p.self ? '（你填寫的約定薪資，待公司確認）' : ''));
-        if (p.guard) { line('保全 84-1：本薪 ' + p.base.toLocaleString() + ' 是 ' + p.normDays + ' 天（一天 ' + p.day.toLocaleString() + '），滿班 ' + p.fullDays + ' 天＝月薪 ' + p.month.toLocaleString() + '，第 ' + (p.normDays + 1) + '～' + p.fullDays + ' 天每天 ' + p.ext.toLocaleString() + '（約定加班）'); line('已出勤 ' + p.days + ' 天' + (p.days < p.normDays ? '：' + p.base.toLocaleString() + ' ÷ ' + p.normDays + ' × ' + p.days : '：' + p.base.toLocaleString() + (p.days > p.normDays ? '＋' + Math.min(p.days - p.normDays, p.fullDays - p.normDays) + ' × ' + p.ext.toLocaleString() : ''))); }
+        if (p.guard) { if (p.odd) line('⚠️ 系統裡你的月薪資料（' + p.month.toLocaleString() + '）可能不對：約定加班一天只算出 ' + p.ext.toLocaleString() + ' 元。請找案場主管轉公司核對，以薪資單為準。', 'color:#B42318;font-size:14px'); line('保全 84-1：本薪 ' + p.base.toLocaleString() + ' 是 ' + p.normDays + ' 天（一天 ' + p.day.toLocaleString() + '），滿班 ' + p.fullDays + ' 天＝月薪 ' + p.month.toLocaleString() + '，第 ' + (p.normDays + 1) + '～' + p.fullDays + ' 天每天 ' + p.ext.toLocaleString() + '（約定加班）'); line('已出勤 ' + p.days + ' 天' + (p.days < p.normDays ? '：' + p.base.toLocaleString() + ' ÷ ' + p.normDays + ' × ' + p.days : '：' + p.base.toLocaleString() + (p.days > p.normDays ? '＋' + Math.min(p.days - p.normDays, p.fullDays - p.normDays) + ' × ' + p.ext.toLocaleString() : ''))); }
         if (p.absAmt) line('－ 缺 ' + u.absent + ' 天：' + p.absAmt.toLocaleString() + ' 元（一天＝' + (p.dayTxt || '月薪 ÷ ' + p.div) + '）');
         if (p.unpaidAmt) line('－ 事假 ' + u.unpaidDays + ' 天：' + p.unpaidAmt.toLocaleString() + ' 元（事假不給薪）');
         if (p.halfAmt) line('－ 病假 ' + u.halfDays + ' 天：' + p.halfAmt.toLocaleString() + ' 元（病假半薪）');
@@ -8123,7 +8123,9 @@ async function dutySummary(env, emp, month, days, app) {
     const a0 = twMs(d, "00:00"), a1 = a0 + 864e5;
     let inMs = (pg.find((p) => p.kind === "in" && p.ms >= a0 && p.ms < a1) || {}).ms || null, outMs = null;
     if (inMs) outMs = (pg.find((p) => p.kind === "out" && p.ms > inMs && p.ms <= inMs + 16 * 36e5) || {}).ms || null;
-    else { const o = pg.filter((p) => p.kind === "out" && p.ms >= a0 && p.ms < a1).pop(); if (o && !pg.some((p) => p.kind === "in" && p.ms < o.ms && p.ms >= o.ms - 16 * 36e5)) outMs = o.ms; }
+    /* 白天上班（中午以前的上班卡）、同一天很晚才打下班（超過 16 小時）也算同一班，不記缺下班卡（12/13 成欣容 12/9 07:20→23:51 被當缺下班卡） */
+    if (inMs && !outMs && inMs < a0 + 12 * 36e5) { const o = pg.filter((p) => p.kind === "out" && p.ms > inMs && p.ms < a1).pop(); if (o && !pg.some((p) => p.kind === "in" && p.ms > inMs && p.ms < o.ms)) outMs = o.ms; }
+    if (!inMs) { const o = pg.filter((p) => p.kind === "out" && p.ms >= a0 && p.ms < a1).pop(); if (o && !pg.some((p) => p.kind === "in" && p.ms < o.ms && p.ms >= o.ms - 16 * 36e5)) outMs = o.ms; }
     const fq = fixD.get(d);
     /* 夜班隔天早上的下班卡算前一晚那一班（陳軒朋 12/11「修」，rules_cfg.nightTail，後台「其他規則」可改）：保全前一天中午以後有上班卡（App 或補卡）＝前一晚有班。
        ①當天沒有新的上班卡、紀錄都在中午以前 → 是前一班的下班，不另外算一天、也不判早退；②當天早上多按到「上班」、晚上另有上班卡 → 用晚上那張當這一班的上班。
@@ -8222,7 +8224,7 @@ async function dutyPayTrial(env, emp, u) {
     const gross = days < N ? B / N * days : B + Math.min(days - N, F - N) * ext;
     /* 不符合規範（早退）先只標出來、不扣錢，給主管看 */
     const earned = Math.round(gross);
-    return { guard: true, earlyIf: u.showIf ? Math.round(hour * (u.earlyMin || 0) / 60) : 0, month: pay.month, src: pay.src, self: !!pay.self, div, hrs, day: Math.round(B / N), ext: Math.round(ext), base: B, normDays: N, fullDays: F, days, hour: Math.round(hour), absAmt: 0, earlyAmt: 0, earlyFlag: u.earlyMin || 0, unpaidAmt: 0, halfAmt: 0, ded: 0, net: earned }; }
+    return { guard: true, odd: pay.month > B && ext < B / N, earlyIf: u.showIf ? Math.round(hour * (u.earlyMin || 0) / 60) : 0, month: pay.month, src: pay.src, self: !!pay.self, div, hrs, day: Math.round(B / N), ext: Math.round(ext), base: B, normDays: N, fullDays: F, days, hour: Math.round(hour), absAmt: 0, earlyAmt: 0, earlyFlag: u.earlyMin || 0, unpaidAmt: 0, halfAmt: 0, ded: 0, net: earned }; }
   /* 只標出來的早退另外算「如果照分鐘扣」多少，給本人參考合不合理（陳軒朋 12/10） */
   return { earlyIf: u.flagOnly && u.showIf ? Math.round(hour * (u.earlyMin || 0) / 60) : 0, month: pay.month, src: pay.src, self: !!pay.self, div: pDiv, dayTxt: "月薪 ÷ " + pDiv, hrs, day: Math.round(day), hour: Math.round(hour), absAmt, earlyAmt, unpaidAmt, halfAmt, ded: absAmt + earlyAmt + unpaidAmt + halfAmt, net: Math.round(pay.month - absAmt - earlyAmt - unpaidAmt - halfAmt) };
 }
