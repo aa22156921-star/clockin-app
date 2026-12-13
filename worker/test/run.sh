@@ -12,3 +12,4 @@ start; node leave.mjs | grep -E "^FAIL|^PASS [0-9]"; stop
 start; node att.mjs | grep -E "^FAIL|^PASS [0-9]"; stop
 start; node approve.mjs | grep -E "^FAIL|^PASS [0-9]"; stop
 start; node nueip-leave.mjs | grep -E "^FAIL|^PASS [0-9]|^SKIP"; stop
+start; node cutoff.mjs | grep -E "^FAIL|^PASS|^SKIP"; stop

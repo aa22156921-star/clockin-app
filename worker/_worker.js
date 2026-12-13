@@ -330,6 +330,8 @@ var EMPLOYEE_HTML = `<!DOCTYPE html>
       <h3 style="margin:14px 0 6px">\u54E1\u5DE5\u53CD\u6620</h3><div id="madInbox"></div></details>
     <details class="card" id="msgCard" open><summary style="font-weight:700;font-size:17px;cursor:pointer">\u6709\u554F\u984C\u53CD\u6620\uFF08\u8CC7\u8A0A\u90E8\u6545\u969C\u6392\u9664\uFF09 <span id="msgN" class="muted"></span></summary>
       <p class="muted" style="margin:6px 0">\u6253\u5361\u3001\u5B9A\u4F4D\u3001\u73ED\u8868\u6216\u7CFB\u7D71\u6709\u4EFB\u4F55\u554F\u984C\uFF0C\u8ACB\u7ACB\u5373\u5BEB\u5728\u9019\u88E1\uFF0C\u6703\u76F4\u63A5\u9001\u5230\u8CC7\u8A0A\u90E8\uFF08\u4E5F\u526F\u672C\u7D66\u4F60\u7684\u76F4\u5C6C\u4E3B\u7BA1\uFF09\uFF0C\u7CFB\u7D71\u6703\u81EA\u52D5\u9644\u4E0A\u4F60\u7684\u624B\u6A5F\u578B\u865F\u548C\u6700\u8FD1\u6253\u5361\u7D00\u9304\uFF0C\u65B9\u4FBF\u5C0D\u4E0A\u554F\u984C\u3001\u99AC\u4E0A\u4FEE\u6B63\u3002\u611F\u8B1D\u5354\u52A9\uFF01</p>
+      <select id="msgCat" class="fin" style="margin-bottom:6px"><option value="sys">系統、打卡、定位有問題（給資訊部）</option><option value="ask">出勤、薪資、規定有疑問（給案場主管）</option></select>
+      <p class="muted" id="msgCatTip" style="margin:0 0 6px;font-size:13px;display:none">出勤、薪資、規定的疑問由你的案場主管對接，需要公司決定的由主管轉上來；每一則都留紀錄，提問不是挑戰公司。</p>
       <textarea id="msgText" class="fin" maxlength="1000" placeholder="\u4F8B\u5982\uFF1A\u4ECA\u5929\u6309\u4E0A\u73ED\u4E00\u76F4\u6C92\u6709\u5B9A\u4F4D" style="width:100%;min-height:80px"></textarea>
       <button id="msgSend" class="main" style="color:#fff;margin-top:8px">\u9001\u51FA</button>
       <div id="msgInfo" class="muted" style="margin-top:6px"></div>
@@ -704,11 +706,11 @@ if (/\\bLine\\//i.test(navigator.userAgent) && location.search.indexOf('openExte
     ks.forEach(function (id) { var t = el('span', MAD.to[id] + ' \u2715'); t.style.cssText = 'display:inline-block;cursor:pointer;margin:0 6px 4px 0;padding:2px 8px;border-radius:10px;background:#e6f4f1'; t.onclick = function () { delete MAD.to[id]; madDraw(); }; box.appendChild(t); });
     if (ks.length) box.appendChild(el('span', '\u5171 ' + ks.length + ' \u4EBA', 'muted')); }
   function madInbox() {
-    api('/api/msg/inbox').then(function (d) { var box = $('madInbox'); box.innerHTML = ''; var rows = (d && d.rows) || [], open = rows.filter(function (r) { return !r.reply; }).length;
+    api('/api/msg/inbox').then(function (d) { var box = $('madInbox'); box.innerHTML = ''; var rows = (d && d.rows) || [], open = rows.filter(function (r) { return !r.reply && !r.toSup; }).length;
       $('madN').textContent = open ? '\u672A\u56DE\u8986 ' + open : ''; $('msgDot').style.display = open ? '' : 'none'; $('msgDot').textContent = open;
       if (!rows.length) box.appendChild(el('div', '\u76EE\u524D\u6C92\u6709\u53CD\u6620', 'muted'));
       rows.slice(0, 30).forEach(function (r) { var d1 = el('div', '', 'shift'); d1.style.cssText = 'display:block';
-        d1.appendChild(el('div', r.when + '\u3000' + r.name + (r.site ? '\uFF08' + r.site + '\uFF09' : ''), 'muted')); d1.appendChild(MF.fill(el('div'), r.body)); if (r.diag) { var dg = el('div', r.diag, 'muted'); dg.style.cssText = 'font-size:12px;white-space:pre-wrap;margin-top:2px'; d1.appendChild(dg); }
+        d1.appendChild(el('div', r.when + '\u3000' + r.name + (r.site ? '\uFF08' + r.site + '\uFF09' : '') + (r.cat === 'ask' ? '\u3000［疑問→' + (r.to_names || '案場主管') + '對接］' : ''), 'muted')); d1.appendChild(MF.fill(el('div'), r.body)); if (r.diag) { var dg = el('div', r.diag, 'muted'); dg.style.cssText = 'font-size:12px;white-space:pre-wrap;margin-top:2px'; d1.appendChild(dg); }
         if (r.reply) { var rp = MF.fill(el('div'), '\u5DF2\u56DE\u8986\uFF08' + (r.reply_by || '') + ' ' + r.replyWhen + '\uFF09\uFF1A' + r.reply); rp.style.cssText = 'margin-top:4px;color:var(--ok)'; d1.appendChild(rp); }
         var bt = el('button', r.reply ? '\u518D\u56DE\u8986' : '\u56DE\u8986'); bt.style.cssText = 'margin-top:6px;padding:6px 12px;width:auto';
         bt.onclick = function () { MF.ask('\u56DE\u8986\u300C' + r.name + '\u300D\uFF1A', r.reply ? '' : '\u8B1D\u8B1D\u60A8\u7684\u53CD\u6620\uFF0C', MFUP).then(function (t) { if (!t) return;
@@ -829,10 +831,11 @@ if (/\\bLine\\//i.test(navigator.userAgent) && location.search.indexOf('openExte
   $('fbTip').onclick = function () { $('msgBtn').scrollIntoView({ behavior: 'smooth', block: 'center' }); };
   $('btnCash').onclick = function () { if (window.alCashOpen) window.alCashOpen(); }; /* 代金申請（陳軒朋 12/11「UI 要有按鈕，有特休、補休等」） */
   $('msgBtn').onclick = function () { show('vMsg'); window.scrollTo(0, 0); loadMsg(); if (MAD.init) madInbox(); };
+  $('msgCat').onchange = function () { $('msgCatTip').style.display = $('msgCat').value === 'ask' ? '' : 'none'; };
   $('msgSend').onclick = function () {
     var t = $('msgText').value.trim(); if (!t) { $('msgInfo').textContent = '\u8ACB\u5148\u5BEB\u5167\u5BB9'; return; }
     $('msgSend').disabled = true; $('msgInfo').textContent = '\u9001\u51FA\u4E2D\u2026';
-    api('/api/msg', { method: 'POST', body: JSON.stringify({ body: t }) }).then(function (d) {
+    api('/api/msg', { method: 'POST', body: JSON.stringify({ body: t, cat: $('msgCat').value }) }).then(function (d) {
       $('msgSend').disabled = false;
       if (!d || d.error) { $('msgInfo').textContent = (d && d.error) || '\u9001\u51FA\u5931\u6557\uFF0C\u8ACB\u518D\u8A66\u4E00\u6B21'; return; }
       $('msgText').value = ''; $('msgInfo').textContent = '\u5DF2\u9001\u51FA\u7D66 ' + d.to + '\uFF0C\u8B1D\u8B1D\u4F60\u7684\u53CD\u6620\uFF01'; loadMsg();
@@ -1080,7 +1083,9 @@ if (/\\bLine\\//i.test(navigator.userAgent) && location.search.indexOf('openExte
     if (bk && bk <= mx) { pk.min = bk; pk.max = mx; var ob = el('button', '\u66F4\u65E9'); ob.id = 'fDayOld'; ob.setAttribute('data-v', mx); box.appendChild(ob); }
     $('fMsg').textContent = ''; $('fNote').value = ''; [].forEach.call($('fWhy').querySelectorAll('button'), function (x) { x.classList.remove('on'); });
     var fl = $('fLeft'), fx = my && my.fix; fl.style.display = 'none'; fl.style.color = '';
-    if (fx && !fx.sup && fx.active) { fl.style.display = ''; fl.textContent = '本月補卡已用 ' + fx.used + '／' + fx.limit + ' 次' + (fx.used >= fx.limit ? '，已用完（補 12/8 以後的日子會被擋；12/7 以前的照常可以補）' : '（只算補 12/8 以後的日子）'); if (fx.used >= fx.limit) { fl.style.color = 'var(--bad, #b91c1c)'; fl.style.fontWeight = '700'; } }
+    var fmd = function (x) { return String(x || '').slice(5).replace('-', '/'); }, tdy = (my && my.today) || '';
+    if (fx && !fx.sup && fx.active) { fl.style.display = ''; fl.textContent = '本月補卡已用 ' + fx.used + '／' + fx.limit + ' 次' + (fx.used >= fx.limit ? '，已用完；這天真的有上班，請案場主管在紙本出勤簽名，拍照連同打卡鐘紀錄交到公司' : '（只算補 ' + fmd(fx.from) + ' 以後的日子）'); if (fx.used >= fx.limit) { fl.style.color = 'var(--bad, #b91c1c)'; fl.style.fontWeight = '700'; } }
+    else if (fx && fx.cut && tdy && tdy <= fx.cut) { fl.style.display = ''; fl.textContent = '補卡 ' + fmd(fx.cut) + ' 截止：' + fmd(fx.cut) + ' 以前漏打的卡請在 ' + fmd(fx.cut) + '（含）以前補完，之後就不能補了'; fl.style.color = 'var(--warn, #b45309)'; }
     fixDefaultTime(); show('vFix'); window.scrollTo(0, 0);
   };
   $('fGo').onclick = function () {
@@ -1631,7 +1636,7 @@ if (/\\bLine\\//i.test(navigator.userAgent) && location.search.indexOf('openExte
 <div id="news" role="status" aria-live="polite"></div>
 <script>
 (function () {
-  var NEWS = { id: "2026-12-11a", times: 3, lines: ["代金申請（12/11 新增）", "主頁多一顆「代金申請」：特休、補休要換成代金，按這裡填天數就好；表單上會顯示你的特休或補休剩餘天數", "之前申請過代金還沒領到的，也請在這裡重新填一次", "「我的出勤紀錄」按鈕下面會顯示本月已到班幾天（物業、內勤另顯示應到幾天）；有缺天、缺下班卡會標 ⚠️，點「本月薪資試算」看是哪幾天", "「本月薪資試算」一行看完：已出勤幾日、缺曠、遲到（不計）、早退；上下班有緩衝時間（保全 ±20 分、物業 ±15 分），差在緩衝內都算正常", "補卡可以補到 12/1：補卡畫面點「更早」再選日期（12/7 以前的日子不算每月 3 次）", "物業（總幹事、秘書）一週上 5 天、休哪 2 天都可以；一天 9 小時，不限上班時段，前後合計差 30 分內（±15，最少 8 小時 30 分）", "平日休假不會直接算曠職，一週上不滿 5 天（含請假）才算"] };
+  var NEWS = { id: "2026-12-13a", times: 3, lines: ["補卡與出勤核對（12/13）", "補卡 12/15 截止：12/15 以前漏打的卡，請在 12/15（含）以前補完，之後就不能補了", "12/15 起每人每月可以補卡 3 次（12 月也算）", "沒有電子打卡的日子，要同案場主管在紙本出勤上簽名，拍照連同打卡鐘紀錄交到公司，核對後才算出勤", "出勤、薪資、規定有疑問：「問題反映」選「出勤、薪資、規定有疑問」，會給你的案場主管對接，每一則都留紀錄；提問不是挑戰公司"] };
   function get(k) { try { return localStorage.getItem(k); } catch (e) { return null; } }
   function set(k, v) { try { localStorage.setItem(k, v); } catch (e) {} }
   var seen = (get('news_seen') || '').split('|'), cnt = seen[0] === NEWS.id ? (+seen[1] || 0) : 0;
@@ -1945,9 +1950,10 @@ var ADMIN_HTML = `<!DOCTYPE html>
 
     <section class="sec" id="s-req">
       <details class="card" id="mfCard"><summary style="font-weight:700;font-size:16px;cursor:pointer">手動補卡（補缺勤）</summary>
-        <p class="muted" style="margin:6px 0">找人 → 選日期、上班或下班、時間 → 送出，直接記為已核准，會算進出勤；不算進本人每月 3 次。已經打過的卡不能改。</p>
+        <p class="muted" style="margin:6px 0">找人 → 選日期、上班或下班、時間 → 選佐證 → 送出，直接記為已核准，會算進出勤；不算進本人每月 3 次。已經打過的卡不能改。<br>佐證（12/13 出勤核對規則）：電子打卡紙（照片上有姓名、案場、電子打卡資料）預設認可；不是電子打卡紙的，要同案場主管簽名的照片＋打卡鐘佐證才放行，沒有就不算出勤、不能補。</p>
         <div class="row"><input id="mfWho" list="mfList" placeholder="姓名或員編" size="14"><datalist id="mfList"></datalist>
           <input type="date" id="mfDate"><select id="mfIo"><option value="in">上班</option><option value="out">下班</option></select><input type="time" id="mfTime" value="09:00">
+          <select id="mfEv"><option value="">佐證…</option><option value="epaper">電子打卡紙</option><option value="sign">主管簽名照片＋打卡鐘佐證</option><option value="none">都沒有</option></select><input id="mfSign" placeholder="簽名主管姓名" size="10" style="display:none">
           <input id="mfNote" placeholder="原因（例：手機壞了）" size="16"><button class="primary" id="mfGo">送出</button><span class="muted" id="mfMsg"></span></div>
       </details>
       <details class="card" id="lmCard"><summary style="font-weight:700;font-size:16px;cursor:pointer">代登請假（紙本假單）</summary>
@@ -2171,7 +2177,7 @@ var ADMIN_HTML = `<!DOCTYPE html>
       <details class="card" id="rgCard"><summary style="font-weight:700;font-size:16px;cursor:pointer">其他規則（可編輯）</summary>
         <p class="muted" style="margin:6px 0">原本寫死在程式裡的規則都在這裡改；改完按儲存，下一次計算就照新規則。工時、補休、夜間加班、報班、加退保、登入、人員資料的規則在各自頁面。</p>
         <div class="row"><label>遲到／早退：幾分鐘內只提醒<input type="number" id="rgWm" style="width:64px"></label><label>每月前幾次只提醒<input type="number" id="rgWt" style="width:64px"></label><label>從哪天開始算<input type="date" id="rgRf"></label></div>
-        <div class="row"><label>補卡每月幾次<input type="number" id="rgFl" style="width:64px"></label><label>補卡次數從哪天的卡開始算<input type="date" id="rgFf"></label><label title="App 補卡除了最近 7 天，也可以補到這天（陳軒朋 12/10：可以補 1 號開始的）；空白＝只能補最近 7 天">補卡最早可以補到<input type="date" id="rgFb"></label></div>
+        <div class="row"><label>補卡每月幾次<input type="number" id="rgFl" style="width:64px"></label><label>補卡次數從哪天的卡開始算<input type="date" id="rgFf"></label><label title="App 補卡除了最近 7 天，也可以補到這天（陳軒朋 12/10：可以補 1 號開始的）；空白＝只能補最近 7 天">補卡最早可以補到<input type="date" id="rgFb"></label><label title="這天以後不再收這天以前的補卡；補卡次數也從這天的卡開始算（比上一格早時以這天為準）。空白＝不截止（陳軒朋 12/13）">補卡截止日<input type="date" id="rgFc"></label></div>
         <div class="row"><label>打卡後幾秒內不能改成另一種卡<input type="number" id="rgPl" style="width:70px"></label><label>請假（非整天）最小單位<input type="number" step="0.5" id="rgLu" style="width:60px"> 小時（1＝只能請整數小時，0＝不限）</label><label>出勤計算<select id="rgDo"><option value="1">只看出勤天數（有打卡就算一天，不算早退、不對照班表）</option><option value="0">照工時算早退、缺下班卡</option></select></label><label>保全出勤規範<select id="rgGc"><option value="1">檢查：做滿 12 小時、前後合計差 40 分內（±20）才符合，不符合標早退／缺下班卡（天數照算）</option><option value="0">不檢查</option></select></label><label>夜班隔天早上的下班卡<select id="rgNt"><option value="1">算前一晚那一班（不另外算一天、不判早退）</option><option value="0">照日期算（當天有紀錄就算一天）</option></select></label><label title="陳軒朋 12/12：排程每天從人易抓已通過的請假單、加班單">人易的請假、加班單<select id="rgNl"><option value="1">算進出勤（那天 App 已經有請假就不重複算；加班單只認列核准加班）</option><option value="0">不算（只留紀錄）</option></select></label><label>特休代金（保全）：月薪<input type="number" id="rgAc" style="width:80px">以下 ÷<input type="number" id="rgAl" style="width:60px">、超過 ÷<input type="number" id="rgAh" style="width:60px">，再 × 一天<input type="number" id="rgAd" style="width:50px">小時</label><label>特休代金（物業、其他）：月薪 ÷<input type="number" id="rgAp" style="width:50px">（0＝當月日曆天，大月 31、小月 30）</label><label>物業出勤規範<select id="rgPc"><option value="1">檢查：做滿 9 小時、前後合計差 30 分內（±15）才符合，不符合標早退／缺下班卡（只標出來）</option><option value="0">不檢查</option></select></label><label title="陳軒朋 12/10：目前內勤只有這幾位，其餘是長官、部門幹部（幹部規則未定）">內勤是哪幾位（員編，逗號分隔）<input id="rgOn" style="width:220px"></label><label title="陳軒朋 12/10「物業編號 保全編號 不再搞錯」：員編 cc／x、t、w 的人，只有職稱符合這些、部門寫（幹部）或後台加入的才算幹部；案場的經理、副理、主任、社區經理照員編算物業／保全">有員編開頭的人，哪些職稱才算幹部<input id="rgCt" style="width:320px"></label><label title="陳軒朋 12/10「只是我個人了解 現場合理乎」「不用告知所有人」：內勤早退與「如果照分鐘扣」只有這幾位在 App 看得到，後台照常">App 上誰看得到內勤早退／照分鐘扣試算（員編）<input id="rgOs" style="width:120px"></label><label>內勤出勤規範<select id="rgOc"><option value="1">檢查：照工時規則內勤的小時與緩衝，不符合標早退（只標出來，下班後當天就看得到）</option><option value="0">不檢查</option></select></label></div>
         <div class="row"><label style="flex:1">只收「有人找我」的通知（員編，逗號分開；系統提醒如綁定錯誤、人員資料、自動出編不顯示）<input id="rgNq" style="width:100%"></label></div>
         <div class="row"><label style="flex:1">不列入案場 KPI 的案場（案場名稱=從哪天起，逗號分開；例：王者鄉=2026-12-11。查詢的期間有到那天以後，整段期間都不算這個案場）<input id="rgKs" style="width:100%"></label></div>
@@ -3183,13 +3189,17 @@ var ADMIN_HTML = `<!DOCTYPE html>
     refreshBase().then(function () { (EMPS || []).filter(function (e) { return e.active; }).forEach(function (e) { var o = document.createElement('option'); o.value = e.name + (e.emp_no ? ' ' + e.emp_no : ''); dl.appendChild(o); }); });
     if (!$('mfDate').value) $('mfDate').value = today();
   }
+  $('mfEv').onchange = function () { $('mfSign').style.display = $('mfEv').value === 'sign' ? '' : 'none'; };
   $('mfGo').onclick = function () {
     var v = $('mfWho').value.trim(), n = v.split(' ')[0];
     var e = (EMPS || []).filter(function (x) { return x.active && (x.name === n || (x.emp_no && x.emp_no.toUpperCase() === v.toUpperCase())); })[0];
     if (!e) return msg('mfMsg', '找不到「' + v + '」', 'err');
-    var io = $('mfIo').value;
+    var io = $('mfIo').value, ev = $('mfEv').value;
+    if (!ev) return msg('mfMsg', '請選佐證', 'err');
+    if (ev === 'none') return msg('mfMsg', '沒有電子打卡紙、也沒有主管簽名＋打卡鐘佐證，依規則不算出勤，不能補', 'err');
+    if (ev === 'sign' && !$('mfSign').value.trim()) return msg('mfMsg', '請填簽名的案場主管姓名', 'err');
     if (!confirm('幫「' + e.name + '」補 ' + $('mfDate').value + ' ' + (io === 'in' ? '上班' : '下班') + ' ' + $('mfTime').value + '？')) return;
-    api('/requests/manual', { emp_id: e.id, date: $('mfDate').value, io: io, time: $('mfTime').value, note: $('mfNote').value }).then(function (d) { msg('mfMsg', '已補：' + d.name + ' ' + $('mfDate').value + ' ' + (io === 'in' ? '上班' : '下班') + ' ' + $('mfTime').value, 'ok'); $('mfNote').value = ''; }).catch(err('mfMsg'));
+    api('/requests/manual', { emp_id: e.id, date: $('mfDate').value, io: io, time: $('mfTime').value, note: $('mfNote').value, ev: ev, signer: $('mfSign').value }).then(function (d) { msg('mfMsg', '已補：' + d.name + ' ' + $('mfDate').value + ' ' + (io === 'in' ? '上班' : '下班') + ' ' + $('mfTime').value, 'ok'); $('mfNote').value = ''; }).catch(err('mfMsg'));
   };
   /* 代登請假（紙本假單，陳軒朋 12/12「都做」）：直接已核准，走跟核准一樣的流程；假別清單讀 /requests/manual-leave */
   function lmInit() {
@@ -4132,7 +4142,7 @@ var ADMIN_HTML = `<!DOCTYPE html>
     this.value = '';
   };
   /* 工時規則編輯（陳軒朋 12/08：規則寫在後台，可以修改編輯） */
-  var RGF = [['rgWm', 'warnMin', 1], ['rgWt', 'warnTimes', 1], ['rgRf', 'ruleFrom'], ['rgFl', 'fixLimit', 1], ['rgFf', 'fixFrom'], ['rgFb', 'fixBack'], ['rgPl', 'punchLockSec', 1], ['rgLu', 'leaveUnitH', 1], ['rgDo', 'daysOnly', 1], ['rgGc', 'guardCheck', 1], ['rgNt', 'nightTail', 1], ['rgNl', 'nueipLeave', 1], ['rgAc', 'alcCut', 1], ['rgAl', 'alcLow', 1], ['rgAh', 'alcHigh', 1], ['rgAd', 'alcDayH', 1], ['rgAp', 'alcPropDiv', 1], ['rgPc', 'propCheck', 1], ['rgOc', 'officeCheck', 1], ['rgOn', 'officeNos'], ['rgOs', 'officeShow'], ['rgCt', 'cadreTitles'], ['rgNq', 'ntcQuiet'], ['rgKs', 'kpiSkip'], ['rgSt', 'supTitles'], ['rgSd', 'supDepts'], ['rgNr', 'noRules']];
+  var RGF = [['rgWm', 'warnMin', 1], ['rgWt', 'warnTimes', 1], ['rgRf', 'ruleFrom'], ['rgFl', 'fixLimit', 1], ['rgFf', 'fixFrom'], ['rgFb', 'fixBack'], ['rgFc', 'fixCut'], ['rgPl', 'punchLockSec', 1], ['rgLu', 'leaveUnitH', 1], ['rgDo', 'daysOnly', 1], ['rgGc', 'guardCheck', 1], ['rgNt', 'nightTail', 1], ['rgNl', 'nueipLeave', 1], ['rgAc', 'alcCut', 1], ['rgAl', 'alcLow', 1], ['rgAh', 'alcHigh', 1], ['rgAd', 'alcDayH', 1], ['rgAp', 'alcPropDiv', 1], ['rgPc', 'propCheck', 1], ['rgOc', 'officeCheck', 1], ['rgOn', 'officeNos'], ['rgOs', 'officeShow'], ['rgCt', 'cadreTitles'], ['rgNq', 'ntcQuiet'], ['rgKs', 'kpiSkip'], ['rgSt', 'supTitles'], ['rgSd', 'supDepts'], ['rgNr', 'noRules']];
   function rgFill(c) { RGF.forEach(function (f) { $(f[0]).value = c[f[1]] == null ? '' : c[f[1]]; }); }
   function rgLoad() { api('/rules-cfg').then(function (d) { RG_DEF = d.def; rgFill(d.cfg); }).catch(err('rgMsg')); }
   var RG_DEF = null;
@@ -6963,7 +6973,7 @@ async function lawCheck(env, month) {
 __name(lawCheck, "lawCheck");
 var RULE_FROM = "2026-12-07", WARN_MIN = 15, WARN_TIMES = 3, PUNCH_LOCK_SEC = 20;
 /* 其他規則（陳軒朋 12/08「所有規則後台可編輯」）：settings.rules_cfg，後台「出勤月結 → 其他規則（可編輯）」改；每次請求讀一次（60 秒快取） */
-var RULES_DEF = { kpiSkip: "", ntcQuiet: "Q103", leaveUnitH: 1, daysOnly: 1, nightTail: 0, nueipLeave: 1, alcCut: 38200, alcLow: 240, alcHigh: 288, alcDayH: 10, alcPropDiv: 0, guardCheck: 1, propCheck: 1, officeCheck: 1, officeNos: "Q052,Q094,Q109,Q103", officeShow: "Q103", cadreTitles: "督導|襄理|協理|處長|副總|總經理|營運長|技術長|管理長|董事長", ruleFrom: "2026-12-07", warnMin: 15, warnTimes: 3, fixLimit: 3, fixFrom: "2026-12-08", fixBack: "2026-12-01", punchLockSec: 20, supTitles: "副總|經理|協理|襄理|督導|副理|幹部|主任|主管|處長|總經理|營運長|技術長|管理長", supDepts: "幹部|內勤|後勤|總管理處|財務|稽核|行政|人資|董事長", noRules: "ccx=秘書|財秘|行秘\ncct=總幹事|社區經理\nw=機動\nt=夜班|安管\nq=總公司|內勤|協理|幹部|經理|副理|襄理|行政|督導|會計|人資|助理|專員|主任|處長|副總|課長|組長|主管\nx=日班|保全|管理員|特勤|警衛|門禁" };
+var RULES_DEF = { kpiSkip: "", ntcQuiet: "Q103", leaveUnitH: 1, daysOnly: 1, nightTail: 0, nueipLeave: 1, alcCut: 38200, alcLow: 240, alcHigh: 288, alcDayH: 10, alcPropDiv: 0, guardCheck: 1, propCheck: 1, officeCheck: 1, officeNos: "Q052,Q094,Q109,Q103", officeShow: "Q103", cadreTitles: "督導|襄理|協理|處長|副總|總經理|營運長|技術長|管理長|董事長", ruleFrom: "2026-12-07", warnMin: 15, warnTimes: 3, fixLimit: 3, fixFrom: "2026-12-08", fixBack: "2026-12-01", fixCut: "2026-12-15", punchLockSec: 20, supTitles: "副總|經理|協理|襄理|督導|副理|幹部|主任|主管|處長|總經理|營運長|技術長|管理長", supDepts: "幹部|內勤|後勤|總管理處|財務|稽核|行政|人資|董事長", noRules: "ccx=秘書|財秘|行秘\ncct=總幹事|社區經理\nw=機動\nt=夜班|安管\nq=總公司|內勤|協理|幹部|經理|副理|襄理|行政|督導|會計|人資|助理|專員|主任|處長|副總|課長|組長|主管\nx=日班|保全|管理員|特勤|警衛|門禁" };
 var rulesCache = { ms: 0, v: null };
 async function loadRules(DB, force) {
   if (!force && rulesCache.v && Date.now() - rulesCache.ms < 6e4) return rulesCache.v;
@@ -6971,7 +6981,7 @@ async function loadRules(DB, force) {
   const v = { ...RULES_DEF, ...x };
   const D = (d) => /^\d{4}-\d{2}-\d{2}$/.test(d || ""), N = (n, lo, hi, dv) => Number.isFinite(+n) && +n >= lo && +n <= hi ? +n : dv, RE = (t, dv) => { try { return t ? new RegExp(t) : dv; } catch (e) { return dv; } };
   RULE_FROM = D(v.ruleFrom) ? v.ruleFrom : RULES_DEF.ruleFrom; WARN_MIN = N(v.warnMin, 0, 120, 15); WARN_TIMES = N(v.warnTimes, 0, 31, 3);
-  FIX_LIMIT = N(v.fixLimit, 0, 31, 3); FIX_FROM = D(v.fixFrom) ? v.fixFrom : RULES_DEF.fixFrom; FIX_BACK = D(v.fixBack) ? v.fixBack : ""; PUNCH_LOCK_SEC = N(v.punchLockSec, 0, 600, 20);
+  FIX_LIMIT = N(v.fixLimit, 0, 31, 3); FIX_FROM = D(v.fixFrom) ? v.fixFrom : RULES_DEF.fixFrom; FIX_BACK = D(v.fixBack) ? v.fixBack : ""; FIX_CUT = D(v.fixCut) ? v.fixCut : ""; if (FIX_CUT && FIX_FROM > FIX_CUT) FIX_FROM = FIX_CUT; PUNCH_LOCK_SEC = N(v.punchLockSec, 0, 600, 20);
   SUP_TITLE_RE = RE(v.supTitles, SUP_TITLE_RE); SUP_DEPT_RE = RE(v.supDepts, SUP_DEPT_RE);
   const nr = String(v.noRules || "").split(/\n+/).map((l) => l.split("=")).filter((a) => a.length === 2 && /^[a-z]{1,4}$/i.test(a[0].trim()) && a[1].trim()).map((a) => { try { return [a[0].trim().toLowerCase(), new RegExp(a[1].trim())]; } catch (e) { return null; } }).filter(Boolean);
   if (nr.length) NO_RULES = nr;
@@ -6980,7 +6990,16 @@ async function loadRules(DB, force) {
 }
 __name(loadRules, "loadRules");
 /* 補卡每月 3 次（只限案場同仁，幹部不限）：只算「補 12/8 以後日期」的補卡；補 12/7 以前（含 12/7）的日子不算、不限次數（陳軒朋 12/07：有人回補之前的，先開放） */
-var FIX_LIMIT = 3, FIX_FROM = "2026-12-08", FIX_BACK = "2026-12-01";
+var FIX_LIMIT = 3, FIX_FROM = "2026-12-08", FIX_BACK = "2026-12-01", FIX_CUT = "2026-12-15";
+/* 補卡截止（陳軒朋 12/13「洪英出勤與後台規則」三）：rules_cfg.fixCut（預設 2026-12-15，後台「規則設定 → 其他規則」可改，空白＝不截止）。
+   ①截止日（含）以前送出：照舊可補到 fixBack；截止日以後送出：只能補截止日（含）以後、最近 7 天內的日子，截止日以前的不再收。
+   ②補卡次數從截止日的卡開始算（每人每月 FIX_LIMIT 次，含截止日那個月）：fixFrom 比截止日晚時一律用截止日。
+   逾期或超過次數的，照「出勤核對」走：同案場主管簽名照片＋打卡鐘佐證交到後台，由後台「手動補卡」放行。 */
+function fixMinDate(today) {
+  const base = [addDays(today, -7), FIX_BACK || "9999"].sort()[0];
+  return FIX_CUT && today > FIX_CUT && base < FIX_CUT ? FIX_CUT : base;
+}
+__name(fixMinDate, "fixMinDate");
 var fixFromMs = /* @__PURE__ */ __name(() => twMs(FIX_FROM, "00:00"), "fixFromMs");
 async function fixUsed(DB, empId, date) {
   const m0 = date.slice(0, 8) + "01", m1 = date.slice(0, 8) + "31";
@@ -7515,7 +7534,7 @@ async function apiMy(req, env) {
     sites: (await activeSites(env)).map((x) => x.name),
     leaveTypes: types.length ? types : ["\u7279\u4F11", "\u4E8B\u5047", "\u75C5\u5047", "\u751F\u7406\u5047", "\u5BB6\u5EAD\u7167\u9867\u5047", "\u516C\u5047", "\u5A5A\u5047", "\u55AA\u5047", "\u88DC\u4F11/\u8ABF\u4F11"],
     recent: sched,
-    fix: { used: await fixUsed(DB, emp.id, today), limit: FIX_LIMIT, back: [addDays(today, -7), FIX_BACK || "9999"].sort()[0], sup: !!await supReason(DB, emp), active: today >= FIX_FROM },
+    fix: { used: await fixUsed(DB, emp.id, today), limit: FIX_LIMIT, back: fixMinDate(today), from: FIX_FROM, cut: FIX_CUT, sup: !!await supReason(DB, emp), active: today >= FIX_FROM },
     today
   });
 }
@@ -7535,7 +7554,9 @@ async function apiRequest(req, env) {
   const loc = isNum(b.lat) && isNum(b.lng) ? [b.lat, b.lng, isNum(b.acc) ? b.acc : null] : [null, null, null];
   if (b.kind === "punch") {
     /* 補卡最早可補到 rules_cfg.fixBack（陳軒朋 12/10「可以補 1 號開始的」，預設 2026-12-01）或最近 7 天，取較早的 */
-    const fixMin = [addDays(today, -7), FIX_BACK || "9999"].sort()[0];
+    const fixMin = fixMinDate(today);
+    if (DATE_RE.test(b.date || "") && b.date < fixMin && FIX_CUT && today > FIX_CUT && b.date < FIX_CUT)
+      return json({ error: "補卡已在 " + FIX_CUT.slice(5).replace("-", "/") + " 截止，" + FIX_CUT.slice(5).replace("-", "/") + " 以前的日子不能再補卡。這天真的有上班，請同案場主管在紙本出勤上簽名，拍照連同打卡鐘紀錄交到公司，後台核對後照樣算出勤；有疑問請找案場主管。" }, 400);
     if (!DATE_RE.test(b.date || "") || b.date > today || b.date < fixMin)
       return json({ error: "\u88DC\u5361\u6700\u65E9\u53EA\u80FD\u88DC\u5230 " + fixMin.slice(5).replace("-", "/") }, 400);
     if (b.io !== "in" && b.io !== "out")
@@ -7568,7 +7589,7 @@ async function apiRequest(req, env) {
     if (b.date >= FIX_FROM && !await supReason(DB, emp)) {
       const used = await fixUsed(DB, emp.id, b.date);
       if (used >= FIX_LIMIT)
-        return json({ error: "\u88DC\u5361\u6BCF\u4EBA\u6BCF\u6708\u6700\u591A 3 \u6B21\uFF0C\u4F60\u9019\u500B\u6708\u5DF2\u7D93\u7528\u5B8C\uFF0C\u7CFB\u7D71\u4E0D\u53D7\u7406\u3002\u6253\u5361\u6709\u554F\u984C\u8ACB\u6383\u6848\u5834\u7684\u7D19\u672C QR\uFF0C\u6216\u5230\u300C\u6709\u554F\u984C\u53CD\u6620\u300D\u8AAA\u660E\u3002" }, 409);
+        return json({ error: "補卡每人每月最多 " + FIX_LIMIT + " 次，你這個月已經用完，系統不受理。這天真的有上班，請同案場主管在紙本出勤上簽名，拍照連同打卡鐘紀錄交到公司，後台核對後照樣算出勤；有疑問請找案場主管。" }, 409);
     }
     /* 打了就不能改卡（陳軒朋 12/08）：這天已經有打卡紀錄的上班／下班，不能再用補卡改 */
     {
@@ -7860,9 +7881,13 @@ async function msgList(DB) {
     await DB.prepare("ALTER TABLE emp_msg ADD COLUMN diag TEXT").run();
   } catch (e) {
   }
-  const rows = (await DB.prepare(`SELECT m.id, m.ms, m.body, m.diag, m.to_names, m.reply, m.reply_ms, m.reply_by, e.name, e.emp_no, (SELECT name FROM sites WHERE id = e.site_id) AS site
+  try {
+    await DB.prepare("ALTER TABLE emp_msg ADD COLUMN cat TEXT").run();
+  } catch (e) {
+  }
+  const rows = (await DB.prepare(`SELECT m.id, m.ms, m.body, m.diag, m.to_names, m.cat, m.reply, m.reply_ms, m.reply_by, e.name, e.emp_no, (SELECT name FROM sites WHERE id = e.site_id) AS site
     FROM emp_msg m JOIN employees e ON e.id = m.emp_id WHERE m.ms >= ? ORDER BY (m.reply IS NULL) DESC, m.ms DESC LIMIT 200`).bind(Date.now() - 60 * 864e5).all()).results;
-  return rows.map((r) => ({ ...r, when: twDate(r.ms).slice(5) + " " + twClock(r.ms), replyWhen: r.reply_ms ? twDate(r.reply_ms).slice(5) + " " + twClock(r.reply_ms) : "" }));
+  return rows.map((r) => ({ ...r, toSup: r.cat === "ask" && !/管理處/.test(r.to_names || ""), when: twDate(r.ms).slice(5) + " " + twClock(r.ms), replyWhen: r.reply_ms ? twDate(r.reply_ms).slice(5) + " " + twClock(r.reply_ms) : "" }));
 }
 __name(msgList, "msgList");
 async function msgReply(DB, id, text, by) {
@@ -7952,7 +7977,10 @@ async function apiMsg(req, env, url) {
         if (x)
           sups.push(x);
       }
-    const toNames = ["\u8CC7\u8A0A\u90E8"].concat(sups.map((x) => x.name)).join("\u3001");
+    /* 員工疑問導回案場主管（陳軒朋 12/13「洪英出勤與後台規則」四）：cat=ask（出勤、薪資、規定疑問）只通知打卡案場的主管（approverInfo），
+       由案場主管對接；沒有案場主管才轉管理處。系統故障（cat=sys，預設）照舊給資訊部＋副本主管。每一則都存 emp_msg（cat）＋操作紀錄。 */
+    const ask = b.cat === "ask" && sups.length > 0, cat = b.cat === "ask" ? "ask" : "sys";
+    const toNames = cat === "ask" ? (ask ? sups.map((x) => x.name).join("\u3001") + "（案場主管）" : "管理處（沒有案場主管）") : ["\u8CC7\u8A0A\u90E8"].concat(sups.map((x) => x.name)).join("\u3001");
     const pg = (await DB.prepare("SELECT ms, kind, lat, lng, acc, err, ua FROM pings WHERE emp_id = ? ORDER BY ms DESC LIMIT 5").bind(emp.id).all()).results;
     const ss = await activeSites(env);
     const ua = (pg.find((x) => x.ua) || {}).ua || req.headers.get("User-Agent") || "";
@@ -7965,14 +7993,18 @@ async function apiMsg(req, env, url) {
       await DB.prepare("ALTER TABLE emp_msg ADD COLUMN diag TEXT").run();
     } catch (e) {
     }
-    const r = await DB.prepare("INSERT INTO emp_msg (ms, emp_id, body, to_names, diag) VALUES (?, ?, ?, ?, ?)").bind(Date.now(), emp.id, text, toNames, diag).run();
+    try {
+      await DB.prepare("ALTER TABLE emp_msg ADD COLUMN cat TEXT").run();
+    } catch (e) {
+    }
+    const r = await DB.prepare("INSERT INTO emp_msg (ms, emp_id, body, to_names, diag, cat) VALUES (?, ?, ?, ?, ?, ?)").bind(Date.now(), emp.id, text, toNames, diag, cat).run();
     const site = emp.site_id ? await DB.prepare("SELECT name FROM sites WHERE id = ?").bind(emp.site_id).first() : null;
     const who = emp.name + (emp.emp_no ? " " + emp.emp_no : "") + (site ? "\uFF08" + site.name + "\uFF09" : "");
-    const keys = new Set(MSG_ADMIN_NOS.concat(sups.map(msgKey)));
+    const keys = new Set((ask ? [] : MSG_ADMIN_NOS).concat(sups.map(msgKey)));
     keys.delete(msgKey(emp));
     if (keys.size)
-      await DB.prepare("INSERT INTO admin_notices (ms, title, body, to_emp_nos, source, read_json) VALUES (?, ?, ?, ?, ?, '{}')").bind(Date.now(), "\u6545\u969C\u53CD\u6620\uFF1A" + emp.name, who + "\uFF1A" + text + "\n" + diag + "\n\uFF08\u5F8C\u53F0\u300C\u8A0A\u606F\uFF0F\u54E1\u5DE5\u53CD\u6620\u300D\u53EF\u56DE\u8986\uFF09", [...keys].join(","), "\u54E1\u5DE5\u53CD\u6620#" + r.meta.last_row_id).run();
-    await audit(env, emp.name, "\u6545\u969C\u53CD\u6620", text.slice(0, 200) + "\uFF5C" + diag.slice(0, 300));
+      await DB.prepare("INSERT INTO admin_notices (ms, title, body, to_emp_nos, source, read_json) VALUES (?, ?, ?, ?, ?, '{}')").bind(Date.now(), (cat === "ask" ? "員工疑問：" : "\u6545\u969C\u53CD\u6620\uFF1A") + emp.name, who + "\uFF1A" + text + "\n" + diag + (cat === "ask" ? "\n（出勤、薪資、規定疑問：請案場主管對接；需要公司決定的再轉管理處。已留紀錄）" : "\n\uFF08\u5F8C\u53F0\u300C\u8A0A\u606F\uFF0F\u54E1\u5DE5\u53CD\u6620\u300D\u53EF\u56DE\u8986\uFF09"), [...keys].join(","), "\u54E1\u5DE5\u53CD\u6620#" + r.meta.last_row_id).run();
+    await audit(env, emp.name, cat === "ask" ? "員工疑問（給" + toNames + "）" : "\u6545\u969C\u53CD\u6620", text.slice(0, 200) + "\uFF5C" + diag.slice(0, 300));
     return json({ ok: true, to: toNames });
   }
   const rows = (await DB.prepare("SELECT id, ms, body, to_names, reply, reply_ms, reply_by FROM emp_msg WHERE emp_id = ? ORDER BY ms DESC LIMIT 20").bind(emp.id).all()).results;
@@ -11136,9 +11168,15 @@ async function adminRoutes(req, env, url, p, M, DB, b) {
     }
     const dup = await DB.prepare("SELECT id FROM requests WHERE emp_id = ? AND kind = 'punch' AND date = ? AND io = ? AND status IN ('pending','approved')").bind(id, b.date, io).first();
     if (dup) return json({ error: e.name + " " + b.date + (io === "in" ? " 上班" : " 下班") + "已經有補卡（待核准或已核准），請到下面清單處理" }, 409);
+    /* 出勤核對（陳軒朋 12/13「洪英出勤與後台規則」二）：電子打卡紙預設認可；不是電子打卡紙的要同案場主管簽名照片＋打卡鐘佐證才放行，沒有就不算出勤 */
+    const signer = String(b.signer || "").trim().slice(0, 20);
+    if (b.ev !== "epaper" && b.ev !== "sign")
+      return json({ error: "請選佐證：電子打卡紙，或同案場主管簽名照片＋打卡鐘佐證；都沒有依規則不算出勤，不能補" }, 400);
+    if (b.ev === "sign" && !signer) return json({ error: "請填簽名的案場主管姓名" }, 400);
+    const evTxt = b.ev === "epaper" ? "電子打卡紙" : "主管簽名（" + signer + "）＋打卡鐘";
     const now = Date.now(), note = String(b.note || "").trim().slice(0, 100);
-    await DB.prepare("INSERT INTO requests (emp_id, kind, date, io, time, reason, created_ms, status, decided_ms, decided_by) VALUES (?, 'punch', ?, ?, ?, ?, ?, 'approved', ?, '管理員')").bind(id, b.date, io, b.time, "後台手動補卡" + (note ? "：" + note : ""), now, now).run();
-    await audit(env, "管理員", "後台手動補卡", e.name + "｜" + b.date + " " + (io === "in" ? "上班" : "下班") + " " + b.time + (note ? "｜" + note : ""));
+    await DB.prepare("INSERT INTO requests (emp_id, kind, date, io, time, reason, created_ms, status, decided_ms, decided_by) VALUES (?, 'punch', ?, ?, ?, ?, ?, 'approved', ?, '管理員')").bind(id, b.date, io, b.time, "後台手動補卡｜佐證：" + evTxt + (note ? "：" + note : ""), now, now).run();
+    await audit(env, "管理員", "後台手動補卡", e.name + "｜" + b.date + " " + (io === "in" ? "上班" : "下班") + " " + b.time + "｜佐證：" + evTxt + (note ? "｜" + note : ""));
     return json({ ok: true, name: e.name });
   }
   /* 重置某人某月的補卡額度：之前用掉的次數歸零重新算（陳軒朋 12/07） */
