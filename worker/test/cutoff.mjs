@@ -19,12 +19,14 @@ if (sameMonth) {
   r = await req({ date: D(1), io: 'out', time: '18:00' }); c('第 4 次 → 擋下', r[0] === 409 && /最多 3 次/.test(r[1]), r);
 } else console.log('SKIP 次數（跨月）');
 r = await man({ date: D(5) }); c('後台補缺勤沒選佐證 → 拒絕', r[0] === 400, r);
-r = await man({ date: D(5), ev: 'sign' }); c('主管簽名沒填主管 → 拒絕', r[0] === 400, r);
-r = await man({ date: D(5), ev: 'sign', signer: '甲主管' }); c('主管簽名＋打卡鐘 → 放行', r[0] === 200, r);
+r = await man({ date: D(5), ev: 'sheet' }); c('勤務簽名表沒填主管 → 拒絕', r[0] === 400, r);
+r = await man({ date: D(5), ev: 'sheet', signer: '截止測員' }); c('主管不能簽自己的 → 拒絕', r[0] === 400 && /自己/.test(r[1]), r);
+r = await man({ date: D(5), ev: 'sheet', signer: '甲主管' }); c('勤務簽名表＋現場主管簽名 → 放行', r[0] === 200, r);
+r = await man({ date: D(5), io: 'out', time: '20:00', ev: 'clock' }); c('打卡鐘有紀錄 → 直接採認', r[0] === 200, r);
 const m = await (await fetch(B + '/api/msg', { method: 'POST', headers: H, body: JSON.stringify({ body: '我 12/3 的天數好像少算', cat: 'ask' }) })).json();
 c('疑問沒有案場主管 → 轉管理處並留紀錄', m.ok && /管理處/.test(m.to), m);
 const ib = await (await fetch(B + '/api/msg', { headers: H })).json();
 c('本人看得到這筆紀錄', (ib.items || []).some((x) => /少算/.test(x.body)), ib.items && ib.items[0]);
 const rs = execSync(`npx wrangler@3 d1 execute testdb --local --json --command "SELECT reason FROM requests WHERE emp_id = 81 AND date = '${D(5)}'"`).toString();
-c('補卡原因記下佐證', /佐證：主管簽名（甲主管）＋打卡鐘/.test(rs), rs.slice(0, 200));
+c('補卡原因記下佐證', /佐證：勤務簽名表（現場主管 甲主管 簽名）/.test(rs), rs.slice(0, 200));
 for (const x of t) console.log(x.join(' | '));
