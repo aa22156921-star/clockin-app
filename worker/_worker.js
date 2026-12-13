@@ -673,7 +673,7 @@ if (/\\bLine\\//i.test(navigator.userAgent) && location.search.indexOf('openExte
   }
   function enterMain() {
     hbApply(me.layout); payBtnInit();
-    if (!window.__tipsDone && me.tips && me.tips.length && window.ckTips) { window.__tipsDone = 1; window.ckTips(me.tips, function (id) { api('/api/tip-seen', { method: 'POST', body: JSON.stringify({ id: id }) }); }); } /* 後台發的個人顯示提醒 */
+    if (!window.__tipsDone && me.tips && me.tips.length && window.ckTips) { window.__tipsDone = 1; var axd = ''; try { axd = localStorage.getItem('ck_alexp') || ''; } catch (e) {} var tdA = new Date(Date.now() + 8 * 36e5).toISOString().slice(0, 10); var tpA = me.tips.filter(function (t) { return t.id !== 'alexp' || axd !== tdA; }); window.ckTips(tpA, function (id) { if (id === 'alexp') { try { localStorage.setItem('ck_alexp', tdA); } catch (e) {} return; } api('/api/tip-seen', { method: 'POST', body: JSON.stringify({ id: id }) }); }); } /* 後台發的個人顯示提醒 */
     if (!window.__offerDone && me.compOffers && me.compOffers.length) { window.__offerDone = 1; setTimeout(function () { me.compOffers.forEach(function (o) { var ok = confirm(o.date.slice(5).replace('-', '/') + ' ' + o.why + '。\\n要用補休 ' + (o.days >= 1 ? '1 天' : '半天') + ' 抵嗎？\\n按「確定」用補休抵；按「取消」不用，照原本記錄。'); api('/api/comp-offer', { method: 'POST', body: JSON.stringify({ id: o.id, ok: ok }) }); }); }, 1500); } /* 補休抵缺勤：本人同意才扣 */
     show('vMain'); $('bossRow').style.display = me.viewer ? 'flex' : 'none'; $('btnReport').style.visibility = me.canReport ? 'visible' : 'hidden'; if (!me.canReport) { $('btnReport').style.display = 'none'; $('payRow').appendChild($('msgBtn')); $('msgRow').style.display = 'none'; } if (!me.viewer && !me.isSup) { ['btnCheck', 'btnOut'].forEach(function (id) { $(id).parentNode.style.display = 'none'; }); $('btnBal').style.display = 'none'; $('btnBal').parentNode.appendChild($('btnPay')); } /* \u4E0D\u80FD\u5831\u73ED\u7684\u4EBA\uFF1A\u554F\u984C\u53CD\u6620\u653E\u5230\u85AA\u8CC7\u55AE\u65C1\u908A\u7684\u7A7A\u4F4D */ $('who').textContent = icon() + ' ' + greet() + '\uFF0C' + given(me.name); $('greet').textContent = subline(); if (me.empNo) { var sn = document.createElement('small'); sn.textContent = me.name + '\u3000' + me.empNo; /* 員編旁邊放全名 */ sn.style.cssText = 'display:block;font-size:.55em;margin-top:4px;opacity:.7;font-weight:normal;letter-spacing:.5px'; $('who').appendChild(sn); } rowsTidy(); btnGrid(HBL);
     var box = $('shifts'); box.innerHTML = '';
@@ -1087,8 +1087,8 @@ if (/\\bLine\\//i.test(navigator.userAgent) && location.search.indexOf('openExte
     var fl = $('fLeft'), fx = my && my.fix; fl.style.display = 'none'; fl.style.color = '';
     var fmd = function (x) { return String(x || '').slice(5).replace('-', '/'); }, tdy = (my && my.today) || '';
     var over = !!(fx && !fx.sup && fx.active && fx.used >= fx.limit); if (FIXUP) FIXUP.style.display = over ? 'flex' : 'none';
-    if (fx && !fx.sup && fx.active) { fl.style.display = ''; fl.textContent = '本月補卡已用 ' + fx.used + '／' + fx.limit + ' 次' + (over ? '：第 ' + (fx.limit + 1) + ' 次起要附照片（打卡鐘卡紙，或現場主管簽名的勤務簽到表，看得到日期、班別、案場），請按下面的＋加照片' : '（前 ' + fx.limit + ' 次直接通過）'); if (over) { fl.style.color = 'var(--bad, #b91c1c)'; fl.style.fontWeight = '700'; } }
-    else if (fx && fx.cut && tdy && tdy <= fx.cut) { fl.style.display = ''; fl.textContent = '補卡 ' + fmd(fx.cut) + ' 截止：' + fmd(fx.cut) + ' 以前漏打的卡請在 ' + fmd(fx.cut) + '（含）以前補完，之後就不能補了'; fl.style.color = 'var(--warn, #b45309)'; }
+    if (fx && !fx.sup && fx.active) { fl.style.display = ''; fl.textContent = '本月補卡已用 ' + fx.used + '／' + fx.limit + ' 次' + (over ? '：第 ' + (fx.limit + 1) + ' 次起照樣可以送，但要有照片主管才能核准（打卡鐘卡紙，或現場主管簽名的勤務簽到表，看得到日期、班別、案場），請按下面的＋加照片' : '（前 ' + fx.limit + ' 次直接通過）'); if (over) { fl.style.color = 'var(--bad, #b91c1c)'; fl.style.fontWeight = '700'; } }
+    else if (fx && fx.cut && tdy && tdy <= fx.cut) { fl.style.display = ''; fl.textContent = '補卡 ' + fmd(fx.cut) + ' 晚上截止：之前漏打的卡請在 ' + fmd(fx.cut) + '（含）以前補完，之後就不能補了'; fl.style.color = 'var(--warn, #b45309)'; }
     fixDefaultTime(); show('vFix'); window.scrollTo(0, 0);
   };
   $('fGo').onclick = function () {
@@ -1103,7 +1103,7 @@ if (/\\bLine\\//i.test(navigator.userAgent) && location.search.indexOf('openExte
       $('fGo').disabled = false;
       if (d.error) { $('fMsg').className = 'msg big err'; $('fMsg').textContent = d.error; return; }
       if (d.rejected) { $('fMsg').className = 'msg big err'; $('fMsg').textContent = '\u5DF2\u9000\u56DE\uFF1A' + d.message; loadMy(); return; }
-      $('fMsg').textContent = d.fix && d.fix.auto ? '已通過 ✓（本月補卡剩 ' + d.fix.left + ' 次）' : d.fix && d.fix.photo ? '已送出 ✓ 照片等主管核對後核准' : '\u5DF2\u9001\u51FA \u2713 \u7B49\u4E3B\u7BA1\u6838\u51C6' + (d.fix ? '（本月剩 ' + d.fix.left + ' 次）' : ''); setTimeout(function () { show('vMain'); loadMy(); }, d.fix ? 2500 : 1200);
+      $('fMsg').textContent = d.fix && d.fix.auto ? '已通過 ✓（本月補卡剩 ' + d.fix.left + ' 次）' : d.fix && d.fix.photo ? '已送出 ✓ 第 4 次起要有照片主管才能核准：沒附的請從「問題反映」傳照片' : '\u5DF2\u9001\u51FA \u2713 \u7B49\u4E3B\u7BA1\u6838\u51C6' + (d.fix ? '（本月剩 ' + d.fix.left + ' 次）' : ''); setTimeout(function () { show('vMain'); loadMy(); }, d.fix ? 2500 : 1200);
     }).catch(function () { $('fGo').disabled = false; $('fMsg').className = 'msg big err'; $('fMsg').textContent = '\u7DB2\u8DEF\u932F\u8AA4\uFF0C\u8ACB\u518D\u6309\u4E00\u6B21'; });
   };
 
@@ -1639,7 +1639,7 @@ if (/\\bLine\\//i.test(navigator.userAgent) && location.search.indexOf('openExte
 <div id="news" role="status" aria-live="polite"></div>
 <script>
 (function () {
-  var NEWS = { id: "2026-12-13a", times: 3, lines: ["補卡與出勤核對（12/13）", "補卡 12/15 截止：12/15 以前漏打的卡，請在 12/15（含）以前補完，之後就不能補了", "12/15 起每人每月前 3 次補卡直接通過，不用附照片（12 月也算）", "第 4 次起要附照片：有打卡鐘卡紙的拍卡紙上的上下班紀錄；沒有卡紙的拍勤務簽到表，要有現場主管簽名，看得到日期、班別、案場。兩種都沒有，不算出勤", "主管自己補卡，由另一位主管核准", "出勤、薪資、規定有疑問：「問題反映」選「出勤、薪資、規定有疑問」，會給你的案場主管對接，每一則都留紀錄；提問不是挑戰公司"] };
+  var NEWS = { id: "2026-12-13b", times: 3, lines: ["畫面小更新（12/13）", "「問題反映」多一個選單：出勤、薪資、規定有疑問，選這個會給你的案場主管對接，每一則都留紀錄", "補卡畫面：本月補卡超過 3 次時，「補充說明」下面會出現＋，可以附照片（打卡鐘卡紙，或現場主管簽名的勤務簽到表）"] };
   function get(k) { try { return localStorage.getItem(k); } catch (e) { return null; } }
   function set(k, v) { try { localStorage.setItem(k, v); } catch (e) {} }
   var seen = (get('news_seen') || '').split('|'), cnt = seen[0] === NEWS.id ? (+seen[1] || 0) : 0;
@@ -1697,6 +1697,8 @@ window.alCashOpen = function () {
   function draw() {
     okOver = false; msg.textContent = ''; info.textContent = ''; var ln = function (t, css) { info.appendChild(mk('div', t, css || '')); };
     if (!D) { ln('資料讀不到，請照實填，公司會再核對'); return; }
+    if (kd.value === '特休' && !(D.al && D.al.near)) { ln('特休平常不換代金，請排休。特休到期前一個月系統會提醒你，到時候再申請' + (D.al && D.al.end ? '（你這一期特休 ' + D.al.end.slice(5).replace('-', '/') + ' 到期，剩 ' + D.al.remain + ' 天）' : ''), 'font-weight:700'); go.disabled = true; return; }
+    go.disabled = false;
     if (kd.value === '特休') { if (D.al) { if (D.al.hire) ln('到職日 ' + D.al.hire); ln('特休應有 ' + D.al.entitled + ' 天｜已休 ' + D.al.used + ' 天｜剩餘 ' + D.al.remain + ' 天', 'font-weight:700'); } else ln('系統沒有你的到職日或特休資料，請照實填，公司會再核對');
       ln(D.leaves && D.leaves.length ? '本月你有申請或已經休的：' + D.leaves.join('、') : '本月你沒有申請或已經休的假'); }
     else if (kd.value === '補休') ln('你的補休剩餘 ' + (D.comp || 0) + ' 天', 'font-weight:700');
@@ -1706,7 +1708,7 @@ window.alCashOpen = function () {
     else if (m) { ln((m.status === 'rejected' ? '這一項公司核定不核發，有疑問請用「問題反映」' : '這一項你已經登記過 ' + m.days + ' 天，再送出會改成新的天數'), 'color:var(--warn,#b45309)'); d.value = m.days; nt.value = m.note || ''; } else { d.value = ''; nt.value = ''; }
   }
   kd.onchange = draw;
-  fetch('/api/al-cash', { credentials: 'same-origin', headers: hd }).then(function (r) { return r.json(); }).then(function (x) { D = x && x.ok ? x : null; draw(); }).catch(function () { D = null; draw(); });
+  fetch('/api/al-cash', { credentials: 'same-origin', headers: hd }).then(function (r) { return r.json(); }).then(function (x) { D = x && x.ok ? x : null; if (D && !(D.al && D.al.near) && kd.value === '特休') kd.value = '補休'; draw(); }).catch(function () { D = null; draw(); });
   go.onclick = function () {
     var v = Number(d.value), rm = remainOf(); if (!(v >= 0.5 && v <= 30) || Math.round(v * 2) !== v * 2) { msg.textContent = '請填天數（0.5～30，半天填 0.5）'; return; }
     if (kd.value === '其他' && !nt.value.trim()) { msg.textContent = '「其他」請在備註寫清楚是什麼'; return; }
@@ -1971,7 +1973,7 @@ var ADMIN_HTML = `<!DOCTYPE html>
         <div class="row"><input type="month" id="nlMonth"><button id="nlLoad">查詢</button><span class="muted" id="nlMsg"></span></div>
         <div class="scroll"><table><thead><tr><th>類別</th><th>日期</th><th>姓名</th><th>員編</th><th>假別／加班類型</th><th>時間</th><th>時數</th><th>人易狀態</th><th>有沒有算</th></tr></thead><tbody id="nlRows"></tbody></table></div>
       </details>
-      <details class="card" id="fxCard" open><summary style="font-weight:700;font-size:16px;cursor:pointer">補卡紀錄（案場同仁每人每月 3 次，第 4 次起系統不受理） <span class="muted" id="fxSum"></span></summary>
+      <details class="card" id="fxCard" open><summary style="font-weight:700;font-size:16px;cursor:pointer">補卡紀錄（每人每月前 3 次直接通過，第 4 次起要附照片才能核准） <span class="muted" id="fxSum"></span></summary>
         <div class="row" style="margin-top:8px"><input type="month" id="fxMonth"><button id="fxLoad">查詢</button><button id="fxCsv">下載 Excel（CSV）</button><label><input type="checkbox" id="fxSup"> 也顯示幹部（不限次數）</label><span class="muted" id="fxMsg"></span></div>
         <p class="muted" style="margin:6px 0">只算補 12/8 以後日期的補卡；補 12/7 以前（含 12/7）的日子不算、不限次數。待核准、已核准都算一次；被退回的不算。幹部、主管、內勤不限次數。</p>
         <div class="scroll"><table><thead><tr><th>姓名</th><th>案場</th><th>本月已用</th><th>剩餘</th><th>明細</th></tr></thead><tbody id="fxRows"></tbody></table></div>
@@ -2180,7 +2182,7 @@ var ADMIN_HTML = `<!DOCTYPE html>
       <details class="card" id="rgCard"><summary style="font-weight:700;font-size:16px;cursor:pointer">其他規則（可編輯）</summary>
         <p class="muted" style="margin:6px 0">原本寫死在程式裡的規則都在這裡改；改完按儲存，下一次計算就照新規則。工時、補休、夜間加班、報班、加退保、登入、人員資料的規則在各自頁面。</p>
         <div class="row"><label>遲到／早退：幾分鐘內只提醒<input type="number" id="rgWm" style="width:64px"></label><label>每月前幾次只提醒<input type="number" id="rgWt" style="width:64px"></label><label>從哪天開始算<input type="date" id="rgRf"></label></div>
-        <div class="row"><label>補卡每月幾次<input type="number" id="rgFl" style="width:64px"></label><label>補卡次數從哪天的卡開始算<input type="date" id="rgFf"></label><label title="App 補卡除了最近 7 天，也可以補到這天（陳軒朋 12/10：可以補 1 號開始的）；空白＝只能補最近 7 天">補卡最早可以補到<input type="date" id="rgFb"></label><label title="這天以後不再收這天以前的補卡；補卡次數也從這天的卡開始算（比上一格早時以這天為準）。空白＝不截止（陳軒朋 12/13）">補卡截止日<input type="date" id="rgFc"></label></div>
+        <div class="row"><label>補卡每月幾次<input type="number" id="rgFl" style="width:64px"></label><label>補卡次數從哪天的卡開始算<input type="date" id="rgFf"></label><label title="App 補卡除了最近 7 天，也可以補到這天（陳軒朋 12/10：可以補 1 號開始的）；空白＝只能補最近 7 天">補卡最早可以補到<input type="date" id="rgFb"></label><label title="這天是最後一天不限次數；隔天起不再收這天以前的補卡（這天本身還能補），補卡次數從隔天的卡開始算（比上一格晚時以隔天為準）。空白＝不截止（陳軒朋 12/13）">補卡截止日<input type="date" id="rgFc"></label></div>
         <div class="row"><label>打卡後幾秒內不能改成另一種卡<input type="number" id="rgPl" style="width:70px"></label><label>請假（非整天）最小單位<input type="number" step="0.5" id="rgLu" style="width:60px"> 小時（1＝只能請整數小時，0＝不限）</label><label>出勤計算<select id="rgDo"><option value="1">只看出勤天數（有打卡就算一天，不算早退、不對照班表）</option><option value="0">照工時算早退、缺下班卡</option></select></label><label>保全出勤規範<select id="rgGc"><option value="1">檢查：做滿 12 小時、前後合計差 40 分內（±20）才符合，不符合標早退／缺下班卡（天數照算）</option><option value="0">不檢查</option></select></label><label>夜班隔天早上的下班卡<select id="rgNt"><option value="1">算前一晚那一班（不另外算一天、不判早退）</option><option value="0">照日期算（當天有紀錄就算一天）</option></select></label><label title="陳軒朋 12/13：上班卡往後找 16 小時內的下班卡，跨日的下班掛回上班那天；人易紀錄也一起配。開之前先看「個人出勤統計」下面的前後差異">夜班跨日配對<select id="rgSp"><option value="0">不用（照上一格）</option><option value="1">依班配對（App、補卡、人易一起配）</option></select></label><label title="陳軒朋 12/12：排程每天從人易抓已通過的請假單、加班單">人易的請假、加班單<select id="rgNl"><option value="1">算進出勤（那天 App 已經有請假就不重複算；加班單只認列核准加班）</option><option value="0">不算（只留紀錄）</option></select></label><label>特休代金（保全）：月薪<input type="number" id="rgAc" style="width:80px">以下 ÷<input type="number" id="rgAl" style="width:60px">、超過 ÷<input type="number" id="rgAh" style="width:60px">，再 × 一天<input type="number" id="rgAd" style="width:50px">小時</label><label>特休代金（物業、其他）：月薪 ÷<input type="number" id="rgAp" style="width:50px">（0＝當月日曆天，大月 31、小月 30）</label><label>物業出勤規範<select id="rgPc"><option value="1">檢查：做滿 9 小時、前後合計差 30 分內（±15）才符合，不符合標早退／缺下班卡（只標出來）</option><option value="0">不檢查</option></select></label><label title="陳軒朋 12/10：目前內勤只有這幾位，其餘是長官、部門幹部（幹部規則未定）">內勤是哪幾位（員編，逗號分隔）<input id="rgOn" style="width:220px"></label><label title="陳軒朋 12/10「物業編號 保全編號 不再搞錯」：員編 cc／x、t、w 的人，只有職稱符合這些、部門寫（幹部）或後台加入的才算幹部；案場的經理、副理、主任、社區經理照員編算物業／保全">有員編開頭的人，哪些職稱才算幹部<input id="rgCt" style="width:320px"></label><label title="陳軒朋 12/10「只是我個人了解 現場合理乎」「不用告知所有人」：內勤早退與「如果照分鐘扣」只有這幾位在 App 看得到，後台照常">App 上誰看得到內勤早退／照分鐘扣試算（員編）<input id="rgOs" style="width:120px"></label><label>內勤出勤規範<select id="rgOc"><option value="1">檢查：照工時規則內勤的小時與緩衝，不符合標早退（只標出來，下班後當天就看得到）</option><option value="0">不檢查</option></select></label></div>
         <div class="row"><label style="flex:1">只收「有人找我」的通知（員編，逗號分開；系統提醒如綁定錯誤、人員資料、自動出編不顯示）<input id="rgNq" style="width:100%"></label></div>
         <div class="row"><label style="flex:1">不列入案場 KPI 的案場（案場名稱=從哪天起，逗號分開；例：王者鄉=2026-12-11。查詢的期間有到那天以後，整段期間都不算這個案場）<input id="rgKs" style="width:100%"></label></div>
@@ -6708,6 +6710,19 @@ function alDayMin(grant, guard) {
 }
 __name(alDayMin, "alDayMin");
 var alTxt = (min, grant, guard) => Math.round((Number(min) || 0) / alDayMin(grant, guard) * 100) / 100 + " \u5929";
+/* 特休平常不換代金（陳軒朋 12/13「現在特休沒有代金，只有到期才會自動提醒換代金，快到剩一個月提醒就好」）：
+   特休這一期的結束日在 31 天內、還有剩餘，才可以在 App 申請特休代金，並在 App 上方提醒本人（一天一次）。代金金額照 alCashAmt */
+function alNear(al, today) {
+  const end = al && String(al.period || "").split("\uFF5E")[1] || "";
+  return { end: DATE_RE.test(end) ? end : "", near: !!(al && Number(al.remain) > 0 && DATE_RE.test(end) && end >= today && end <= addDays(today, 31)) };
+}
+__name(alNear, "alNear");
+async function alExpTip(env, emp) {
+  try { const today = twDate(Date.now()), al = await alInfo(env, emp, today), n = alNear(al, today);
+    if (!n.near) return null;
+    return { id: "alexp", lines: ["特休快到期了", "你的特休還剩 " + al.remain + " 天，" + n.end.slice(5).replace("-", "/") + " 到期", "可以排休，或按「填寫」申請換成代金"], form: "alcash" };
+  } catch (e) { return null; } }
+__name(alExpTip, "alExpTip");
 async function alInfo(env, emp, today) {
   let dayMin = 480; const days = (m) => Math.round((Number(m) || 0) / dayMin * 100) / 100;
   if (await hasOwnAL(env, emp.id)) {
@@ -6999,7 +7014,7 @@ async function loadRules(DB, force) {
   const v = { ...RULES_DEF, ...x };
   const D = (d) => /^\d{4}-\d{2}-\d{2}$/.test(d || ""), N = (n, lo, hi, dv) => Number.isFinite(+n) && +n >= lo && +n <= hi ? +n : dv, RE = (t, dv) => { try { return t ? new RegExp(t) : dv; } catch (e) { return dv; } };
   RULE_FROM = D(v.ruleFrom) ? v.ruleFrom : RULES_DEF.ruleFrom; WARN_MIN = N(v.warnMin, 0, 120, 15); WARN_TIMES = N(v.warnTimes, 0, 31, 3);
-  FIX_LIMIT = N(v.fixLimit, 0, 31, 3); FIX_FROM = D(v.fixFrom) ? v.fixFrom : RULES_DEF.fixFrom; FIX_BACK = D(v.fixBack) ? v.fixBack : ""; FIX_CUT = D(v.fixCut) ? v.fixCut : ""; if (FIX_CUT && FIX_FROM > FIX_CUT) FIX_FROM = FIX_CUT; PUNCH_LOCK_SEC = N(v.punchLockSec, 0, 600, 20);
+  FIX_LIMIT = N(v.fixLimit, 0, 31, 3); FIX_FROM = D(v.fixFrom) ? v.fixFrom : RULES_DEF.fixFrom; FIX_BACK = D(v.fixBack) ? v.fixBack : ""; FIX_CUT = D(v.fixCut) ? v.fixCut : ""; if (FIX_CUT && FIX_FROM > addDays(FIX_CUT, 1)) FIX_FROM = addDays(FIX_CUT, 1); PUNCH_LOCK_SEC = N(v.punchLockSec, 0, 600, 20);
   SUP_TITLE_RE = RE(v.supTitles, SUP_TITLE_RE); SUP_DEPT_RE = RE(v.supDepts, SUP_DEPT_RE);
   const nr = String(v.noRules || "").split(/\n+/).map((l) => l.split("=")).filter((a) => a.length === 2 && /^[a-z]{1,4}$/i.test(a[0].trim()) && a[1].trim()).map((a) => { try { return [a[0].trim().toLowerCase(), new RegExp(a[1].trim())]; } catch (e) { return null; } }).filter(Boolean);
   if (nr.length) NO_RULES = nr;
@@ -7010,8 +7025,9 @@ __name(loadRules, "loadRules");
 /* 補卡每月 3 次（只限案場同仁，幹部不限）：只算「補 12/8 以後日期」的補卡；補 12/7 以前（含 12/7）的日子不算、不限次數（陳軒朋 12/07：有人回補之前的，先開放） */
 var FIX_LIMIT = 3, FIX_FROM = "2026-12-08", FIX_BACK = "2026-12-01", FIX_CUT = "2026-12-15";
 /* 補卡截止（陳軒朋 12/13「洪英出勤與後台規則」三）：rules_cfg.fixCut（預設 2026-12-15，後台「規則設定 → 其他規則」可改，空白＝不截止）。
+   截止日＝最後一天不限次數（陳軒朋 12/13「12 月只到明天晚上結束，16 號只剩三次」）。
    ①截止日（含）以前送出：照舊可補到 fixBack；截止日以後送出：只能補截止日（含）以後、最近 7 天內的日子，截止日以前的不再收。
-   ②補卡次數從截止日的卡開始算（每人每月 FIX_LIMIT 次，含截止日那個月）：fixFrom 比截止日晚時一律用截止日。
+   ②補卡次數從截止日隔天的卡開始算（每人每月 FIX_LIMIT 次，含 12 月）：fixFrom 比截止日隔天晚時一律用截止日隔天。
    逾期或超過次數的，照「出勤核對」走：同案場主管簽名照片＋打卡鐘佐證交到後台，由後台「手動補卡」放行。 */
 function fixMinDate(today) {
   const base = [addDays(today, -7), FIX_BACK || "9999"].sort()[0];
@@ -7579,7 +7595,7 @@ async function apiRequest(req, env) {
     /* 補卡最早可補到 rules_cfg.fixBack（陳軒朋 12/10「可以補 1 號開始的」，預設 2026-12-01）或最近 7 天，取較早的 */
     const fixMin = fixMinDate(today);
     if (DATE_RE.test(b.date || "") && b.date < fixMin && FIX_CUT && today > FIX_CUT && b.date < FIX_CUT)
-      return json({ error: "補卡已在 " + FIX_CUT.slice(5).replace("-", "/") + " 截止，" + FIX_CUT.slice(5).replace("-", "/") + " 以前的日子不能再補卡。這天真的有上班，請拍照從「問題反映」傳給公司：有打卡鐘卡紙的拍卡紙上的上下班紀錄；沒有卡紙的拍勤務簽到表，要有現場主管簽名，看得到日期、班別、案場。兩種都沒有，不算出勤；有疑問請找案場主管。" }, 400);
+      return json({ error: "補卡已在 " + FIX_CUT.slice(5).replace("-", "/") + " 晚上截止，" + addDays(FIX_CUT, -1).slice(5).replace("-", "/") + "（含）以前的日子不能再補卡。這天真的有上班，請拍照從「問題反映」傳給公司：有打卡鐘卡紙的拍卡紙上的上下班紀錄；沒有卡紙的拍勤務簽到表，要有現場主管簽名，看得到日期、班別、案場。兩種都沒有，不算出勤；有疑問請找案場主管。" }, 400);
     if (!DATE_RE.test(b.date || "") || b.date > today || b.date < fixMin)
       return json({ error: "\u88DC\u5361\u6700\u65E9\u53EA\u80FD\u88DC\u5230 " + fixMin.slice(5).replace("-", "/") }, 400);
     if (b.io !== "in" && b.io !== "out")
@@ -7610,11 +7626,10 @@ async function apiRequest(req, env) {
     }
     /* 補卡每人每月最多 3 次（遲到、早退、忘記打卡、定位失敗合併計算），第 4 次起自動阻攔；12/7 起生效；幹部不限（陳軒朋 12/05） */
     /* 補卡規則（陳軒朋 12/13 晚，以這版為準）：補卡截止日（FIX_CUT）起每人每月前 FIX_LIMIT（3）次直接通過、不用附照片（幹部、主管也一樣算）；
-       第 4 次起要附照片才受理：①有打卡鐘卡紙 → 拍卡紙上的上下班紀錄；②沒有卡紙 → 拍勤務簽到表，要有現場主管（案場或勤務主管）簽名證明是本人，看得到日期、班別、案場。
+       第 4 次起照收、等主管核准，要附照片才能核准：①有打卡鐘卡紙 → 拍卡紙上的上下班紀錄；②沒有卡紙 → 拍勤務簽到表，要有現場主管（案場或勤務主管）簽名證明是本人，看得到日期、班別、案場。
        兩種都沒有不算出勤；主管自己補卡要由另一位主管核准（不能審自己，原本就有）。截止日以前的舊規則（不限次數、要主管核准、幹部不限）照舊 */
     const fixCnt = b.date >= FIX_FROM && (!!FIX_CUT || !await supReason(DB, emp)), fixN = fixCnt ? await fixUsed(DB, emp.id, b.date) : 0, fixOver = fixCnt && fixN >= FIX_LIMIT;
-    if (fixOver && !FIX_PHOTO_RE.test(reason))
-      return json({ error: "這個月已經補卡 " + fixN + " 次，第 " + (FIX_LIMIT + 1) + " 次起要附照片才受理：①有打卡鐘卡紙，拍卡紙上的上下班紀錄；②沒有卡紙，拍勤務簽到表，要有現場主管（案場或勤務主管）簽名，看得到日期、班別、案場。請按「補充說明」下面的＋加照片。兩種都沒有，不算出勤。", needPhoto: true }, 409);
+    /* 第 4 次起不擋送出（陳軒朋 12/13 晚「第 4 次起不擋，但要附照片才能核准」）：原因開頭加標記、等主管核准；沒照片 decide() 不給核准 */
     /* 打了就不能改卡（陳軒朋 12/08）：這天已經有打卡紀錄的上班／下班，不能再用補卡改 */
     {
       const d0 = twMs(b.date, "00:00"), pi = await DB.prepare("SELECT ms FROM pings WHERE emp_id = ? AND kind = 'in' AND ms >= ? AND ms < ? ORDER BY ms LIMIT 1").bind(emp.id, d0, d0 + 864e5).first();
@@ -8752,7 +8767,7 @@ async function apiMe(req, env) {
     locate,
     layout: await homeLayout(env.DB),
     punchConfirm: await punchConfirmOn(env.DB),
-    tips: await empTips(env.DB, emp.id),
+    tips: await empTips(env.DB, emp.id).then(async (t) => { const x = await alExpTip(env, emp); return x ? t.concat([x]) : t; }),
     compOffers: await compOffers(env.DB, emp.id)
   });
 }
@@ -13013,7 +13028,7 @@ var worker_default = {
         await env.DB.prepare(AL_CASH_SQL).run();
         const mine = (await env.DB.prepare("SELECT kind, days, note, status, ok_days, pay_month FROM al_cash_k WHERE emp_id = ?").bind(emp.id).all()).results;
         const comp = Math.round(((await env.DB.prepare("SELECT SUM(days) AS d FROM comp_leave WHERE emp_id = ?").bind(emp.id).first().catch(() => null) || {}).d || 0) * 100) / 100;
-        return json({ ok: true, comp, al: al ? { hire: al.hire || "", period: al.period || "", entitled: al.entitled, used: al.used, remain: al.remain, source: al.source } : null, leaves: lv, alMonth: Math.round(alM * 100) / 100, mine });
+        return json({ ok: true, comp, al: al ? { hire: al.hire || "", period: al.period || "", entitled: al.entitled, used: al.used, remain: al.remain, source: al.source, end: alNear(al, today).end, near: alNear(al, today).near } : null, leaves: lv, alMonth: Math.round(alM * 100) / 100, mine });
       }
       if (p === "/api/al-cash" && M === "POST") {
         const emp = await currentEmployee(req, env); if (!emp || !emp.active) return json({ error: "請先綁定" }, 401);
@@ -13022,6 +13037,8 @@ var worker_default = {
         /* 主頁有固定的「代金申請」按鈕後不再看提醒有沒有過期，隨時可以填（填寫時間有記）；類別：特休／補休／其他 */
         const kind = AL_CASH_KINDS.includes(b.kind) ? b.kind : "特休", note = String(b.note || "").trim().slice(0, 100);
         if (kind === "其他" && !note) return json({ error: "「其他」請在備註寫清楚是什麼" }, 400);
+        if (kind === "特休") { let alx = null; const td = twDate(Date.now()); try { alx = await alInfo(env, emp, td); } catch (e) {} const nx = alNear(alx, td);
+          if (!nx.near) return json({ error: "特休平常不換代金，請排休；特休到期前一個月系統會提醒你，到時候再申請" + (nx.end ? "（你這一期特休 " + nx.end.slice(5).replace("-", "/") + " 到期）" : "") }, 400); }
         await env.DB.prepare(AL_CASH_SQL).run();
         /* 已通過的不讓本人改掉（陳軒朋 12/11：申請 → 通過 → 計入當月代金小計）；待審、不通過的可以重填，重填後回到待審 */
         const old = await env.DB.prepare("SELECT status, ok_days FROM al_cash_k WHERE emp_id = ? AND kind = ?").bind(emp.id, kind).first().catch(() => null);

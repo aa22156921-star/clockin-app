@@ -11,13 +11,13 @@ const man = async (b) => { const r = await fetch(B + '/api/admin/requests/manual
 const t = []; const c = (n, cond, g) => t.push([cond ? 'PASS' : 'FAIL', n, JSON.stringify(g)]);
 let r;
 const my = await (await fetch(B + '/api/my', { headers: H })).json();
-c('App 補卡最早日期＝截止日', my.fix && my.fix.back === cut && my.fix.from === cut, my.fix);
+c('App 補卡最早日期＝截止日、次數從隔天算', my.fix && my.fix.back === cut && my.fix.from === D(2), my.fix);
 r = await req({ date: D(5), io: 'in', time: '08:00' }); c('截止後補截止日以前 → 拒絕（說明找主管簽名）', r[0] === 400 && /截止/.test(r[1]), r);
-const sameMonth = D(2).slice(0, 7) === D(0).slice(0, 7) && cut.slice(0, 7) === D(0).slice(0, 7);
+const sameMonth = cut.slice(0, 7) === D(1).slice(0, 7);
 if (sameMonth) {
-  for (const d of [D(2), D(1), cut]) { r = await req({ date: d, io: 'in', time: '08:00' }); c('前 3 次補卡 ' + d + ' → 可以', r[0] === 200, r); }
-  r = await req({ date: D(1), io: 'out', time: '18:00' }); c('第 4 次沒附照片 → 擋下，說明兩條路', r[0] === 409 && /附照片/.test(r[1]) && /卡紙/.test(r[1]) && /勤務簽到表/.test(r[1]), r);
-  r = await req({ date: D(1), io: 'out', time: '18:00', reason: '忘記打卡：http://x/f/abc123.jpg' }); c('第 4 次附照片 → 受理（等主管核准）', r[0] === 200, r);
+  r = await req({ date: cut, io: 'in', time: '08:00' }); c('截止日當天的卡還能補（不算次數，等核准）', r[0] === 200, r);
+  for (const [d, io, tm] of [[D(2), 'in', '08:00'], [D(1), 'in', '08:00'], [D(2), 'out', '18:00']]) { r = await req({ date: d, io, time: tm }); c('前 3 次補卡 ' + d + ' ' + io + ' → 可以', r[0] === 200, r); }
+  r = await req({ date: D(1), io: 'out', time: '18:00' }); c('第 4 次沒附照片 → 照收（等核准，要照片才能核准）', r[0] === 200, r);
 } else console.log('SKIP 次數（跨月）');
 r = await man({ date: D(5) }); c('後台補缺勤沒選佐證 → 拒絕', r[0] === 400, r);
 r = await man({ date: D(5), ev: 'clock' }); c('後台補缺勤沒貼照片 → 拒絕', r[0] === 400 && /照片/.test(r[1]), r);
@@ -33,7 +33,8 @@ c('疑問沒有案場主管 → 轉管理處並留紀錄', m.ok && /管理處/.t
 const ib = await (await fetch(B + '/api/msg', { headers: H })).json();
 c('本人看得到這筆紀錄', (ib.items || []).some((x) => /少算/.test(x.body)), ib.items && ib.items[0]);
 if (sameMonth) { const st = execSync(`npx wrangler@3 d1 execute testdb --local --json --command "SELECT status, decided_by FROM requests WHERE emp_id = 81 AND kind = 'punch' AND date >= '${cut}'"`).toString();
-  c('前 3 次直接通過（系統自動），第 4 次等核准', (st.match(/"approved"/g) || []).length === 3 && (st.match(/"pending"/g) || []).length === 1 && /每月前 3 次/.test(st), st.slice(-300)); }
+  c('前 3 次直接通過（系統自動），第 4 次等核准', (st.match(/"approved"/g) || []).length === 3 && (st.match(/"pending"/g) || []).length === 2 && /每月前 3 次/.test(st), st.slice(-300)); }
+if (sameMonth) { const s4 = execSync(`npx wrangler@3 d1 execute testdb --local --json --command "SELECT reason FROM requests WHERE emp_id = 81 AND date = '${D(1)}' AND io = 'out'"`).toString(); c('第 4 次原因加上附照片標記', /第 4 次起・附照片/.test(s4), s4.slice(-200)); }
 const rs = execSync(`npx wrangler@3 d1 execute testdb --local --json --command "SELECT reason FROM requests WHERE emp_id = 81 AND date = '${D(5)}'"`).toString();
 c('補卡原因記下佐證', /佐證：勤務簽到表（現場主管 甲主管 簽名） http:\/\/x\/f\/p1\.jpg/.test(rs), rs.slice(0, 200));
 for (const x of t) console.log(x.join(' | '));
