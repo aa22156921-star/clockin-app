@@ -1088,7 +1088,7 @@ if (/\\bLine\\//i.test(navigator.userAgent) && location.search.indexOf('openExte
     var fl = $('fLeft'), fx = my && my.fix; fl.style.display = 'none'; fl.style.color = '';
     var fmd = function (x) { return String(x || '').slice(5).replace('-', '/'); }, tdy = (my && my.today) || '';
     var over = !!(fx && !fx.sup && fx.active && fx.used >= fx.limit); if (FIXUP) FIXUP.style.display = over ? 'flex' : 'none';
-    if (fx && !fx.sup && fx.active) { fl.style.display = ''; fl.textContent = '本月補卡已用 ' + fx.used + '／' + fx.limit + ' 次' + (over ? '：第 ' + (fx.limit + 1) + ' 次起照樣可以送，但要有照片後台才能核准（打卡鐘卡紙，或現場主管簽名的勤務簽到表，看得到日期、班別、案場），請按下面的＋加照片' : '（前 ' + fx.limit + ' 次直接通過）'); if (over) { fl.style.color = 'var(--bad, #b91c1c)'; fl.style.fontWeight = '700'; } }
+    if (fx && !fx.sup && fx.active) { fl.style.display = ''; fl.textContent = '本月補卡已用 ' + fx.used + '／' + fx.limit + ' 次' + (over ? '：第 ' + (fx.limit + 1) + ' 次起照樣可以送，但要有照片後台才能核准（有電子打卡鐘的案場拍打卡紙；沒有打卡鐘的拍勤務簽到表，要有勤務負責主管簽字，看得到日期、班別、案場），請按下面的＋加照片' : '（前 ' + fx.limit + ' 次直接通過）'); if (over) { fl.style.color = 'var(--bad, #b91c1c)'; fl.style.fontWeight = '700'; } }
     else if (fx && fx.cut && tdy && tdy <= fx.cut) { fl.style.display = ''; fl.textContent = '補卡 ' + fmd(fx.cut) + ' 晚上截止：之前漏打的卡請在 ' + fmd(fx.cut) + '（含）以前補完，之後就不能補了'; fl.style.color = 'var(--warn, #b45309)'; }
     fixDefaultTime(); show('vFix'); window.scrollTo(0, 0);
   };
@@ -1959,7 +1959,7 @@ var ADMIN_HTML = `<!DOCTYPE html>
         <p class="muted" style="margin:6px 0">找人 → 選日期、上班或下班、時間 → 選佐證 → 送出，直接記為已核准，會算進出勤；不算進本人每月 3 次。已經打過的卡不能改。<br>佐證（12/13 晚補卡規則）：一定要有照片（從問題反映傳來，把照片連結貼進來）。①有打卡鐘卡紙 → 拍卡紙上的上下班紀錄（卡紙有機器印的日期；打卡鐘是案場自己的，後台沒有它的資料）；②沒有卡紙 → 勤務簽到表，要有現場主管（案場或勤務主管）簽名證明本人，看得到日期、班別、案場；主管不能簽自己的。兩種都沒有＝不算出勤、不能補。</p>
         <div class="row"><input id="mfWho" list="mfList" placeholder="姓名或員編" size="14"><datalist id="mfList"></datalist>
           <input type="date" id="mfDate"><select id="mfIo"><option value="in">上班</option><option value="out">下班</option></select><input type="time" id="mfTime" value="09:00">
-          <select id="mfEv"><option value="">佐證…</option><option value="clock">打卡鐘卡紙照片</option><option value="sheet">勤務簽到表照片（現場主管簽名）</option><option value="none">都沒有</option></select><input id="mfSign" placeholder="簽名主管姓名" size="10" style="display:none"><input id="mfPhoto" placeholder="照片連結（問題反映裡的）" size="18">
+          <select id="mfEv"><option value="">佐證…</option><option value="clock">電子打卡鐘的打卡紙照片</option><option value="sheet">勤務簽到表照片（沒有電子打卡鐘的案場，勤務負責主管簽字）</option><option value="none">都沒有</option></select><input id="mfSign" placeholder="簽字的勤務負責主管" size="10" style="display:none"><input id="mfPhoto" placeholder="照片連結（問題反映裡的）" size="18">
           <input id="mfNote" placeholder="原因（例：手機壞了）" size="16"><button class="primary" id="mfGo">送出</button><span class="muted" id="mfMsg"></span></div>
       </details>
       <details class="card" id="lmCard"><summary style="font-weight:700;font-size:16px;cursor:pointer">代登請假（紙本假單）</summary>
@@ -3024,7 +3024,17 @@ var ADMIN_HTML = `<!DOCTYPE html>
     if (r.status !== 'pending') return w;
     var ok = el('button', '\u6838\u51C6', 'primary sm'), no = el('button', '\u9000\u56DE', 'sm');
     var go = function (yes, nt) { ok.disabled = no.disabled = true; api('/requests/decide', { id: r.id, ok: yes, note: nt || '' }).then(after).catch(function (x) { alert(x.message); after(); }); };
-    ok.onclick = function () { /* 第 4 次起的補卡沒附照片：貼上問題反映裡的照片連結才能核准（陳軒朋 12/13 晚） */ if (r.kind === 'punch' && /^【第 4 次起/.test(r.reason || '') && !/\\/f\\/[A-Za-z0-9]+\\./.test(r.reason || '')) { var lk = prompt('第 4 次起的補卡要附照片才能核准。請貼上問題反映裡的照片連結（打卡鐘卡紙，或現場主管簽名的勤務簽到表）：', ''); if (!lk) return; go(true, '照片：' + lk); return; } go(true); }; no.onclick = function () { if (no.textContent !== '\u78BA\u5B9A\u9000\u56DE') { no.textContent = '\u78BA\u5B9A\u9000\u56DE'; return; } go(false); };
+    var phs = [];
+    if (r.kind === 'punch' && r.emp_id) { /* 這個人最近從問題反映／留言傳來的照片，對照打卡紙或簽到表上的日期時間（陳軒朋 12/13 晚） */
+      var pw = el('div'); pw.style.cssText = 'margin-top:4px;font-size:12px;white-space:normal;max-width:460px'; w.appendChild(pw);
+      api('/req-photos?emp_id=' + r.emp_id).then(function (d) { phs = (d.photos || []); if (!phs.length) { pw.textContent = '最近沒有傳照片（請本人從問題反映傳電子打卡鐘的打卡紙，或勤務負責主管簽字的簽到表）'; return; }
+        pw.appendChild(el('div', '本人最近傳的照片（對照要補的 ' + String(r.date || '').slice(5).replace('-', '/') + ' ' + (r.io === 'out' ? '下班' : '上班') + ' ' + (r.time || '') + '）：'));
+        phs.slice(0, 6).forEach(function (x) { pw.appendChild(MF.fill(el('div'), x.at + ' ' + x.src + '：' + x.url)); });
+        var mf = el('button', '依打卡紙補其他缺的卡', 'sm'); mf.style.marginTop = '4px';
+        mf.onclick = function () { mfInit(); $('mfWho').value = r.name + (r.empNo || r.emp_no ? ' ' + (r.empNo || r.emp_no) : ''); $('mfDate').value = r.date || today(); $('mfEv').value = 'clock'; $('mfEv').onchange(); $('mfPhoto').value = phs[0].url; $('mfNote').value = '對照打卡紙補缺的卡'; tab('req'); $('mfCard').open = true; $('mfCard').scrollIntoView({ behavior: 'smooth' }); };
+        pw.appendChild(mf); }).catch(function () {});
+    }
+    ok.onclick = function () { /* 第 4 次起的補卡沒附照片：貼上照片連結才能核准（陳軒朋 12/13 晚），預設帶本人最近傳的第一張 */ if (r.kind === 'punch' && /^【第 4 次起/.test(r.reason || '') && !/\\/f\\/[A-Za-z0-9]+\\./.test(r.reason || '')) { var lk = prompt('第 4 次起的補卡要附照片才能核准。照片只認：有電子打卡鐘的案場 → 打卡紙；沒有打卡鐘 → 勤務簽到表，要有勤務負責主管簽字。對照過日期和時間後，貼上照片連結：', phs.length ? phs[0].url : ''); if (!lk) return; go(true, '照片：' + lk); return; } go(true); }; no.onclick = function () { if (no.textContent !== '\u78BA\u5B9A\u9000\u56DE') { no.textContent = '\u78BA\u5B9A\u9000\u56DE'; return; } go(false); };
     w.appendChild(ok); w.appendChild(document.createTextNode(' ')); w.appendChild(no); return w;
   }
   loaders.today = function () {
@@ -3210,7 +3220,8 @@ var ADMIN_HTML = `<!DOCTYPE html>
     if (ev === 'none') return msg('mfMsg', '沒有打卡鐘卡紙、也沒有主管簽名的勤務簽到表，依規則不算出勤，不能補', 'err');
     if (!/\\/f\\/[A-Za-z0-9]+\\./.test($('mfPhoto').value)) return msg('mfMsg', '請貼上照片連結（問題反映裡的照片，點開後複製網址）', 'err');
     if (ev === 'sheet' && !$('mfSign').value.trim()) return msg('mfMsg', '請填簽名的現場主管姓名', 'err');
-    if (ev === 'sheet' && !confirm('勤務簽到表照片上看得到日期、班別、案場，也有現場主管簽名？')) return;
+    if (ev === 'sheet' && !confirm('這個案場沒有電子打卡鐘？簽到表照片上看得到日期、班別、案場，也有勤務負責主管簽字？')) return;
+    if (ev === 'clock' && !confirm('打卡紙上的日期和時間，跟要補的 ' + $('mfDate').value + ' ' + $('mfTime').value + ' 對得上？')) return;
     if (!confirm('幫「' + e.name + '」補 ' + $('mfDate').value + ' ' + (io === 'in' ? '上班' : '下班') + ' ' + $('mfTime').value + '？')) return;
     api('/requests/manual', { emp_id: e.id, date: $('mfDate').value, io: io, time: $('mfTime').value, note: $('mfNote').value, ev: ev, signer: $('mfSign').value, photo: $('mfPhoto').value }).then(function (d) { msg('mfMsg', '已補：' + d.name + ' ' + $('mfDate').value + ' ' + (io === 'in' ? '上班' : '下班') + ' ' + $('mfTime').value, 'ok'); $('mfNote').value = ''; }).catch(err('mfMsg'));
   };
@@ -7496,7 +7507,7 @@ async function decide(env, id, ok, note, actor) {
     return { error: "\u9019\u5F35\u7533\u8ACB\u5DF2\u7D93" + STATUS_NAME[r.status], code: 409 };
   /* 第 4 次起的補卡沒照片不能核准（陳軒朋 12/13 晚）：申請原因或核准備註裡要有附圖連結（/f/…）；照片從問題反映傳來的，管理員核准時把照片連結貼在備註 */
   if (ok && r.kind === "punch" && FIX_PHOTO_TAG.test(r.reason || "") && !FIX_PHOTO_RE.test(String(r.reason || "") + " " + String(note || "")))
-    return { error: "第 4 次起的補卡要附照片才能核准（打卡鐘卡紙，或現場主管簽名的勤務簽到表）；照片從問題反映傳來的，請把照片連結貼在核准備註", code: 409 };
+    return { error: "第 4 次起的補卡要附照片才能核准（有電子打卡鐘的案場只認打卡紙；沒有打卡鐘的用勤務簽到表，要有勤務負責主管簽字）；照片從問題反映傳來的，請把照片連結貼在核准備註", code: 409 };
   const st = ok ? "approved" : "rejected", now = Date.now();
   await env.DB.prepare("UPDATE requests SET status = ?, decided_ms = ?, decided_by = ?, note = ? WHERE id = ? AND status = ?").bind(st, now, String(actor).slice(0, 60), note ? String(note).slice(0, 200) : null, id, "pending").run();
   const e = await env.DB.prepare("SELECT name FROM employees WHERE id = ?").bind(r.emp_id).first();
@@ -11256,6 +11267,17 @@ async function adminRoutes(req, env, url, p, M, DB, b) {
       leaves: leaves.map((x) => { const ds = nueipLeaveDays(x, 480).map((a) => a[0]), dup = ds.filter((d) => appDays.has(String(x.emp_no || "").toUpperCase() + "|" + d)).length; return { ...x, days: ds.length, dup, used: !x.gone && okSt(x.sign_status) && dup < ds.length }; }),
       ots: ots.map((x) => ({ ...x, used: !x.gone && x.kind === "overtime" && okSt(x.sign_status) })) });
   }
+  /* 補卡照片（陳軒朋 12/13 晚「照片補卡只認電子打卡鐘的打卡紙…沒有電子卡鐘就是簽到表，勤務負責主管要簽字」）：
+     後台核准補卡時，列出這個人最近 21 天從問題反映、申請留言傳來的照片，對照要補的日期與時間 */
+  if (p === "/req-photos" && M === "GET") {
+    const id = Number(url.searchParams.get("emp_id")) || 0, since = Date.now() - 21 * 864e5, out = [];
+    const grab = (ms, t, src) => { for (const m of String(t || "").match(/\/f\/[A-Za-z0-9]+\.(jpg|png|webp|gif|pdf)/gi) || []) out.push({ at: twDate(ms).slice(5) + " " + twClock(ms), src, url: m }); };
+    try { await DB.prepare(MSG_SQL).run(); for (const r of (await DB.prepare("SELECT ms, body FROM emp_msg WHERE emp_id = ? AND ms >= ? ORDER BY ms DESC LIMIT 40").bind(id, since).all()).results) grab(r.ms, r.body, "問題反映"); } catch (e) {}
+    try { for (const r of (await DB.prepare("SELECT m.ms, m.text FROM req_msgs m JOIN requests q ON q.id = m.req_id WHERE q.emp_id = ? AND m.who = 'emp' AND m.ms >= ? ORDER BY m.ms DESC LIMIT 40").bind(id, since).all()).results) grab(r.ms, r.text, "申請留言"); } catch (e) {}
+    try { for (const r of (await DB.prepare("SELECT created_ms, reason FROM requests WHERE emp_id = ? AND kind = 'punch' AND created_ms >= ? ORDER BY id DESC LIMIT 40").bind(id, since).all()).results) grab(r.created_ms, r.reason, "補卡附圖"); } catch (e) {}
+    const seen = new Set();
+    return json({ photos: out.filter((x) => !seen.has(x.url) && seen.add(x.url)) });
+  }
   /* 後台手動補卡（補缺勤）：找人、選日期與上下班、填時間，直接記為「已核准」；不算進本人每月 3 次（陳軒朋 12/08） */
   if (p === "/requests/manual" && M === "POST") {
     const id = Number(b.emp_id) || 0, io = b.io === "out" ? "out" : b.io === "in" ? "in" : "";
@@ -11278,7 +11300,7 @@ async function adminRoutes(req, env, url, p, M, DB, b) {
        ②沒有卡紙 → 勤務簽到表照片，現場主管（案場或勤務主管）簽名證明本人，看得到日期、班別、案場；主管不能簽自己的。都沒有＝不算出勤 */
     const signer = String(b.signer || "").trim().slice(0, 20), photo = String(b.photo || "").trim().slice(0, 300);
     if (b.ev !== "clock" && b.ev !== "sheet")
-      return json({ error: "請選佐證：打卡鐘卡紙照片，或現場主管簽名的勤務簽到表照片；都沒有依規則不算出勤，不能補" }, 400);
+      return json({ error: "請選佐證：電子打卡鐘的打卡紙照片，或（沒有打卡鐘的案場）勤務負責主管簽字的勤務簽到表照片；都沒有依規則不算出勤，不能補" }, 400);
     if (!FIX_PHOTO_RE.test(photo)) return json({ error: "請貼上照片連結（問題反映裡的照片）" }, 400);
     if (b.ev === "sheet" && !signer) return json({ error: "請填簽名的現場主管姓名" }, 400);
     if (b.ev === "sheet" && signer.replace(/\s/g, "") === String(e.name || "").replace(/\s/g, "")) return json({ error: "主管不能簽自己的補卡，要由另一位現場主管簽名" }, 400);

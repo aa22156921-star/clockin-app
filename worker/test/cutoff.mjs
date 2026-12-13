@@ -31,6 +31,9 @@ r = await dec({ id: 9001, ok: true, note: '照片：http://x/f/z9.jpg' }); c('�
 const m = await (await fetch(B + '/api/msg', { method: 'POST', headers: H, body: JSON.stringify({ body: '我 12/3 的天數好像少算', cat: 'ask' }) })).json();
 c('疑問沒有案場主管 → 轉管理處並留紀錄', m.ok && /管理處/.test(m.to), m);
 const ib = await (await fetch(B + '/api/msg', { headers: H })).json();
+await fetch(B + '/api/msg', { method: 'POST', headers: H, body: JSON.stringify({ body: '打卡紙 http://x/f/card77.jpg', cat: 'sys' }) });
+const ph = await (await fetch(B + '/api/admin/req-photos?emp_id=81', { headers: AH })).json();
+c('後台看得到本人從問題反映傳的照片', (ph.photos || []).some((x) => /card77\.jpg/.test(x.url) && x.src === '問題反映'), ph);
 c('本人看得到這筆紀錄', (ib.items || []).some((x) => /少算/.test(x.body)), ib.items && ib.items[0]);
 if (sameMonth) { const st = execSync(`npx wrangler@3 d1 execute testdb --local --json --command "SELECT status, decided_by FROM requests WHERE emp_id = 81 AND kind = 'punch' AND date >= '${cut}'"`).toString();
   c('前 3 次直接通過（系統自動），第 4 次等核准', (st.match(/"approved"/g) || []).length === 3 && (st.match(/"pending"/g) || []).length === 2 && /每月前 3 次/.test(st), st.slice(-300)); }
