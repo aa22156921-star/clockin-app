@@ -1104,7 +1104,7 @@ if (/\\bLine\\//i.test(navigator.userAgent) && location.search.indexOf('openExte
       $('fGo').disabled = false;
       if (d.error) { $('fMsg').className = 'msg big err'; $('fMsg').textContent = d.error; return; }
       if (d.rejected) { $('fMsg').className = 'msg big err'; $('fMsg').textContent = '\u5DF2\u9000\u56DE\uFF1A' + d.message; loadMy(); return; }
-      $('fMsg').textContent = d.fix && d.fix.auto ? '已通過 ✓（本月補卡剩 ' + d.fix.left + ' 次）' : d.fix && d.fix.photo ? '已送出 ✓ 第 4 次起要有照片才能核准，由後台核准：沒附的請從「問題反映」傳照片' : '已送出 ✓ 等後台核准' + (d.fix ? '（本月剩 ' + d.fix.left + ' 次）' : ''); setTimeout(function () { show('vMain'); loadMy(); }, d.fix ? 2500 : 1200);
+      $('fMsg').textContent = d.fix && d.fix.free ? (d.fix.auto ? '已通過 ✓' : '已送出 ✓ 等後台核准') : d.fix && d.fix.auto ? '已通過 ✓（本月補卡剩 ' + d.fix.left + ' 次）' : d.fix && d.fix.photo ? '已送出 ✓ 第 4 次起要有照片才能核准，由後台核准：沒附的請從「問題反映」傳照片' : '已送出 ✓ 等後台核准' + (d.fix ? '（本月剩 ' + d.fix.left + ' 次）' : ''); setTimeout(function () { show('vMain'); loadMy(); }, d.fix ? 2500 : 1200);
     }).catch(function () { $('fGo').disabled = false; $('fMsg').className = 'msg big err'; $('fMsg').textContent = '\u7DB2\u8DEF\u932F\u8AA4\uFF0C\u8ACB\u518D\u6309\u4E00\u6B21'; });
   };
 
@@ -2183,7 +2183,7 @@ var ADMIN_HTML = `<!DOCTYPE html>
       <details class="card" id="rgCard"><summary style="font-weight:700;font-size:16px;cursor:pointer">其他規則（可編輯）</summary>
         <p class="muted" style="margin:6px 0">原本寫死在程式裡的規則都在這裡改；改完按儲存，下一次計算就照新規則。工時、補休、夜間加班、報班、加退保、登入、人員資料的規則在各自頁面。</p>
         <div class="row"><label>遲到／早退：幾分鐘內只提醒<input type="number" id="rgWm" style="width:64px"></label><label>每月前幾次只提醒<input type="number" id="rgWt" style="width:64px"></label><label>從哪天開始算<input type="date" id="rgRf"></label></div>
-        <div class="row"><label>補卡每月幾次<input type="number" id="rgFl" style="width:64px"></label><label>補卡次數從哪天的卡開始算<input type="date" id="rgFf"></label><label title="App 補卡除了最近 7 天，也可以補到這天（陳軒朋 12/10：可以補 1 號開始的）；空白＝只能補最近 7 天">補卡最早可以補到<input type="date" id="rgFb"></label><label title="這天是最後一天不限次數；隔天起不再收這天以前的補卡（這天本身還能補），補卡次數從隔天的卡開始算（比上一格晚時以隔天為準）。空白＝不截止（陳軒朋 12/13）">補卡截止日<input type="date" id="rgFc"></label></div>
+        <div class="row"><label>補卡每月幾次<input type="number" id="rgFl" style="width:64px"></label><label>補卡次數從哪天的卡開始算<input type="date" id="rgFf"></label><label title="App 補卡除了最近 7 天，也可以補到這天（陳軒朋 12/10：可以補 1 號開始的）；空白＝只能補最近 7 天">補卡最早可以補到<input type="date" id="rgFb"></label><label title="這天晚上 12 點以前送出的補卡不限次數、直接通過；隔天起不再收這天以前的補卡（這天本身還能補），隔天起送出的補卡都算每月次數。空白＝不截止（陳軒朋 12/13）">補卡截止日<input type="date" id="rgFc"></label></div>
         <div class="row"><label>打卡後幾秒內不能改成另一種卡<input type="number" id="rgPl" style="width:70px"></label><label>請假（非整天）最小單位<input type="number" step="0.5" id="rgLu" style="width:60px"> 小時（1＝只能請整數小時，0＝不限）</label><label>出勤計算<select id="rgDo"><option value="1">只看出勤天數（有打卡就算一天，不算早退、不對照班表）</option><option value="0">照工時算早退、缺下班卡</option></select></label><label>保全出勤規範<select id="rgGc"><option value="1">檢查：做滿 12 小時、前後合計差 40 分內（±20）才符合，不符合標早退／缺下班卡（天數照算）</option><option value="0">不檢查</option></select></label><label>夜班隔天早上的下班卡<select id="rgNt"><option value="1">算前一晚那一班（不另外算一天、不判早退）</option><option value="0">照日期算（當天有紀錄就算一天）</option></select></label><label title="陳軒朋 12/13：上班卡往後找 16 小時內的下班卡，跨日的下班掛回上班那天；人易紀錄也一起配。開之前先看「個人出勤統計」下面的前後差異">夜班跨日配對<select id="rgSp"><option value="0">不用（照上一格）</option><option value="1">依班配對（App、補卡、人易一起配）</option></select></label><label title="陳軒朋 12/12：排程每天從人易抓已通過的請假單、加班單">人易的請假、加班單<select id="rgNl"><option value="1">算進出勤（那天 App 已經有請假就不重複算；加班單只認列核准加班）</option><option value="0">不算（只留紀錄）</option></select></label><label>特休代金（保全）：月薪<input type="number" id="rgAc" style="width:80px">以下 ÷<input type="number" id="rgAl" style="width:60px">、超過 ÷<input type="number" id="rgAh" style="width:60px">，再 × 一天<input type="number" id="rgAd" style="width:50px">小時</label><label>特休代金（物業、其他）：月薪 ÷<input type="number" id="rgAp" style="width:50px">（0＝當月日曆天，大月 31、小月 30）</label><label>物業出勤規範<select id="rgPc"><option value="1">檢查：做滿 9 小時、前後合計差 30 分內（±15）才符合，不符合標早退／缺下班卡（只標出來）</option><option value="0">不檢查</option></select></label><label title="陳軒朋 12/10：目前內勤只有這幾位，其餘是長官、部門幹部（幹部規則未定）">內勤是哪幾位（員編，逗號分隔）<input id="rgOn" style="width:220px"></label><label title="陳軒朋 12/10「物業編號 保全編號 不再搞錯」：員編 cc／x、t、w 的人，只有職稱符合這些、部門寫（幹部）或後台加入的才算幹部；案場的經理、副理、主任、社區經理照員編算物業／保全">有員編開頭的人，哪些職稱才算幹部<input id="rgCt" style="width:320px"></label><label title="陳軒朋 12/10「只是我個人了解 現場合理乎」「不用告知所有人」：內勤早退與「如果照分鐘扣」只有這幾位在 App 看得到，後台照常">App 上誰看得到內勤早退／照分鐘扣試算（員編）<input id="rgOs" style="width:120px"></label><label>內勤出勤規範<select id="rgOc"><option value="1">檢查：照工時規則內勤的小時與緩衝，不符合標早退（只標出來，下班後當天就看得到）</option><option value="0">不檢查</option></select></label></div>
         <div class="row"><label style="flex:1">只收「有人找我」的通知（員編，逗號分開；系統提醒如綁定錯誤、人員資料、自動出編不顯示）<input id="rgNq" style="width:100%"></label></div>
         <div class="row"><label style="flex:1">不列入案場 KPI 的案場（案場名稱=從哪天起，逗號分開；例：王者鄉=2026-12-11。查詢的期間有到那天以後，整段期間都不算這個案場）<input id="rgKs" style="width:100%"></label></div>
@@ -7026,7 +7026,7 @@ async function loadRules(DB, force) {
   const v = { ...RULES_DEF, ...x };
   const D = (d) => /^\d{4}-\d{2}-\d{2}$/.test(d || ""), N = (n, lo, hi, dv) => Number.isFinite(+n) && +n >= lo && +n <= hi ? +n : dv, RE = (t, dv) => { try { return t ? new RegExp(t) : dv; } catch (e) { return dv; } };
   RULE_FROM = D(v.ruleFrom) ? v.ruleFrom : RULES_DEF.ruleFrom; WARN_MIN = N(v.warnMin, 0, 120, 15); WARN_TIMES = N(v.warnTimes, 0, 31, 3);
-  FIX_LIMIT = N(v.fixLimit, 0, 31, 3); FIX_FROM = D(v.fixFrom) ? v.fixFrom : RULES_DEF.fixFrom; FIX_BACK = D(v.fixBack) ? v.fixBack : ""; FIX_CUT = D(v.fixCut) ? v.fixCut : ""; if (FIX_CUT && FIX_FROM > addDays(FIX_CUT, 1)) FIX_FROM = addDays(FIX_CUT, 1); PUNCH_LOCK_SEC = N(v.punchLockSec, 0, 600, 20);
+  FIX_LIMIT = N(v.fixLimit, 0, 31, 3); FIX_FROM = D(v.fixFrom) ? v.fixFrom : RULES_DEF.fixFrom; FIX_BACK = D(v.fixBack) ? v.fixBack : ""; FIX_CUT = D(v.fixCut) ? v.fixCut : ""; if (FIX_CUT && FIX_FROM > FIX_CUT) FIX_FROM = FIX_CUT; PUNCH_LOCK_SEC = N(v.punchLockSec, 0, 600, 20);
   SUP_TITLE_RE = RE(v.supTitles, SUP_TITLE_RE); SUP_DEPT_RE = RE(v.supDepts, SUP_DEPT_RE);
   const nr = String(v.noRules || "").split(/\n+/).map((l) => l.split("=")).filter((a) => a.length === 2 && /^[a-z]{1,4}$/i.test(a[0].trim()) && a[1].trim()).map((a) => { try { return [a[0].trim().toLowerCase(), new RegExp(a[1].trim())]; } catch (e) { return null; } }).filter(Boolean);
   if (nr.length) NO_RULES = nr;
@@ -7039,8 +7039,13 @@ var FIX_LIMIT = 3, FIX_FROM = "2026-12-08", FIX_BACK = "2026-12-01", FIX_CUT = "
 /* 補卡截止（陳軒朋 12/13「洪英出勤與後台規則」三）：rules_cfg.fixCut（預設 2026-12-15，後台「規則設定 → 其他規則」可改，空白＝不截止）。
    截止日＝最後一天不限次數（陳軒朋 12/13「12 月只到明天晚上結束，16 號只剩三次」）。
    ①截止日（含）以前送出：照舊可補到 fixBack；截止日以後送出：只能補截止日（含）以後、最近 7 天內的日子，截止日以前的不再收。
-   ②補卡次數從截止日隔天的卡開始算（每人每月 FIX_LIMIT 次，含 12 月）：fixFrom 比截止日隔天晚時一律用截止日隔天。
+   ②截止日晚上 12 點以前送出的補卡不限次數、直接通過；隔天 00:00 起送出的都算次數（每人每月 FIX_LIMIT 次，含 12 月；fixCounts()）。
    逾期或超過次數的，照「出勤核對」走：同案場主管簽名照片＋打卡鐘佐證交到後台，由後台「手動補卡」放行。 */
+/* 補卡算不算次數（陳軒朋 12/13 晚「15 可以不用核准，到 15 號晚上十二點就是 16」）：有截止日時看「什麼時候送出」——截止日晚上 12 點以前送出的不算次數、直接通過；
+   截止日隔天 00:00 起送出的一律算次數（12/15 那天的卡隔天才補也算），每月前 FIX_LIMIT 次直接通過；沒有截止日才照舊看補卡日期是否 >= fixFrom */
+var fixCutMs = /* @__PURE__ */ __name(() => FIX_CUT ? twMs(addDays(FIX_CUT, 1), "00:00") : 0, "fixCutMs");
+function fixCounts(date, createdMs) { return FIX_CUT ? createdMs >= fixCutMs() && date >= FIX_CUT : date >= FIX_FROM; }
+__name(fixCounts, "fixCounts");
 function fixMinDate(today) {
   const base = [addDays(today, -7), FIX_BACK || "9999"].sort()[0];
   return FIX_CUT && today > FIX_CUT && base < FIX_CUT ? FIX_CUT : base;
@@ -7049,7 +7054,7 @@ __name(fixMinDate, "fixMinDate");
 var fixFromMs = /* @__PURE__ */ __name(() => twMs(FIX_FROM, "00:00"), "fixFromMs");
 async function fixUsed(DB, empId, date) {
   const m0 = date.slice(0, 8) + "01", m1 = date.slice(0, 8) + "31";
-  const r = await DB.prepare("SELECT COUNT(*) AS n FROM requests WHERE emp_id = ? AND kind = 'punch' AND status IN ('pending','approved') AND date BETWEEN ? AND ? AND date >= ? AND COALESCE(reason, '') NOT LIKE '後台手動補卡%' AND created_ms > COALESCE((SELECT MAX(ms) FROM fix_reset WHERE emp_id = ? AND month = ?), 0)").bind(empId, m0, m1, FIX_FROM, empId, date.slice(0, 7)).first();
+  const r = await DB.prepare("SELECT COUNT(*) AS n FROM requests WHERE emp_id = ? AND kind = 'punch' AND status IN ('pending','approved') AND date BETWEEN ? AND ? AND date >= ? AND created_ms >= ? AND COALESCE(reason, '') NOT LIKE '後台手動補卡%' AND created_ms > COALESCE((SELECT MAX(ms) FROM fix_reset WHERE emp_id = ? AND month = ?), 0)").bind(empId, m0, m1, FIX_FROM, fixCutMs(), empId, date.slice(0, 7)).first();
   return r ? r.n : 0;
 }
 __name(fixUsed, "fixUsed");
@@ -7585,7 +7590,7 @@ async function apiMy(req, env) {
     sites: (await activeSites(env)).map((x) => x.name),
     leaveTypes: types.length ? types : ["\u7279\u4F11", "\u4E8B\u5047", "\u75C5\u5047", "\u751F\u7406\u5047", "\u5BB6\u5EAD\u7167\u9867\u5047", "\u516C\u5047", "\u5A5A\u5047", "\u55AA\u5047", "\u88DC\u4F11/\u8ABF\u4F11"],
     recent: sched,
-    fix: { used: await fixUsed(DB, emp.id, today), limit: FIX_LIMIT, back: fixMinDate(today), from: FIX_FROM, cut: FIX_CUT, sup: FIX_CUT ? false : !!await supReason(DB, emp), active: today >= FIX_FROM },
+    fix: { used: await fixUsed(DB, emp.id, today), limit: FIX_LIMIT, back: fixMinDate(today), from: FIX_FROM, cut: FIX_CUT, sup: FIX_CUT ? false : !!await supReason(DB, emp), active: FIX_CUT ? today > FIX_CUT : today >= FIX_FROM },
     today
   });
 }
@@ -7640,7 +7645,7 @@ async function apiRequest(req, env) {
     /* 補卡規則（陳軒朋 12/13 晚，以這版為準）：補卡截止日（FIX_CUT）起每人每月前 FIX_LIMIT（3）次直接通過、不用附照片（幹部、主管也一樣算）；
        第 4 次起照收、等後台核准（12/13 晚起補卡一律後台核准，主管只核准請假），要附照片才能核准：①有打卡鐘卡紙 → 拍卡紙上的上下班紀錄；②沒有卡紙 → 拍勤務簽到表，要有現場主管（案場或勤務主管）簽名證明是本人，看得到日期、班別、案場。
        兩種都沒有不算出勤；主管自己補卡要由另一位主管核准（不能審自己，原本就有）。截止日以前的舊規則（不限次數、要主管核准、幹部不限）照舊 */
-    const fixCnt = b.date >= FIX_FROM && (!!FIX_CUT || !await supReason(DB, emp)), fixN = fixCnt ? await fixUsed(DB, emp.id, b.date) : 0, fixOver = fixCnt && fixN >= FIX_LIMIT;
+    const fixPre = !!FIX_CUT && today <= FIX_CUT, fixCnt = FIX_CUT ? !fixPre : b.date >= FIX_FROM && !await supReason(DB, emp), fixN = fixCnt ? await fixUsed(DB, emp.id, b.date) : 0, fixOver = fixCnt && fixN >= FIX_LIMIT;
     /* 第 4 次起不擋送出（陳軒朋 12/13 晚「第 4 次起不擋，但要附照片才能核准」）：原因開頭加標記、等後台核准；沒照片 decide() 不給核准 */
     /* 打了就不能改卡（陳軒朋 12/08）：這天已經有打卡紀錄的上班／下班，不能再用補卡改 */
     {
@@ -7672,12 +7677,13 @@ async function apiRequest(req, env) {
     }
     /* 每月前 3 次直接通過（陳軒朋 12/13 晚）：走一般核准流程（decide），核准人記「系統自動（每月前 3 次）」 */
     let auto = false;
-    if (fixCnt && !fixOver) {
+    if (fixPre || fixCnt && !fixOver) {
       const last = await DB.prepare("SELECT id FROM requests WHERE emp_id = ? AND kind = 'punch' AND status = 'pending' ORDER BY id DESC LIMIT 1").bind(emp.id).first();
-      if (last) auto = !!(await decide(env, last.id, true, "每月前 " + FIX_LIMIT + " 次直接通過", FIX_AUTO_ACTOR)).ok;
+      if (last) auto = !!(await decide(env, last.id, true, fixPre ? FIX_CUT.slice(5).replace("-", "/") + " 以前不限次數，直接通過" : "每月前 " + FIX_LIMIT + " 次直接通過", fixPre ? "系統自動（" + FIX_CUT.slice(5).replace("-", "/") + " 前不限次數）" : FIX_AUTO_ACTOR)).ok;
     }
     /* 每補卡一次回傳剩幾次，顯示在送出畫面和主頁補卡按鈕下方（陳軒朋 12/07） */
-    if (fixCnt) {
+    if (fixPre) fixInfo = { auto, free: true };
+    else if (fixCnt) {
       const used = await fixUsed(DB, emp.id, b.date), left = Math.max(0, FIX_LIMIT - used);
       fixInfo = { used, left, limit: FIX_LIMIT, auto, photo: fixOver };
       /* 陳軒朋 12/07：剩幾次顯示在主頁面板（補卡按鈕下方）就好，不另外發通知 */
@@ -9359,7 +9365,7 @@ async function apiDept(req, env, url) {
   const by = new Map(), rsm = new Map();
   try { for (const x of (await DB.prepare("SELECT emp_id, MAX(ms) AS ms FROM fix_reset WHERE month = ? GROUP BY emp_id").bind(mo).all()).results) rsm.set(x.emp_id, x.ms); } catch (e) {}
   for (const r of fr) {
-    if (!(r.status === "pending" || r.status === "approved") || !(r.date >= FIX_FROM) || r.created_ms <= (rsm.get(r.emp_id) || 0)) continue;
+    if (!(r.status === "pending" || r.status === "approved") || !fixCounts(r.date, r.created_ms) || r.created_ms <= (rsm.get(r.emp_id) || 0)) continue;
     let x = by.get(r.emp_id);
     if (!x) { if (await supReason(DB, { id: r.emp_id, supervisor: r.supervisor, nueip_uid: r.nueip_uid, viewer: r.viewer })) continue; x = { name: r.name, site: r.site || "", used: 0 }; by.set(r.emp_id, x); }
     x.used++;
@@ -11193,7 +11199,7 @@ async function adminRoutes(req, env, url, p, M, DB, b) {
     for (const r of rs) {
       let x = by.get(r.emp_id);
       if (!x) { x = { id: r.emp_id, name: r.name, emp_no: r.emp_no, site: r.site || "", active: r.active, sup: await supReason(DB, { id: r.emp_id, supervisor: r.supervisor, nueip_uid: r.nueip_uid, viewer: r.viewer }), used: 0, rejected: 0, before: 0, list: [] }; by.set(r.emp_id, x); }
-      const counts = r.date >= FIX_FROM && !/^後台手動補卡/.test(r.reason || "") && r.created_ms > (rsMap.get(r.emp_id) || 0);
+      const counts = fixCounts(r.date, r.created_ms) && !/^後台手動補卡/.test(r.reason || "") && r.created_ms > (rsMap.get(r.emp_id) || 0);
       const live = r.status === "pending" || r.status === "approved";
       if (live && counts) x.used++; else if (live) x.before++; else x.rejected++;
       if (rsMap.get(r.emp_id)) x.reset = twDate(rsMap.get(r.emp_id)).slice(5) + " " + twClock(rsMap.get(r.emp_id));
