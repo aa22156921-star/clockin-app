@@ -1511,7 +1511,7 @@ if (/\\bLine\\//i.test(navigator.userAgent) && location.search.indexOf('openExte
         if ('last' in d) renderLast(d.last);
         if (d.lateOut) return setStatus('warn', '\u4E0B\u73ED\u5361\u8ACB\u6539\u7528\u88DC\u5361', d.error);
         /* 超時下班卡（陳軒朋 12/14）：只問「是否忘記打卡」，同意才記成核定的下班時間，不同意就不能打 */
-        if (d.overCap) { if (!confirm(d.ask)) return setStatus('err', '下班未計入', d.error); p.capOk = 1; return api('/api/ping', { method: 'POST', body: JSON.stringify(p) }).then(function (d2) { if (!d2.ok) return setStatus('err', d2.error || '記錄失敗', ''); return setStatus('warn', '下班打卡 ✓', '記成核定的下班時間 ' + d2.capAt + '（上班＋' + d2.capH + ' 小時）；實際按的時間 ' + t.hm + ' 也有留紀錄'); }); }
+        if (d.overCap) { if (!confirm(d.ask)) return setStatus('err', '下班未計入', d.error); p.capOk = 1; return api('/api/ping', { method: 'POST', body: JSON.stringify(p) }).then(function (d2) { if (!d2.ok) return setStatus('err', d2.error || '記錄失敗', ''); return setStatus('warn', '下班打卡 ✓', '記成 ' + d2.capAt + '（上班＋' + d2.capH + '）；實際按的時間 ' + t.hm + ' 也有留紀錄'); }); }
         if (!d.ok) return setStatus('err', d.error || '\u8A18\u9304\u5931\u6557', '');
         var place = !d.located ? '\u6C92\u6709\u5B9A\u4F4D' : d.at ? d.at.name : '\u7121\u5C0D\u61C9\u4E0A\u73ED\u5730\u9EDE';
         if (d.kind === 'check') { if (!d.located) return setStatus('warn', '\u7C3D\u5230\u672A\u5B8C\u6210', t.hm + '\u3000\u6C92\u6709\u5B9A\u4F4D\uFF0C\u8ACB\u958B\u555F\u5B9A\u4F4D\u518D\u6309\u4E00\u6B21');
@@ -9994,7 +9994,7 @@ async function overCapOf(env, emp, inMs, now) {
   const dup = await env.DB.prepare("SELECT time FROM requests WHERE emp_id = ? AND kind = 'punch' AND io = 'out' AND status = 'approved' AND date = ? AND reason LIKE '超時打卡改記%' AND created_ms > ? LIMIT 1").bind(emp.id, d0, inMs).first(); if (dup) return { dup: dup.time };
   if (await env.DB.prepare("SELECT 1 FROM requests WHERE emp_id = ? AND kind = 'ot' AND status = 'approved' AND date BETWEEN ? AND ? LIMIT 1").bind(emp.id, d0, d1).first()) return null;
   if (emp.emp_no) try { if (await env.DB.prepare("SELECT 1 FROM nueip_ot WHERE UPPER(emp_no) = UPPER(?) AND gone = 0 AND sign_status IN ('0', '2') AND date BETWEEN ? AND ? LIMIT 1").bind(emp.emp_no, d0, d1).first()) return null; } catch (e) {}
-  const capH = Math.floor(lim / 60), capMs = inMs + capH * 36e5;
+  const capMs = inMs + lim * 6e4, capH = hmTxt(lim); /* 最晚只能補到上班＋上限（陳軒朋 12/14「保全12小+20 補的時間最晚」「內勤 10點來 7.40走 只能補到7.15最多」） */
   return { lim, wm, capH, capMs, capAt: twClock(capMs), inAt: twClock(inMs), date: d0 };
 }
 __name(overCapOf, "overCapOf");
@@ -10063,12 +10063,12 @@ async function apiPing(req, env) {
       return json({ ok: false, dupOut: true, now, error: twClock(lk2.ms) + " 已經打過下班，打了就不能改，這次不記錄。要上班請先打上班卡。" });
     /* 超時下班卡（陳軒朋 12/14「超過緩衝時間打卡算超時 法律要付加班 公司沒有允許不准加班 也不算」「超過時間只允許打一個按鈕 是否忘記打卡」「超時打卡只能補到 核定勞務提供時間 他不要 就無法打」）：
        上班卡到現在超過上限（rules_cfg.overGuard／overProp／overOffice，保全 12 小時 20 分、物業 9 小時 15 分、內勤 9 小時 15 分）、又沒有核准的加班 → 不直接記下班，先問「是否忘記打卡」；
-       同意（capOk）才記成核定的下班時間（上班＋整數小時：保全 12、物業／內勤 9），以系統核准的補卡記（不算本人每月補卡次數）；實際按的時間另存 pings.kind＝over_out（照實保存，不算出勤）。不同意就不能打。rules_cfg.overPunch＝0 關掉 */
+       同意（capOk）才記成最晚可以的下班時間（上班＋上限：保全 12 小時 20 分、物業／內勤 9 小時 15 分）；不同意就自行提出補卡（一般補卡流程、每月 3 次），以系統核准的補卡記（不算本人每月補卡次數）；實際按的時間另存 pings.kind＝over_out（照實保存，不算出勤）。不同意就不能打。rules_cfg.overPunch＝0 關掉 */
     const oc = lk2 && lk2.kind === "in" ? await overCapOf(env, emp, lk2.ms, now) : null;
     if (oc && oc.dup) return json({ ok: false, dupOut: true, now, error: "這一班已經記過下班（" + oc.dup + "，超時改記核定時間），這次不記錄。" });
     if (oc) {
       const msg = "已經超過工時：" + oc.inAt + " 上班，到現在 " + hmTxt(oc.wm) + "（上限 " + hmTxt(oc.lim) + "）。沒有經過加班核准不能超時，有法律問題。";
-      if (!b.capOk) return json({ ok: false, overCap: true, now, capAt: oc.capAt, capH: oc.capH, error: msg + "這次沒有記錄。", ask: msg + "\n\n是否忘記打卡？按「確定」記成核定的下班時間 " + oc.capAt + "（上班＋" + oc.capH + " 小時）；按「取消」這次不能打卡。" });
+      if (!b.capOk) return json({ ok: false, overCap: true, now, capAt: oc.capAt, capH: oc.capH, error: msg + "這次沒有記錄；不同意請自行提出補卡申請（每月 3 次，超過要附打卡紙，或簽到表＋主管簽名）。", ask: msg + "\n\n是否忘記打卡？按「確定」記成最晚可以的下班時間 " + oc.capAt + "（上班＋" + oc.capH + "）；不同意請按「取消」，自行提出補卡申請（每月 3 次，超過要附打卡紙，或簽到表＋主管簽名）。" });
       await env.DB.prepare("INSERT INTO pings (emp_id, ms, lat, lng, acc, ip, ua, kind) VALUES (?, ?, ?, ?, ?, ?, ?, 'over_out')").bind(emp.id, now, isNum(b.lat) ? b.lat : null, isNum(b.lng) ? b.lng : null, isNum(b.acc) ? b.acc : null, req.headers.get("cf-connecting-ip") || null, String(req.headers.get("user-agent") || "").slice(0, 200)).run();
       await env.DB.prepare("INSERT INTO requests (emp_id, kind, date, io, time, reason, created_ms, status, decided_ms, decided_by) VALUES (?, 'punch', ?, 'out', ?, ?, ?, 'approved', ?, '系統（超時打卡改記核定時間）')").bind(emp.id, oc.date, oc.capAt, "超時打卡改記核定時間：本人 " + twDate(now).slice(5).replace("-", "/") + " " + twClock(now) + " 按下班（超過上限、沒有核准加班），選「忘記打卡」記成 " + oc.capAt, now, now).run();
       await audit(env, emp.name, "超時下班卡改記核定時間", (emp.emp_no || "") + "｜上班 " + oc.inAt + "，實際按 " + twClock(now) + "，記成 " + oc.capAt);
@@ -13783,7 +13783,7 @@ body.night .dayonly{display:none} body.day .nightonly{display:none}
     busy = true; setCard(298, true); beep();
     var lastP = null;
     getPos().then(function (p) { p.kind = kind; lastP = p; return api('/api/ping', { method: 'POST', body: JSON.stringify(p) }); }).then(function (d) {
-      if (d.overCap && lastP) { if (!confirm(d.ask)) return d; lastP.capOk = 1; return api('/api/ping', { method: 'POST', body: JSON.stringify(lastP) }).then(function (d2) { if (d2.ok) toast('超時：記成核定的下班時間 ' + d2.capAt + '（上班＋' + d2.capH + ' 小時）', 6000); return d2; }); }
+      if (d.overCap && lastP) { if (!confirm(d.ask)) return d; lastP.capOk = 1; return api('/api/ping', { method: 'POST', body: JSON.stringify(lastP) }).then(function (d2) { if (d2.ok) toast('超時：記成 ' + d2.capAt + '（上班＋' + d2.capH + '）', 6000); return d2; }); }
       return d;
     }).then(function (d) {
       busy = false; setCard(0, true);
