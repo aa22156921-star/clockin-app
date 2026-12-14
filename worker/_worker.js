@@ -1029,7 +1029,7 @@ if (/\\bLine\\//i.test(navigator.userAgent) && location.search.indexOf('openExte
       if (u.rule) line('你的規則：' + u.rule + (u.flagOnly ? (u.pay && u.pay.earlyTxt ? '。早退照分鐘扣（只算少於最低時數的分鐘）' : '。不符合只標出來，不扣錢') : ''), 'font-size:14px;opacity:.8');
       var miss = u.absent || 0;
       if (miss || u.noout || u.early) {
-        line((miss ? '缺 ' + miss + ' 天（沒有打卡紀錄）' : '') + (u.noout ? (miss ? '、' : '') + '缺下班卡 ' + u.noout + ' 次' : '') + (u.early ? ((miss || u.noout) ? '、' : '') + '早退 ' + u.early + ' 次' : ''), 'color:var(--bad, #B42318);font-weight:700');
+        /* 紅字摘要「缺 N 天、早退 N 次」拿掉（陳軒朋 12/14「本月薪資試算 裏面紅字」不要）；補卡說明、明細、扣款照留 */
         line('如果其實有來上班只是忘了打卡，請按「補卡」補上，補了就不會算缺。', 'font-size:14px');
         var fx = el('button', '去補卡'); fx.style.cssText = 'margin:4px 0'; fx.onclick = function () { ov.remove(); $('btnFix').click(); }; bx.appendChild(fx);
         var ks = Object.keys(u.flags || {}).sort(); if (ks.length) line(ks.map(function (k) { return k.slice(5).replace('-', '/') + ' ' + u.flags[k]; }).join('\\n'), 'white-space:pre-wrap;font-size:14px;opacity:.8');
