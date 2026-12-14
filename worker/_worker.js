@@ -1000,7 +1000,7 @@ if (/\\bLine\\//i.test(navigator.userAgent) && location.search.indexOf('openExte
         line('\u4E0A\u73ED ' + (x.in ? x.in.time + '\u3000' + x.in.at : '\u2014') + '\u3000\uFF5C\u3000\u4E0B\u73ED ' + (x.out ? x.out.time + '\u3000' + x.out.at : '\u2014'));
         if (x.ny) { var ny = el('div', '人易：' + x.ny); ny.style.cssText = 'font-size:13px;margin-top:3px;color:var(--muted, #667085)'; row.appendChild(ny); }
         if (x.flag) line('⚠️ ' + x.flag);
-        /* 本人刪除打錯的卡（陳軒朋 12/14）：今天、昨天的卡可刪，不能改；刪了不算出勤，後台留紀錄 */
+        /* 本人刪除打錯的卡（陳軒朋 12/14）：本月的卡可刪，不能改；刪了不算出勤，後台留紀錄 */
         if (x.del && x.del.length) { var dl = el('div', '打錯了可以刪除：'); dl.style.cssText = 'font-size:13px;margin-top:4px;color:var(--muted, #667085)'; x.del.forEach(function (p) { var k = (p.nueip ? '人易 ' : '') + (p.kind === 'in' ? '上班' : p.kind === 'out' ? '下班' : ''), a = el('a', k + ' ' + p.time + ' ✕'); a.href = 'javascript:void 0'; a.style.cssText = 'margin-left:10px'; a.onclick = function () { if (!confirm('確定要刪除 ' + x.date.slice(5).replace('-', '/') + ' ' + k + ' ' + p.time + ' 這筆卡嗎？\\n刪除後不算出勤、不能復原（後台會留紀錄）。')) return; api('/api/punch-del', { method: 'POST', body: JSON.stringify(p.nueip ? { nueip: { date: p.date, t: p.time } } : { id: p.id }) }).then(function (r) { if (r.error) return alert(r.error); loadAtt(d.month); }); }; dl.appendChild(a); }); row.appendChild(dl); }
         (x.deleted || []).forEach(function (t) { var e = el('div', '🗑 已刪除：' + t); e.style.cssText = 'font-size:13px;margin-top:3px;color:var(--muted, #667085)'; row.appendChild(e); });
         if (x.leave) line('\u{1F3D6} \u8ACB\u5047\uFF1A' + x.leave);
@@ -8422,8 +8422,8 @@ async function attendanceFor(env, emp, m, app) {
   const d0 = Date.parse(from + "T00:00:00Z") - TZ_OFFSET, d1 = Date.parse(to + "T00:00:00Z") - TZ_OFFSET + 864e5;
   const sites = await activeSites(env), days = {}, PG = [];
   const day = /* @__PURE__ */ __name((d) => days[d] ||= { date: d, shift: "", in: null, out: null, checks: [], reports: [], outs: [], leave: "", fix: [] }, "day");
-  /* 本人刪除打錯的卡（陳軒朋 12/14「可以刪除打錯的卡」「不是修改」）：今天、昨天的 App 上下班卡列出可刪；刪過的也列出來（原始紀錄保留，kind 改成 del_in／del_out） */
-  const delFrom = twMs(addDays(today, -1), "00:00");
+  /* 本人刪除打錯的卡（陳軒朋 12/14「可以刪除打錯的卡」「不是修改」）：本月的 App 上下班卡列出可刪；刪過的也列出來（原始紀錄保留，kind 改成 del_in／del_out） */
+  const delFrom = twMs(today.slice(0, 7) + "-01", "00:00"); /* 本月的卡都可以刪（陳軒朋 12/14「能刪所有打錯」「只有當月的」） */
   for (const p of (await DB.prepare("SELECT id, ms, kind, lat, lng FROM pings WHERE emp_id = ? AND ms >= ? AND ms < ? AND kind IN ('in', 'out', 'check') ORDER BY ms").bind(emp.id, d0 - 12 * 36e5, d1 + 16 * 36e5).all()).results) {
     if (p.kind !== "check" && p.ms >= delFrom && p.ms >= d0 && p.ms < d1) (day(twDate(p.ms)).del ||= []).push({ id: p.id, kind: p.kind, time: twClock(p.ms) });
     if (p.kind !== "check") PG.push({ ms: p.ms, kind: p.kind, at: p.lat != null ? (matchSite(sites, p.lat, p.lng).at || {}).name || "\u4E0D\u5728\u6848\u5834" : "\u6C92\u6709\u5B9A\u4F4D\uFF08\u4E0D\u7B97\u51FA\u52E4\uFF09" });
@@ -8436,12 +8436,12 @@ async function attendanceFor(env, emp, m, app) {
     else if (p.kind === "check")
       x.checks.push({ time: twClock(p.ms), at });
   }
-  /* 人易匯入的卡也顯示（陳軒朋 12/14「平時的出勤也會顯示人易」），今天、昨天的可以刪 */
+  /* 人易匯入的卡也顯示（陳軒朋 12/14「平時的出勤也會顯示人易」），本月的可以刪 */
   if (emp.emp_no) try {
     const nDel = new Map(); try { for (const r of (await DB.prepare("SELECT date, t, kind, del_ms FROM nueip_del WHERE UPPER(emp_no) = UPPER(?) AND date BETWEEN ? AND ?").bind(emp.emp_no, from, to).all()).results) nDel.set(r.date + "|" + r.t, r); } catch (e) {}
     const nyT = new Map(); for (const r of (await DB.prepare("SELECT date, kind, t FROM nueip_punch_log WHERE UPPER(emp_no) = UPPER(?) AND date BETWEEN ? AND ? ORDER BY date, t").bind(emp.emp_no, from, to).all()).results) { const k = r.date, a = nyT.get(k) || []; if (!a.some((y) => y.t === String(r.t).slice(0, 5))) a.push({ t: String(r.t).slice(0, 5), kind: r.kind }); nyT.set(k, a); }
     for (const x of (await DB.prepare("SELECT date, nueip_in, nueip_out FROM nueip_diff WHERE UPPER(emp_no) = UPPER(?) AND date BETWEEN ? AND ?").bind(emp.emp_no, from, to).all()).results) { const a = nyT.get(x.date) || []; for (const [t, k] of [[x.nueip_in, "in"], [x.nueip_out, "out"]]) { const tt = String(t || "").slice(0, 5); if (TIME_RE.test(tt) && !a.some((y) => y.t === tt)) a.push({ t: tt, kind: k }); } a.sort((p, q) => p.t < q.t ? -1 : 1); nyT.set(x.date, a); }
-    const yd = addDays(today, -1);
+    const yd = today.slice(0, 7) + "-01";
     for (const [d, a] of nyT) { const live = a.filter((y) => !nDel.has(d + "|" + y.t)); if (live.length) day(d).ny = live.map((y) => (y.kind === "in" ? "上班 " : y.kind === "out" ? "下班 " : "") + y.t).join("、"); if (d >= yd) for (const y of live) (day(d).del ||= []).push({ nueip: 1, date: d, kind: y.kind, time: y.t }); }
     for (const r of nDel.values()) (day(r.date).deleted ||= []).push("人易 " + (r.kind === "in" ? "上班 " : r.kind === "out" ? "下班 " : "") + r.t + "（" + twDate(r.del_ms).slice(5).replace("-", "/") + " " + twClock(r.del_ms) + " 本人刪除）");
   } catch (e) {}
@@ -10586,7 +10586,7 @@ async function apiClearToday(req, env) {
 }
 __name(apiClearToday, "apiClearToday");
 /* 本人刪除打錯的卡（陳軒朋 12/14「新增前臺 可以刪除打錯的卡 出缺勤 可以手動刪除 不是修改 比如今天早上 或晚上 昨天早上」）：
-   只能刪自己今天、昨天的 App 上班／下班卡；不能改時間。原始紀錄不真的刪（勞基法 §30 保存五年）：pings.kind 改成 del_in／del_out（出勤、薪資都不算），ping_del 記原本的卡與刪除時間，操作紀錄留一筆。補卡、請假等申請不在這裡刪 */
+   只能刪自己本月的 App 上班／下班卡（12/14 晚改，原本只有今天、昨天）；不能改時間。原始紀錄不真的刪（勞基法 §30 保存五年）：pings.kind 改成 del_in／del_out（出勤、薪資都不算），ping_del 記原本的卡與刪除時間，操作紀錄留一筆。補卡、請假等申請不在這裡刪 */
 var NUEIP_DEL_SQL = "CREATE TABLE IF NOT EXISTS nueip_del (emp_no TEXT NOT NULL, date TEXT NOT NULL, t TEXT NOT NULL, kind TEXT, del_ms INTEGER NOT NULL, by_name TEXT, PRIMARY KEY (emp_no, date, t))";
 /* 本人刪掉的人易卡（人易那邊不動，只是打卡系統不算）："日期|HH:MM" */
 async function nueipDelSet(DB, no, a, b) {
@@ -10605,7 +10605,7 @@ async function apiPunchDel(req, env) {
   if (b && b.nueip) {
     const nd = String(b.nueip.date || ""), nt = String(b.nueip.t || "").slice(0, 5);
     if (!emp.emp_no || !DATE_RE.test(nd) || !TIME_RE.test(nt)) return json({ error: "找不到這筆卡" }, 404);
-    if (nd < addDays(twDate(now), -1)) return json({ error: "只能刪今天和昨天的卡；更早的請按「問題反映」" }, 400);
+    if (nd.slice(0, 7) !== twDate(now).slice(0, 7)) return json({ error: "只能刪本月的卡；上個月以前的請按「問題反映」" }, 400);
     let kind = null;
     try { const dr = await env.DB.prepare("SELECT nueip_in, nueip_out FROM nueip_diff WHERE UPPER(emp_no) = UPPER(?) AND date = ?").bind(emp.emp_no, nd).first(); if (dr && String(dr.nueip_in || "").slice(0, 5) === nt) kind = "in"; else if (dr && String(dr.nueip_out || "").slice(0, 5) === nt) kind = "out"; } catch (e) {}
     if (!kind) try { const pr = await env.DB.prepare("SELECT kind FROM nueip_punch_log WHERE UPPER(emp_no) = UPPER(?) AND date = ? AND substr(t, 1, 5) = ? LIMIT 1").bind(emp.emp_no, nd, nt).first(); if (pr) kind = pr.kind || "?"; } catch (e) {}
@@ -10618,7 +10618,7 @@ async function apiPunchDel(req, env) {
   }
   const r = id ? await env.DB.prepare("SELECT id, ms, kind FROM pings WHERE id = ? AND emp_id = ? AND kind IN ('in', 'out')").bind(id, emp.id).first() : null;
   if (!r) return json({ error: "找不到這筆卡（可能已經刪過）" }, 404);
-  if (r.ms < twMs(addDays(twDate(now), -1), "00:00")) return json({ error: "只能刪今天和昨天的卡；更早的請按「問題反映」" }, 400);
+  if (twDate(r.ms).slice(0, 7) !== twDate(now).slice(0, 7)) return json({ error: "只能刪本月的卡；上個月以前的請按「問題反映」" }, 400);
   await env.DB.prepare(PING_DEL_SQL).run();
   await env.DB.prepare("INSERT OR REPLACE INTO ping_del (ping_id, emp_id, ms, kind, del_ms, by_name, ua) VALUES (?, ?, ?, ?, ?, ?, ?)").bind(r.id, emp.id, r.ms, r.kind, now, emp.name, String(req.headers.get("user-agent") || "").slice(0, 200)).run();
   await env.DB.prepare("UPDATE pings SET kind = ? WHERE id = ? AND emp_id = ?").bind("del_" + r.kind, r.id, emp.id).run();
