@@ -292,7 +292,7 @@ var EMPLOYEE_HTML = `<!DOCTYPE html>
     <div class="row2" id="payRow"><button id="btnPay">\u85AA\u8CC7\u67E5\u8A62</button><button id="btnReport" class="main" style="color:#fff;visibility:hidden">\u5831\u73ED<small style="display:block;font-size:12px;font-weight:normal;opacity:.85;margin-top:2px">\uFF08\u8A18\u9304\u73FE\u5728\u4F4D\u7F6E\uFF09</small></button></div>
     <div class="row2" id="bossRow" style="display:none"><button id="btnBoss">\u90E8\u9580\u51FA\u52E4</button><button style="visibility:hidden" tabindex="-1" aria-hidden="true">\u3000</button></div>
     <div class="row2" id="msgRow"><button id="msgBtn" type="button">\u554F\u984C\u53CD\u6620<small style="display:block;font-size:12px;font-weight:normal;opacity:.75;margin-top:2px">\uFF08\u8A0A\u606F\u30FB\u56DE\u8986\uFF09</small><span id="msgDot" style="display:none;margin-left:5px;font-size:11px;color:#fff;background:var(--bad);border-radius:8px;padding:0 5px;vertical-align:top"></span></button><button id="btnBal">\u5047\u671F\u9918\u984D</button></div>
-    <div class="row2" id="cashRow"><button id="btnCash" type="button">代金申請<small style="display:block;font-size:12px;font-weight:normal;opacity:.75;margin-top:2px">（特休・補休）</small></button></div>
+    <div class="row2" id="cashRow"><button id="btnCash" type="button">代金申請<small style="display:block;font-size:12px;font-weight:normal;opacity:.75;margin-top:2px">（補休）</small></button></div>
     <div class="card" id="apprCard" style="display:none"><h2>\u5F85\u6211\u6838\u51C6 <span id="apprN"></span><a href="/sign" style="float:right;font-size:13px;font-weight:400">簽核後台 ›</a></h2><div id="apprList"></div></div>
     <details class="card" id="supCard" style="display:none"><summary style="font-weight:700;font-size:17px;cursor:pointer">\u90E8\u5C6C\u51FA\u52E4\u6D88\u606F <span id="supN" class="muted"></span></summary>
       <div id="supToday" data-off="1" style="display:none;margin:8px 0;font-size:15px"></div>
@@ -1683,7 +1683,7 @@ window.alCashOpen = function () {
   bx.appendChild(mk('div', '代金申請', 'font-weight:700;font-size:19px;margin-bottom:4px'));
   bx.appendChild(mk('div', '要換成代金的天數（之前申請過還沒領到的也算進來）', 'font-size:14px;color:var(--muted,#5f6b67);margin-bottom:10px'));
   var inCss = 'width:100%;box-sizing:border-box;font-size:18px;padding:10px 12px;border-radius:10px;border:1px solid var(--line,#cfd8d5);background:rgba(127,127,127,.12);color:inherit';
-  var kd = mk('select', '', inCss + ';font-size:16px;margin-bottom:8px'); ['特休', '補休', '其他'].forEach(function (k) { var o = mk('option', k === '其他' ? '其他（請在備註寫清楚）' : k + '換代金'); o.value = k; kd.appendChild(o); }); bx.appendChild(kd);
+  var kd = mk('select', '', inCss + ';font-size:16px;margin-bottom:8px'); /* 特休不用申請代金（陳軒朋 12/14「特休換代金不要申請 時間到了系統自動結算」「刪掉就好」）：選單只剩補休、其他 */ ['補休', '其他'].forEach(function (k) { var o = mk('option', k === '其他' ? '其他（請在備註寫清楚）' : k + '換代金'); o.value = k; kd.appendChild(o); }); bx.appendChild(kd);
   var info = mk('div', '讀取你的資料…', 'font-size:14px;line-height:1.7;padding:8px 10px;border-radius:10px;background:rgba(127,127,127,.12);margin-bottom:10px'), D = null; bx.appendChild(info);
   var d = mk('input', '', inCss); d.type = 'number'; d.inputMode = 'decimal'; d.min = '0.5'; d.max = '30'; d.step = '0.5'; d.placeholder = '天數，例：3'; bx.appendChild(d);
   var nt = mk('input', '', inCss + ';font-size:15px;margin-top:8px'); nt.maxLength = 100; nt.placeholder = '備註（可不填）'; bx.appendChild(nt);
@@ -6736,7 +6736,8 @@ function alNear(al, today) {
 __name(alNear, "alNear");
 async function alExpTip(env, emp) {
   try { const today = twDate(Date.now()), al = await alInfo(env, emp, today), n = alNear(al, today);
-    if (!n.near) return null;
+    /* 特休到期不再提醒申請代金（陳軒朋 12/14「特休換代金不要申請」） */
+    if (n.near || !n.near) return null;
     return { id: "alexp", lines: ["特休快到期了", "你的特休還剩 " + al.remain + " 天，" + n.end.slice(5).replace("-", "/") + " 到期", "可以排休，或按「填寫」申請換成代金"], form: "alcash" };
   } catch (e) { return null; } }
 __name(alExpTip, "alExpTip");
@@ -13094,6 +13095,7 @@ var worker_default = {
         /* 主頁有固定的「代金申請」按鈕後不再看提醒有沒有過期，隨時可以填（填寫時間有記）；類別：特休／補休／其他 */
         const kind = AL_CASH_KINDS.includes(b.kind) ? b.kind : "特休", note = String(b.note || "").trim().slice(0, 100);
         if (kind === "其他" && !note) return json({ error: "「其他」請在備註寫清楚是什麼" }, 400);
+        if (kind === "特休") return json({ error: "特休換代金不用申請：特休到期沒休完的天數由公司結算" }, 400);
         if (kind === "特休") { let alx = null; const td = twDate(Date.now()); try { alx = await alInfo(env, emp, td); } catch (e) {} const nx = alNear(alx, td);
           if (!nx.near) return json({ error: "特休平常不換代金，請排休；特休到期前一個月系統會提醒你，到時候再申請" + (nx.end ? "（你這一期特休 " + nx.end.slice(5).replace("-", "/") + " 到期）" : "") }, 400); }
         await env.DB.prepare(AL_CASH_SQL).run();
