@@ -1,0 +1,20 @@
+// App 不顯示鈴鐺與員工反映（rules_cfg.appQuiet，預設 Q103；陳軒朋 12/14「我那邊不要有鈴鐺」「員工反應改管理後台 不是我」）
+import { execSync } from 'node:child_process'; import { writeFileSync } from 'node:fs'; import crypto from 'node:crypto';
+const B = 'http://127.0.0.1:8799', sha = (s) => crypto.createHash('sha256').update(s).digest('hex'), tq = sha('q-87'), to = sha('q-88');
+const now = Date.now();
+writeFileSync('.wrangler/quiet.sql', `CREATE TABLE IF NOT EXISTS admin_notices (id INTEGER PRIMARY KEY AUTOINCREMENT, ms INTEGER, title TEXT, body TEXT, to_emp_nos TEXT, source TEXT, read_json TEXT);
+DELETE FROM employees WHERE id IN (87, 88); DELETE FROM devices WHERE emp_id IN (87, 88);
+INSERT INTO employees (id,name,emp_no,active,reg_code,created_at) VALUES (87,'安靜管理員','Q103',1,'r','x'),(88,'其他管理員','Q070',1,'r','x');
+INSERT INTO devices (emp_id,device_hash,ua,bound_at) VALUES (87,'${sha(tq)}','t','x'),(88,'${sha(to)}','t','x');
+INSERT INTO admin_notices (ms,title,body,to_emp_nos,source,read_json) VALUES (${now},'故障反映：某同仁','內容','Q103,Q070','員工反映#1','{}');`);
+execSync('npx wrangler@3 d1 execute testdb --local --file=.wrangler/quiet.sql', { stdio: 'ignore' });
+const t = []; const c = (n, cond, g) => t.push([cond ? 'PASS' : 'FAIL', n, JSON.stringify(g)]);
+const get = async (tok, path) => (await fetch(B + path, { headers: { 'X-Device': tok } })).json();
+const a = await get(tq, '/api/notices'), b = await get(to, '/api/notices');
+c('名單內（Q103）：鈴鐺沒有任何通知', a.quiet === true && Array.isArray(a.items) && a.items.length === 0, a);
+c('名單外（Q070）：員工反映照常進鈴鐺', (b.items || []).some((x) => /故障反映/.test(x.title)), b);
+const m = await get(tq, '/api/msg'), n = await get(to, '/api/msg');
+c('訊息頁：Q103 標 quiet（收件匣、紅色數字不顯示）、Q070 沒有', m.quiet === true && !n.quiet, [m.quiet, n.quiet]);
+const def = await (await fetch(B + '/api/admin/rules-cfg', { headers: { 'X-Admin-Key': 'testkey' } })).json();
+c('規則設定預設 appQuiet＝Q103', def.def && def.def.appQuiet === 'Q103', def.def && def.def.appQuiet);
+for (const x of t) console.log(x.join(' | '));
