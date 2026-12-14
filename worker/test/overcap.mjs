@@ -13,7 +13,7 @@ execSync('npx wrangler@3 d1 execute testdb --local --file=.wrangler/oc.sql', { s
 const t = []; const c = (n, cond, g) => t.push([cond ? 'PASS' : 'FAIL', n, JSON.stringify(g).slice(0, 220)]);
 const out = async (tok, extra) => (await fetch(B + '/api/ping', { method: 'POST', headers: { 'X-Device': tok, 'Content-Type': 'application/json' }, body: JSON.stringify({ kind: 'out', lat: 25.6, lng: 121.6, acc: 10, ...extra }) })).json();
 const a = await out(tg);
-c('保全做 13 小時、沒加班：不記錄，問是否忘記打卡', a.overCap === true && a.ok === false && /是否忘記打卡/.test(a.ask) && a.capAt === clk(gIn + 740 * 6e4), a);
+c('保全做 13 小時、沒加班：不記錄，問是否忘記打卡', a.overCap === true && a.ok === false && /是否是忘記打卡\n/.test(a.ask) && !/忘記打卡？/.test(a.ask) && /並未申請加班，因此超時打卡無法准許/.test(a.ask) && /用掉每月 3 次補卡額度/.test(a.ask) && a.capAt === clk(gIn + 740 * 6e4), a);
 const b = await out(tg, { capOk: 1 });
 c('同意：記成上班＋12 小時 20 分', b.ok === true && b.capped && b.capAt === clk(gIn + 740 * 6e4), b);
 const q = execSync(`npx wrangler@3 d1 execute testdb --local --json --command="SELECT kind FROM pings WHERE emp_id = 85 ORDER BY ms; SELECT io, time, status, decided_by FROM requests WHERE emp_id = 85"`).toString().replace(/\s+/g, '');

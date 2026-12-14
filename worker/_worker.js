@@ -1510,7 +1510,7 @@ if (/\\bLine\\//i.test(navigator.userAgent) && location.search.indexOf('openExte
         var t = tw(d.now || now());
         if ('last' in d) renderLast(d.last);
         if (d.lateOut) return setStatus('warn', '\u4E0B\u73ED\u5361\u8ACB\u6539\u7528\u88DC\u5361', d.error);
-        /* 超時下班卡（陳軒朋 12/14）：只問「是否忘記打卡」，同意才記成核定的下班時間，不同意就不能打 */
+        /* 超時下班卡（陳軒朋 12/14）：問「是否是忘記打卡」，確定記成核定的下班時間（不算補卡次數），取消就不記錄、自行補卡（用掉每月 3 次額度） */
         if (d.overCap) { if (!confirm(d.ask)) return setStatus('err', '下班未計入', d.error); p.capOk = 1; return api('/api/ping', { method: 'POST', body: JSON.stringify(p) }).then(function (d2) { if (!d2.ok) return setStatus('err', d2.error || '記錄失敗', ''); return setStatus('warn', '下班打卡 ✓', '記成 ' + d2.capAt + '（上班＋' + d2.capH + '）；實際按的時間 ' + t.hm + ' 也有留紀錄'); }); }
         if (!d.ok) return setStatus('err', d.error || '\u8A18\u9304\u5931\u6557', '');
         var place = !d.located ? '\u6C92\u6709\u5B9A\u4F4D' : d.at ? d.at.name : '\u7121\u5C0D\u61C9\u4E0A\u73ED\u5730\u9EDE';
@@ -2199,7 +2199,7 @@ var ADMIN_HTML = `<!DOCTYPE html>
         <div class="row"><label>特休到期自動結算（期滿那個月的薪資總表「代金小計」自動加未休天數代金，一律發錢）<select id="rgAa"><option value="1">自動</option><option value="0">不自動</option></select></label></div>
         <div class="row"><label>早退扣錢（所有人一樣，照分鐘扣；只算差到最低時數的分鐘）<select id="rgEd"><option value="1">扣</option><option value="0">不扣，只標出來</option></select></label><label>一小時＝月薪 ÷<input type="number" id="rgEdv" style="width:56px"> ÷<input type="number" id="rgEh" style="width:48px"> 小時</label><span class="muted">預設 30、8：早退 X 分扣 月薪 ÷ 30 ÷ 8 ÷ 60 × X</span></div>
         <div class="row"><label>超時上限（當天沒有核准的加班申請、做超過就標「超時」給後台看，只標出來不扣錢；0＝不檢查）：保全<input type="number" id="rgOg" style="width:64px"> 分</label><label>物業（秘書）<input type="number" id="rgOp" style="width:64px"> 分</label><label>內勤<input type="number" id="rgOo" style="width:64px"> 分</label><span class="muted">740＝12 小時 20 分、555＝9 小時 15 分、550＝9 小時 10 分；幹部沒有上限</span></div>
-        <div class="row"><label>超時下班卡（同仁按下班時已超過上面的上限、又沒有核准加班：只問「是否忘記打卡」，同意記成上班＋12／9 小時的核定時間，不同意不能打；實際按的時間另外留紀錄）<select id="rgOpu"><option value="1">要問（不能超時打卡）</option><option value="0">不管（照實記）</option></select></label></div>
+        <div class="row"><label>超時下班卡（同仁按下班時已超過上面的上限、又沒有核准加班：問「是否是忘記打卡」，確定記成上班＋上限的核定時間（不算補卡次數），取消就不記錄、本人自行補卡（用掉每月 3 次額度）；實際按的時間另外留紀錄）<select id="rgOpu"><option value="1">要問（不能超時打卡）</option><option value="0">不管（照實記）</option></select></label></div>
         <div class="row"><label style="flex:1">幹部判定：職稱含<input id="rgSt" style="width:100%"></label></div>
         <div class="row"><label style="flex:1">幹部判定：部門含<input id="rgSd" style="width:100%"></label></div>
         <div class="row" style="align-items:flex-start"><label style="flex:1">員編規則（一行一條：字首=職稱關鍵字，由上往下比對）<textarea id="rgNr" rows="6" style="width:100%"></textarea></label></div>
@@ -10069,8 +10069,8 @@ async function apiPing(req, env) {
     const oc = lk2 && lk2.kind === "in" ? await overCapOf(env, emp, lk2.ms, now) : null;
     if (oc && oc.dup) return json({ ok: false, dupOut: true, now, error: "這一班已經記過下班（" + oc.dup + "，超時改記核定時間），這次不記錄。" });
     if (oc) {
-      const msg = "已經超過工時：" + oc.inAt + " 上班，到現在 " + hmTxt(oc.wm) + "（上限 " + hmTxt(oc.lim) + "）。沒有經過加班核准不能超時，有法律問題。";
-      if (!b.capOk) return json({ ok: false, overCap: true, now, capAt: oc.capAt, capH: oc.capH, error: msg + "這次沒有記錄；不同意請自行提出補卡申請（每月 3 次，超過要附打卡紙，或簽到表＋主管簽名）。", ask: msg + "\n\n是否忘記打卡？按「確定」記成最晚可以的下班時間 " + oc.capAt + "（上班＋" + oc.capH + "）；不同意請按「取消」，自行提出補卡申請（每月 3 次，超過要附打卡紙，或簽到表＋主管簽名）。" });
+      const msg = "已經超過工時：" + oc.inAt + " 上班，到現在 " + hmTxt(oc.wm) + "（上限 " + hmTxt(oc.lim) + "）。並未申請加班，因此超時打卡無法准許。";
+      if (!b.capOk) return json({ ok: false, overCap: true, now, capAt: oc.capAt, capH: oc.capH, error: msg + "這次沒有記錄，請自行補卡，會用掉每月 3 次補卡額度（超過 3 次要附打卡紙，或簽到表＋主管簽名）。", ask: msg + "\n\n是否是忘記打卡\n\n按「確定」：記成下班 " + oc.capAt + "（上班＋" + oc.capH + "）。\n按「取消」：這次不記錄，請自行補卡，會用掉每月 3 次補卡額度（超過 3 次要附打卡紙，或簽到表＋主管簽名）。" });
       await env.DB.prepare("INSERT INTO pings (emp_id, ms, lat, lng, acc, ip, ua, kind) VALUES (?, ?, ?, ?, ?, ?, ?, 'over_out')").bind(emp.id, now, isNum(b.lat) ? b.lat : null, isNum(b.lng) ? b.lng : null, isNum(b.acc) ? b.acc : null, req.headers.get("cf-connecting-ip") || null, String(req.headers.get("user-agent") || "").slice(0, 200)).run();
       await env.DB.prepare("INSERT INTO requests (emp_id, kind, date, io, time, reason, created_ms, status, decided_ms, decided_by) VALUES (?, 'punch', ?, 'out', ?, ?, ?, 'approved', ?, '系統（超時打卡改記核定時間）')").bind(emp.id, oc.date, oc.capAt, "超時打卡改記核定時間：本人 " + twDate(now).slice(5).replace("-", "/") + " " + twClock(now) + " 按下班（超過上限、沒有核准加班），選「忘記打卡」記成 " + oc.capAt, now, now).run();
       await audit(env, emp.name, "超時下班卡改記核定時間", (emp.emp_no || "") + "｜上班 " + oc.inAt + "，實際按 " + twClock(now) + "，記成 " + oc.capAt);
