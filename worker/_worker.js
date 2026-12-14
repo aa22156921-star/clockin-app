@@ -8312,6 +8312,8 @@ async function dutySummary(env, emp, month, days, app, pairOv) {
     if (d < start || d >= today) continue;
     if (!has) { if (wk && workday && !lvM && !fw) { out.absent++; out.flags[d] = "未打卡（曠職）"; } continue; }
     if (daysOnly && !gChk) { out.ok++; continue; }
+    /* 夜班還沒下班（陳軒朋 12/14「能不能調整」「好」）：上班卡打了還不到 16 小時、還沒打下班卡，是班還在進行中，先不判缺下班卡（起因：莊弘旭 T224 12/12 18:29 上班，半夜 00:35 看到那一班變成缺下班卡，早上 06:37 下班後才恢復） */
+    if (inMs && !outMs && Date.now() - inMs < 16 * 36e5) { out.ok++; continue; }
     if (inMs && !outMs) { out.noout++; out.flags[d] = "缺下班卡"; continue; }
     if (!inMs) continue;
     const need = needM - lvM - (exD >= 0.5 ? needM / 2 : 0), workM = Math.round((outMs - inMs) / 6e4), short = need - workM;
