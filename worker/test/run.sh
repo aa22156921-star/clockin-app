@@ -18,3 +18,4 @@ start; node overtime.mjs | grep -E "^FAIL|^PASS|^SKIP"; stop
 start; node quiet.mjs | grep -E "^FAIL|^PASS|^SKIP"; stop
 start; node early.mjs | grep -E "^FAIL|^PASS|^SKIP"; stop
 start; node alauto.mjs | grep -E "^FAIL|^PASS|^SKIP"; stop
+start; node punchdel.mjs | grep -E "^FAIL|^PASS|^SKIP"; stop

@@ -999,6 +999,9 @@ if (/\\bLine\\//i.test(navigator.userAgent) && location.search.indexOf('openExte
         var line = function (t) { var e = el('div', t); e.style.cssText = 'font-size:15px;margin-top:3px'; row.appendChild(e); };
         line('\u4E0A\u73ED ' + (x.in ? x.in.time + '\u3000' + x.in.at : '\u2014') + '\u3000\uFF5C\u3000\u4E0B\u73ED ' + (x.out ? x.out.time + '\u3000' + x.out.at : '\u2014'));
         if (x.flag) line('⚠️ ' + x.flag);
+        /* 本人刪除打錯的卡（陳軒朋 12/14）：今天、昨天的卡可刪，不能改；刪了不算出勤，後台留紀錄 */
+        if (x.del && x.del.length) { var dl = el('div', '打錯了可以刪除：'); dl.style.cssText = 'font-size:13px;margin-top:4px;color:var(--muted, #667085)'; x.del.forEach(function (p) { var k = p.kind === 'in' ? '上班' : '下班', a = el('a', k + ' ' + p.time + ' ✕'); a.href = 'javascript:void 0'; a.style.cssText = 'margin-left:10px'; a.onclick = function () { if (!confirm('確定要刪除 ' + x.date.slice(5).replace('-', '/') + ' ' + k + ' ' + p.time + ' 這筆卡嗎？\\n刪除後不算出勤、不能復原（後台會留紀錄）。')) return; api('/api/punch-del', { method: 'POST', body: JSON.stringify({ id: p.id }) }).then(function (r) { if (r.error) return alert(r.error); loadAtt(d.month); }); }; dl.appendChild(a); }); row.appendChild(dl); }
+        (x.deleted || []).forEach(function (t) { var e = el('div', '🗑 已刪除：' + t); e.style.cssText = 'font-size:13px;margin-top:3px;color:var(--muted, #667085)'; row.appendChild(e); });
         if (x.leave) line('\u{1F3D6} \u8ACB\u5047\uFF1A' + x.leave);
         if (x.fix.length) line('\u270D\uFE0F ' + x.fix.join('\u3001'));
         x.outs.forEach(function (o) { line('\u{1F697} \u5916\u51FA ' + o); });
@@ -8413,7 +8416,10 @@ async function attendanceFor(env, emp, m, app) {
   const d0 = Date.parse(from + "T00:00:00Z") - TZ_OFFSET, d1 = Date.parse(to + "T00:00:00Z") - TZ_OFFSET + 864e5;
   const sites = await activeSites(env), days = {}, PG = [];
   const day = /* @__PURE__ */ __name((d) => days[d] ||= { date: d, shift: "", in: null, out: null, checks: [], reports: [], outs: [], leave: "", fix: [] }, "day");
-  for (const p of (await DB.prepare("SELECT ms, kind, lat, lng FROM pings WHERE emp_id = ? AND ms >= ? AND ms < ? AND kind IN ('in', 'out', 'check') ORDER BY ms").bind(emp.id, d0 - 12 * 36e5, d1 + 16 * 36e5).all()).results) {
+  /* 本人刪除打錯的卡（陳軒朋 12/14「可以刪除打錯的卡」「不是修改」）：今天、昨天的 App 上下班卡列出可刪；刪過的也列出來（原始紀錄保留，kind 改成 del_in／del_out） */
+  const delFrom = twMs(addDays(today, -1), "00:00");
+  for (const p of (await DB.prepare("SELECT id, ms, kind, lat, lng FROM pings WHERE emp_id = ? AND ms >= ? AND ms < ? AND kind IN ('in', 'out', 'check') ORDER BY ms").bind(emp.id, d0 - 12 * 36e5, d1 + 16 * 36e5).all()).results) {
+    if (p.kind !== "check" && p.ms >= delFrom && p.ms >= d0 && p.ms < d1) (day(twDate(p.ms)).del ||= []).push({ id: p.id, kind: p.kind, time: twClock(p.ms) });
     if (p.kind !== "check") PG.push({ ms: p.ms, kind: p.kind, at: p.lat != null ? (matchSite(sites, p.lat, p.lng).at || {}).name || "\u4E0D\u5728\u6848\u5834" : "\u6C92\u6709\u5B9A\u4F4D\uFF08\u4E0D\u7B97\u51FA\u52E4\uFF09" });
     if (p.ms < d0 || p.ms >= d1) continue;
     const x = day(twDate(p.ms)), at = p.lat != null ? (matchSite(sites, p.lat, p.lng).at || {}).name || "\u4E0D\u5728\u6848\u5834" : "\u6C92\u6709\u5B9A\u4F4D\uFF08\u4E0D\u7B97\u51FA\u52E4\uFF09";
@@ -8424,6 +8430,7 @@ async function attendanceFor(env, emp, m, app) {
     else if (p.kind === "check")
       x.checks.push({ time: twClock(p.ms), at });
   }
+  try { for (const r of (await DB.prepare("SELECT ms, kind, del_ms FROM ping_del WHERE emp_id = ? AND ms >= ? AND ms < ? ORDER BY ms").bind(emp.id, d0, d1).all()).results) (day(twDate(r.ms)).deleted ||= []).push((r.kind === "in" ? "上班 " : "下班 ") + twClock(r.ms) + "（" + twDate(r.del_ms).slice(5).replace("-", "/") + " " + twClock(r.del_ms) + " 本人刪除）"); } catch (e) {}
   for (const s of (await DB.prepare("SELECT s.date, sh.name, sh.start, sh.end FROM schedule s JOIN shifts sh ON sh.code = s.shift_code WHERE s.emp_id = ? AND s.date BETWEEN ? AND ?").bind(emp.id, from, to).all()).results)
     day(s.date).shift = s.name + " " + s.start + "\u2013" + s.end;
   for (const r of (await DB.prepare("SELECT kind, status, date, date_to, io, time, time_to, leave_type FROM requests WHERE emp_id = ? AND status IN ('approved', 'pending') AND kind IN ('leave', 'punch', 'out') AND date <= ? AND COALESCE(date_to, date) >= ?").bind(emp.id, to, from).all()).results) {
@@ -10021,7 +10028,7 @@ async function apiPing(req, env) {
     if (lk2 && lk2.kind === "out")
       return json({ ok: false, dupOut: true, now, error: twClock(lk2.ms) + " 已經打過下班，打了就不能改，這次不記錄。要上班請先打上班卡。" });
   }
-  const last = await env.DB.prepare("SELECT id, ms, lat, kind FROM pings WHERE emp_id = ? ORDER BY ms DESC LIMIT 1").bind(emp.id).first();
+  const last = await env.DB.prepare("SELECT id, ms, lat, kind FROM pings WHERE emp_id = ? AND COALESCE(kind, '') NOT LIKE 'del%' ORDER BY ms DESC LIMIT 1").bind(emp.id).first(); /* 本人刪掉的卡不拿來合併或鎖定（12/14） */
   if (kind && last && now - last.ms < PUNCH_LOCK_SEC * 1e3 && (last.kind === "in" || last.kind === "out") && last.kind !== kind)
     return json({ ok: false, locked: true, now, error: "剛剛 " + twClock(last.ms) + " 已經打了" + (last.kind === "in" ? "上班" : "下班") + "卡，打了就不能改。" });
   if (kind && last && now - last.ms < PUNCH_LOCK_SEC * 1e3) {
@@ -10562,6 +10569,24 @@ async function apiClearToday(req, env) {
   return json({ ok: true, now, cleared: rows.length });
 }
 __name(apiClearToday, "apiClearToday");
+/* 本人刪除打錯的卡（陳軒朋 12/14「新增前臺 可以刪除打錯的卡 出缺勤 可以手動刪除 不是修改 比如今天早上 或晚上 昨天早上」）：
+   只能刪自己今天、昨天的 App 上班／下班卡；不能改時間。原始紀錄不真的刪（勞基法 §30 保存五年）：pings.kind 改成 del_in／del_out（出勤、薪資都不算），ping_del 記原本的卡與刪除時間，操作紀錄留一筆。補卡、請假等申請不在這裡刪 */
+var PING_DEL_SQL = "CREATE TABLE IF NOT EXISTS ping_del (ping_id INTEGER PRIMARY KEY, emp_id INTEGER NOT NULL, ms INTEGER NOT NULL, kind TEXT NOT NULL, del_ms INTEGER NOT NULL, by_name TEXT, ua TEXT)";
+async function apiPunchDel(req, env) {
+  const emp = await currentEmployee(req, env);
+  if (!emp || !emp.active) return json({ error: "這支手機尚未綁定" }, 401);
+  let b = null; try { b = await req.json(); } catch (e) {}
+  const id = Number(b && b.id) || 0, now = Date.now();
+  const r = id ? await env.DB.prepare("SELECT id, ms, kind FROM pings WHERE id = ? AND emp_id = ? AND kind IN ('in', 'out')").bind(id, emp.id).first() : null;
+  if (!r) return json({ error: "找不到這筆卡（可能已經刪過）" }, 404);
+  if (r.ms < twMs(addDays(twDate(now), -1), "00:00")) return json({ error: "只能刪今天和昨天的卡；更早的請按「問題反映」" }, 400);
+  await env.DB.prepare(PING_DEL_SQL).run();
+  await env.DB.prepare("INSERT OR REPLACE INTO ping_del (ping_id, emp_id, ms, kind, del_ms, by_name, ua) VALUES (?, ?, ?, ?, ?, ?, ?)").bind(r.id, emp.id, r.ms, r.kind, now, emp.name, String(req.headers.get("user-agent") || "").slice(0, 200)).run();
+  await env.DB.prepare("UPDATE pings SET kind = ? WHERE id = ? AND emp_id = ?").bind("del_" + r.kind, r.id, emp.id).run();
+  await audit(env, emp.name, "本人刪除打錯的卡", (emp.emp_no || "") + "｜" + twDate(r.ms) + " " + twClock(r.ms) + " " + (r.kind === "in" ? "上班" : "下班") + "（原始紀錄保留）");
+  return json({ ok: true });
+}
+__name(apiPunchDel, "apiPunchDel");
 async function buildReport(env, from, to, opt = {}) {
   const { results: rows } = await env.DB.prepare(
     `SELECT s.emp_id, s.date, s.site_id AS s_site, e.name, e.emp_no, e.site_id AS e_site, e.roam, e.auto_ping, sh.code, sh.name AS shift, sh.start, sh.end
@@ -13171,6 +13196,8 @@ var worker_default = {
         return apiPing(req, env);
       if (p === "/api/clear-today" && M === "POST")
         return apiClearToday(req, env);
+      if (p === "/api/punch-del" && M === "POST")
+        return apiPunchDel(req, env);
       if (p === "/api/my" && M === "GET")
         return apiMy(req, env);
       if (p === "/api/request" && M === "POST")

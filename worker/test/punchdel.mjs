@@ -1,0 +1,28 @@
+// 本人刪除打錯的卡（陳軒朋 12/14「可以刪除打錯的卡」「不是修改」）：只能刪自己今天、昨天的上下班卡；原始紀錄保留（kind 改 del_*），出勤不算，後台有紀錄
+import { execSync } from 'node:child_process'; import { writeFileSync } from 'node:fs'; import crypto from 'node:crypto';
+const B = 'http://127.0.0.1:8799', sha = (s) => crypto.createHash('sha256').update(s).digest('hex'), tk = sha('pd-96'), tk2 = sha('pd-97');
+const day = (ms) => new Date(ms + 8 * 3600e3).toISOString().slice(0, 10), now = Date.now(), D = (n) => day(now - n * 864e5), tw = (d, t) => Date.parse(d + 'T' + t + ':00+08:00');
+const mo = day(now).slice(0, 7);
+writeFileSync('.wrangler/pd.sql', `DELETE FROM employees WHERE id IN (96, 97); DELETE FROM devices WHERE emp_id IN (96, 97); DELETE FROM pings WHERE emp_id IN (96, 97);
+INSERT INTO employees (id,name,emp_no,active,reg_code,created_at) VALUES (96,'刪卡保全','X996',1,'r','x'),(97,'別人','X997',1,'r','x');
+INSERT INTO devices (emp_id,device_hash,ua,bound_at) VALUES (96,'${sha(tk)}','t','x'),(97,'${sha(tk2)}','t','x');
+INSERT INTO pings (id,emp_id,ms,kind,lat,lng) VALUES (9601,96,${tw(D(0), '00:03')},'in',25,121),(9602,96,${tw(D(1), '08:03')},'in',25,121),(9603,96,${tw(D(2), '08:03')},'in',25,121),(9701,97,${tw(D(0), '00:05')},'in',25,121);`);
+execSync('npx wrangler@3 d1 execute testdb --local --file=.wrangler/pd.sql', { stdio: 'ignore' });
+const t = []; const c = (n, cond, g) => t.push([cond ? 'PASS' : 'FAIL', n, JSON.stringify(g)]);
+const post = async (tok, id) => (await fetch(B + '/api/punch-del', { method: 'POST', headers: { 'X-Device': tok, 'Content-Type': 'application/json' }, body: JSON.stringify({ id }) })).json();
+const att = async () => (await fetch(B + '/api/my-attendance?month=' + mo, { headers: { 'X-Device': tk } })).json();
+let a = await att(); const dd = (x, d) => (x.days || []).find((y) => y.date === d) || {};
+c('今天的卡列在可刪除', (dd(a, D(0)).del || []).some((p) => p.id === 9601), dd(a, D(0)));
+c('前天的卡不能刪（不列）', !(dd(a, D(2)).del || []).length, dd(a, D(2)).del);
+const r1 = await post(tk, 9601); c('刪今天的卡成功', r1.ok === true, r1);
+const r2 = await post(tk, 9603); c('前天的卡伺服器擋下', !!r2.error, r2);
+const r3 = await post(tk, 9701); c('別人的卡不能刪', !!r3.error, r3);
+const r4 = await post(tk, 9601); c('刪過的不能再刪', !!r4.error, r4);
+execSync(`npx wrangler@3 d1 execute testdb --local --json --command="SELECT kind, ms FROM pings WHERE id = 9601; SELECT ping_id, kind FROM ping_del WHERE ping_id = 9601; SELECT action FROM audit WHERE action = '本人刪除打錯的卡'" > .wrangler/pd.json`);
+const out = execSync('cat .wrangler/pd.json').toString().replace(/\s+/g, '');
+c('原始紀錄保留（kind 改 del_in、時間不變）', out.includes('"kind":"del_in","ms":' + tw(D(0), '00:03')), out.slice(0, 300));
+c('ping_del 記下原本的卡', out.includes('"ping_id":9601,"kind":"in"'), out.slice(0, 300));
+c('操作紀錄有一筆', out.includes('本人刪除打錯的卡'), '');
+await new Promise((r) => setTimeout(r, 4000)); a = await att();
+c('出勤紀錄不再顯示這張卡、改列「已刪除」', !(dd(a, D(0)).in) && /本人刪除/.test((dd(a, D(0)).deleted || [])[0] || ''), dd(a, D(0)));
+for (const x of t) console.log(x.join(' | '));
