@@ -2,7 +2,7 @@
 import { execSync } from 'node:child_process'; import { writeFileSync } from 'node:fs';
 const B = 'http://127.0.0.1:8799', AH = { 'X-Admin-Key': 'testkey' };
 const tw = new Date(Date.now() + 8 * 3600e3).toISOString(), mo = tw.slice(0, 7), y = +mo.slice(0, 4), m = +mo.slice(5, 7);
-const hire = (y - 1) + '-' + String(m).padStart(2, '0') + '-05', pStart = (m > 6 ? y - 1 : y - 2 + 1) && '', dim = new Date(Date.UTC(y, m, 0)).getUTCDate();
+const hire = (y - 1) + '-' + String(m).padStart(2, '0') + '-05', pStart = (m > 6 ? y - 1 : y - 2 + 1) && '', dim = 30; /* 物業特休代金一律 ÷ 30（12/14） */
 const half = (() => { let yy = y - 1, mm = m + 6; if (mm > 12) { mm -= 12; yy++; } return yy + '-' + String(mm).padStart(2, '0') + '-05'; })();
 const sql = [`DELETE FROM employees WHERE id IN (91, 92, 93); DELETE FROM profiles WHERE emp_id IN (91, 92, 93); DELETE FROM pay_struct WHERE name IN ('特休甲', '特休乙', '特休丙');`,
   `CREATE TABLE IF NOT EXISTS al_cash_k (emp_id INTEGER NOT NULL, kind TEXT NOT NULL, days REAL NOT NULL, note TEXT, ms INTEGER NOT NULL, status TEXT NOT NULL DEFAULT 'pending', ok_days REAL, pay_month TEXT, amt INTEGER, decided_ms INTEGER, decided_by TEXT, PRIMARY KEY (emp_id, kind));`,
