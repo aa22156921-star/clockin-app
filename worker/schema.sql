@@ -230,3 +230,4 @@ CREATE TABLE IF NOT EXISTS nueip_leave (leave_id TEXT PRIMARY KEY, emp_no TEXT N
 CREATE INDEX IF NOT EXISTS idx_nueip_leave_no ON nueip_leave(emp_no, date);
 CREATE TABLE IF NOT EXISTS nueip_ot (emp_no TEXT NOT NULL, kind TEXT NOT NULL, date TEXT NOT NULL, time TEXT NOT NULL DEFAULT '', date_to TEXT, time_to TEXT, name TEXT, type_name TEXT, minutes INTEGER, sign_status TEXT, gone INTEGER NOT NULL DEFAULT 0, first_ms INTEGER, seen_ms INTEGER, PRIMARY KEY (emp_no, kind, date, time));
 CREATE TABLE IF NOT EXISTS ping_del (ping_id INTEGER PRIMARY KEY, emp_id INTEGER NOT NULL, ms INTEGER NOT NULL, kind TEXT NOT NULL, del_ms INTEGER NOT NULL, by_name TEXT, ua TEXT);
+CREATE TABLE IF NOT EXISTS nueip_del (emp_no TEXT NOT NULL, date TEXT NOT NULL, t TEXT NOT NULL, kind TEXT, del_ms INTEGER NOT NULL, by_name TEXT, PRIMARY KEY (emp_no, date, t));

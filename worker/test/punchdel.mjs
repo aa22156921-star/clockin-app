@@ -3,7 +3,8 @@ import { execSync } from 'node:child_process'; import { writeFileSync } from 'no
 const B = 'http://127.0.0.1:8799', sha = (s) => crypto.createHash('sha256').update(s).digest('hex'), tk = sha('pd-96'), tk2 = sha('pd-97');
 const day = (ms) => new Date(ms + 8 * 3600e3).toISOString().slice(0, 10), now = Date.now(), D = (n) => day(now - n * 864e5), tw = (d, t) => Date.parse(d + 'T' + t + ':00+08:00');
 const mo = day(now).slice(0, 7);
-writeFileSync('.wrangler/pd.sql', `DELETE FROM employees WHERE id IN (96, 97); DELETE FROM devices WHERE emp_id IN (96, 97); DELETE FROM pings WHERE emp_id IN (96, 97);
+writeFileSync('.wrangler/pd.sql', `DELETE FROM employees WHERE id IN (96, 97); DELETE FROM devices WHERE emp_id IN (96, 97); DELETE FROM pings WHERE emp_id IN (96, 97); DELETE FROM nueip_diff WHERE emp_no = 'X996'; DELETE FROM nueip_punch_log WHERE emp_no = 'X996'; CREATE TABLE IF NOT EXISTS nueip_del (emp_no TEXT NOT NULL, date TEXT NOT NULL, t TEXT NOT NULL, kind TEXT, del_ms INTEGER NOT NULL, by_name TEXT, PRIMARY KEY (emp_no, date, t)); DELETE FROM nueip_del WHERE emp_no = 'X996';
+INSERT INTO nueip_diff (date, emp_no, nueip_in, nueip_out) VALUES ('${D(1)}', 'X996', '07:20', '23:51');
 INSERT INTO employees (id,name,emp_no,active,reg_code,created_at) VALUES (96,'刪卡保全','X996',1,'r','x'),(97,'別人','X997',1,'r','x');
 INSERT INTO devices (emp_id,device_hash,ua,bound_at) VALUES (96,'${sha(tk)}','t','x'),(97,'${sha(tk2)}','t','x');
 INSERT INTO pings (id,emp_id,ms,kind,lat,lng) VALUES (9601,96,${tw(D(0), '00:03')},'in',25,121),(9602,96,${tw(D(1), '08:03')},'in',25,121),(9603,96,${tw(D(2), '08:03')},'in',25,121),(9701,97,${tw(D(0), '00:05')},'in',25,121);`);
@@ -25,4 +26,9 @@ c('ping_del 記下原本的卡', out.includes('"ping_id":9601,"kind":"in"'), out
 c('操作紀錄有一筆', out.includes('本人刪除打錯的卡'), '');
 await new Promise((r) => setTimeout(r, 4000)); a = await att();
 c('出勤紀錄不再顯示這張卡、改列「已刪除」', !(dd(a, D(0)).in) && /本人刪除/.test((dd(a, D(0)).deleted || [])[0] || ''), dd(a, D(0)));
+c('人易的卡顯示在出勤紀錄', /人易|上班 07:20/.test(dd(a, D(1)).ny || '') && /23:51/.test(dd(a, D(1)).ny || ''), dd(a, D(1)));
+const r5 = await (await fetch(B + '/api/punch-del', { method: 'POST', headers: { 'X-Device': tk, 'Content-Type': 'application/json' }, body: JSON.stringify({ nueip: { date: D(1), t: '23:51' } }) })).json();
+c('人易的卡可以刪', r5.ok === true, r5);
+a = await att();
+c('刪掉的人易卡不再顯示、列在已刪除', !/23:51/.test(dd(a, D(1)).ny || '') && /人易 下班 23:51/.test((dd(a, D(1)).deleted || []).join()), dd(a, D(1)));
 for (const x of t) console.log(x.join(' | '));

@@ -998,9 +998,10 @@ if (/\\bLine\\//i.test(navigator.userAgent) && location.search.indexOf('openExte
         row.appendChild(top);
         var line = function (t) { var e = el('div', t); e.style.cssText = 'font-size:15px;margin-top:3px'; row.appendChild(e); };
         line('\u4E0A\u73ED ' + (x.in ? x.in.time + '\u3000' + x.in.at : '\u2014') + '\u3000\uFF5C\u3000\u4E0B\u73ED ' + (x.out ? x.out.time + '\u3000' + x.out.at : '\u2014'));
+        if (x.ny) { var ny = el('div', '人易：' + x.ny); ny.style.cssText = 'font-size:13px;margin-top:3px;color:var(--muted, #667085)'; row.appendChild(ny); }
         if (x.flag) line('⚠️ ' + x.flag);
         /* 本人刪除打錯的卡（陳軒朋 12/14）：今天、昨天的卡可刪，不能改；刪了不算出勤，後台留紀錄 */
-        if (x.del && x.del.length) { var dl = el('div', '打錯了可以刪除：'); dl.style.cssText = 'font-size:13px;margin-top:4px;color:var(--muted, #667085)'; x.del.forEach(function (p) { var k = p.kind === 'in' ? '上班' : '下班', a = el('a', k + ' ' + p.time + ' ✕'); a.href = 'javascript:void 0'; a.style.cssText = 'margin-left:10px'; a.onclick = function () { if (!confirm('確定要刪除 ' + x.date.slice(5).replace('-', '/') + ' ' + k + ' ' + p.time + ' 這筆卡嗎？\\n刪除後不算出勤、不能復原（後台會留紀錄）。')) return; api('/api/punch-del', { method: 'POST', body: JSON.stringify({ id: p.id }) }).then(function (r) { if (r.error) return alert(r.error); loadAtt(d.month); }); }; dl.appendChild(a); }); row.appendChild(dl); }
+        if (x.del && x.del.length) { var dl = el('div', '打錯了可以刪除：'); dl.style.cssText = 'font-size:13px;margin-top:4px;color:var(--muted, #667085)'; x.del.forEach(function (p) { var k = (p.nueip ? '人易 ' : '') + (p.kind === 'in' ? '上班' : p.kind === 'out' ? '下班' : ''), a = el('a', k + ' ' + p.time + ' ✕'); a.href = 'javascript:void 0'; a.style.cssText = 'margin-left:10px'; a.onclick = function () { if (!confirm('確定要刪除 ' + x.date.slice(5).replace('-', '/') + ' ' + k + ' ' + p.time + ' 這筆卡嗎？\\n刪除後不算出勤、不能復原（後台會留紀錄）。')) return; api('/api/punch-del', { method: 'POST', body: JSON.stringify(p.nueip ? { nueip: { date: p.date, t: p.time } } : { id: p.id }) }).then(function (r) { if (r.error) return alert(r.error); loadAtt(d.month); }); }; dl.appendChild(a); }); row.appendChild(dl); }
         (x.deleted || []).forEach(function (t) { var e = el('div', '🗑 已刪除：' + t); e.style.cssText = 'font-size:13px;margin-top:3px;color:var(--muted, #667085)'; row.appendChild(e); });
         if (x.leave) line('\u{1F3D6} \u8ACB\u5047\uFF1A' + x.leave);
         if (x.fix.length) line('\u270D\uFE0F ' + x.fix.join('\u3001'));
@@ -8241,20 +8242,21 @@ async function dutySummary(env, emp, month, days, app, pairOv) {
   const pg = (await DB.prepare("SELECT ms, kind FROM pings WHERE emp_id IN (SELECT value FROM json_each(?)) AND kind IN ('in', 'out', 'check') AND ms >= ? AND ms < ? ORDER BY ms").bind(JSON.stringify(ids), d0, d1).all()).results;
   const ck = new Set(pg.filter((p) => p.kind === "check").map((p) => twDate(p.ms)));
   const nm = new Map();
-  if (emp.emp_no) try { for (const x of (await DB.prepare("SELECT date, nueip_in, nueip_out FROM nueip_diff WHERE UPPER(emp_no) = UPPER(?) AND date BETWEEN ? AND ?").bind(emp.emp_no, from, end).all()).results) nm.set(x.date + "|" + String(emp.emp_no).toUpperCase(), x); } catch (e) {}
+  const nDel = emp.emp_no ? await nueipDelSet(DB, emp.emp_no, addDays(from, -1), addDays(end, 1)) : new Set(); /* 本人刪掉的人易卡不算（12/14） */
+  if (emp.emp_no) try { for (const x of (await DB.prepare("SELECT date, nueip_in, nueip_out FROM nueip_diff WHERE UPPER(emp_no) = UPPER(?) AND date BETWEEN ? AND ?").bind(emp.emp_no, from, end).all()).results) { if (nDel.has(x.date + "|" + String(x.nueip_in || "").slice(0, 5))) x.nueip_in = null; if (nDel.has(x.date + "|" + String(x.nueip_out || "").slice(0, 5))) x.nueip_out = null; nm.set(x.date + "|" + String(emp.emp_no).toUpperCase(), x); } } catch (e) {}
   const lv = new Map(), ex = new Map(), rp = new Set(), np = new Set(), npLate = new Set(), repMs = [];
   /* 核准的補卡也算打卡（陳軒朋 12/10「幫補」：謝劭謙 X480 12/08 補下班 19:10 已核准，卻被人易一筆 08:52 當下班，算成早退 578 分）；App 打卡沒有才用補卡，補卡優先於人易 */
   const fixD = new Map(); try { for (const r of (await DB.prepare("SELECT date, io, time FROM requests WHERE emp_id IN (SELECT value FROM json_each(?)) AND kind = 'punch' AND status = 'approved' AND date BETWEEN ? AND ?").bind(JSON.stringify(ids), from, end).all()).results) { const o = fixD.get(r.date) || {}; o[r.io] = r.time; fixD.set(r.date, o); } } catch (e) {}
   /* 內勤在外報班（含 LINE 報班）也算有上班（陳軒朋 12/09） */
   if (D.role === "office" || D.role === "sup") try { for (const r of (await DB.prepare("SELECT ms FROM reports WHERE emp_id IN (SELECT value FROM json_each(?)) AND ms >= ? AND ms < ? AND COALESCE(verdict, 'ok') = 'ok'").bind(JSON.stringify(ids), d0, d1).all()).results) { rp.add(twDate(r.ms)); repMs.push(r.ms); } } catch (e) {}
-  if (emp.emp_no) try { for (const r of (await DB.prepare("SELECT date, MAX(t) AS mt FROM nueip_punch_log WHERE UPPER(emp_no) = UPPER(?) AND date BETWEEN ? AND ? GROUP BY date").bind(emp.emp_no, from, end).all()).results) { np.add(r.date); if (String(r.mt || "") >= "12:00") npLate.add(r.date); } } catch (e) {}
+  if (emp.emp_no) try { for (const r of (await DB.prepare("SELECT date, t FROM nueip_punch_log WHERE UPPER(emp_no) = UPPER(?) AND date BETWEEN ? AND ?").bind(emp.emp_no, from, end).all()).results) { if (nDel.has(r.date + "|" + String(r.t || "").slice(0, 5))) continue; np.add(r.date); if (String(r.t || "") >= "12:00") npLate.add(r.date); } } catch (e) {}
   /* 夜班跨日配對（rules_cfg.shiftPair，見 pairShifts）：開了以後每天的上下班改用配對後的班，人易紀錄也一起配 */
   let pMap = null;
   if (pairOn) {
     const p0 = addDays(from, -1), p1 = addDays(end, 1), typ = [], raw = [], sch = [];
     for (const r of (await DB.prepare("SELECT ms, kind FROM pings WHERE emp_id IN (SELECT value FROM json_each(?)) AND kind IN ('in', 'out') AND ms >= ? AND ms < ? ORDER BY ms").bind(JSON.stringify(ids), twMs(p0, "00:00"), twMs(p1, "00:00") + 864e5).all()).results) typ.push({ ms: r.ms, k: r.kind });
     try { for (const r of (await DB.prepare("SELECT date, io, time FROM requests WHERE emp_id IN (SELECT value FROM json_each(?)) AND kind = 'punch' AND status = 'approved' AND date BETWEEN ? AND ?").bind(JSON.stringify(ids), p0, p1).all()).results) if (TIME_RE.test(String(r.time || "").slice(0, 5))) typ.push({ ms: twMs(r.date, String(r.time).slice(0, 5)), k: r.io === "out" ? "out" : "in" }); } catch (e) {}
-    if (emp.emp_no) try { for (const r of (await DB.prepare("SELECT date, t FROM nueip_punch_log WHERE UPPER(emp_no) = UPPER(?) AND date BETWEEN ? AND ?").bind(emp.emp_no, p0, p1).all()).results) if (/^[0-2]\d:[0-5]\d/.test(r.t || "")) raw.push(twMs(r.date, String(r.t).slice(0, 5))); } catch (e) {}
+    if (emp.emp_no) try { for (const r of (await DB.prepare("SELECT date, t FROM nueip_punch_log WHERE UPPER(emp_no) = UPPER(?) AND date BETWEEN ? AND ?").bind(emp.emp_no, p0, p1).all()).results) if (/^[0-2]\d:[0-5]\d/.test(r.t || "") && !nDel.has(r.date + "|" + String(r.t).slice(0, 5))) raw.push(twMs(r.date, String(r.t).slice(0, 5))); } catch (e) {}
     try { for (const r of (await DB.prepare("SELECT s.date, sh.start, sh.end FROM schedule s JOIN shifts sh ON sh.code = s.shift_code WHERE s.emp_id IN (SELECT value FROM json_each(?)) AND s.date BETWEEN ? AND ?").bind(JSON.stringify(ids), p0, p1).all()).results) if (r.start && r.end) { const sp = shiftSpan(r.date, r); sch.push({ date: r.date, start: sp.start, end: sp.end }); } } catch (e) {}
     pMap = pairShifts(typ, raw, sch);
   }
@@ -8430,6 +8432,15 @@ async function attendanceFor(env, emp, m, app) {
     else if (p.kind === "check")
       x.checks.push({ time: twClock(p.ms), at });
   }
+  /* 人易匯入的卡也顯示（陳軒朋 12/14「平時的出勤也會顯示人易」），今天、昨天的可以刪 */
+  if (emp.emp_no) try {
+    const nDel = new Map(); try { for (const r of (await DB.prepare("SELECT date, t, kind, del_ms FROM nueip_del WHERE UPPER(emp_no) = UPPER(?) AND date BETWEEN ? AND ?").bind(emp.emp_no, from, to).all()).results) nDel.set(r.date + "|" + r.t, r); } catch (e) {}
+    const nyT = new Map(); for (const r of (await DB.prepare("SELECT date, kind, t FROM nueip_punch_log WHERE UPPER(emp_no) = UPPER(?) AND date BETWEEN ? AND ? ORDER BY date, t").bind(emp.emp_no, from, to).all()).results) { const k = r.date, a = nyT.get(k) || []; if (!a.some((y) => y.t === String(r.t).slice(0, 5))) a.push({ t: String(r.t).slice(0, 5), kind: r.kind }); nyT.set(k, a); }
+    for (const x of (await DB.prepare("SELECT date, nueip_in, nueip_out FROM nueip_diff WHERE UPPER(emp_no) = UPPER(?) AND date BETWEEN ? AND ?").bind(emp.emp_no, from, to).all()).results) { const a = nyT.get(x.date) || []; for (const [t, k] of [[x.nueip_in, "in"], [x.nueip_out, "out"]]) { const tt = String(t || "").slice(0, 5); if (TIME_RE.test(tt) && !a.some((y) => y.t === tt)) a.push({ t: tt, kind: k }); } a.sort((p, q) => p.t < q.t ? -1 : 1); nyT.set(x.date, a); }
+    const yd = addDays(today, -1);
+    for (const [d, a] of nyT) { const live = a.filter((y) => !nDel.has(d + "|" + y.t)); if (live.length) day(d).ny = live.map((y) => (y.kind === "in" ? "上班 " : y.kind === "out" ? "下班 " : "") + y.t).join("、"); if (d >= yd) for (const y of live) (day(d).del ||= []).push({ nueip: 1, date: d, kind: y.kind, time: y.t }); }
+    for (const r of nDel.values()) (day(r.date).deleted ||= []).push("人易 " + (r.kind === "in" ? "上班 " : r.kind === "out" ? "下班 " : "") + r.t + "（" + twDate(r.del_ms).slice(5).replace("-", "/") + " " + twClock(r.del_ms) + " 本人刪除）");
+  } catch (e) {}
   try { for (const r of (await DB.prepare("SELECT ms, kind, del_ms FROM ping_del WHERE emp_id = ? AND ms >= ? AND ms < ? ORDER BY ms").bind(emp.id, d0, d1).all()).results) (day(twDate(r.ms)).deleted ||= []).push((r.kind === "in" ? "上班 " : "下班 ") + twClock(r.ms) + "（" + twDate(r.del_ms).slice(5).replace("-", "/") + " " + twClock(r.del_ms) + " 本人刪除）"); } catch (e) {}
   for (const s of (await DB.prepare("SELECT s.date, sh.name, sh.start, sh.end FROM schedule s JOIN shifts sh ON sh.code = s.shift_code WHERE s.emp_id = ? AND s.date BETWEEN ? AND ?").bind(emp.id, from, to).all()).results)
     day(s.date).shift = s.name + " " + s.start + "\u2013" + s.end;
@@ -10571,12 +10582,35 @@ async function apiClearToday(req, env) {
 __name(apiClearToday, "apiClearToday");
 /* 本人刪除打錯的卡（陳軒朋 12/14「新增前臺 可以刪除打錯的卡 出缺勤 可以手動刪除 不是修改 比如今天早上 或晚上 昨天早上」）：
    只能刪自己今天、昨天的 App 上班／下班卡；不能改時間。原始紀錄不真的刪（勞基法 §30 保存五年）：pings.kind 改成 del_in／del_out（出勤、薪資都不算），ping_del 記原本的卡與刪除時間，操作紀錄留一筆。補卡、請假等申請不在這裡刪 */
+var NUEIP_DEL_SQL = "CREATE TABLE IF NOT EXISTS nueip_del (emp_no TEXT NOT NULL, date TEXT NOT NULL, t TEXT NOT NULL, kind TEXT, del_ms INTEGER NOT NULL, by_name TEXT, PRIMARY KEY (emp_no, date, t))";
+/* 本人刪掉的人易卡（人易那邊不動，只是打卡系統不算）："日期|HH:MM" */
+async function nueipDelSet(DB, no, a, b) {
+  const out = new Set(); if (!no) return out;
+  try { for (const r of (await DB.prepare("SELECT date, t FROM nueip_del WHERE UPPER(emp_no) = UPPER(?) AND date BETWEEN ? AND ?").bind(no, a, b).all()).results) out.add(r.date + "|" + String(r.t).slice(0, 5)); } catch (e) {}
+  return out;
+}
+__name(nueipDelSet, "nueipDelSet");
 var PING_DEL_SQL = "CREATE TABLE IF NOT EXISTS ping_del (ping_id INTEGER PRIMARY KEY, emp_id INTEGER NOT NULL, ms INTEGER NOT NULL, kind TEXT NOT NULL, del_ms INTEGER NOT NULL, by_name TEXT, ua TEXT)";
 async function apiPunchDel(req, env) {
   const emp = await currentEmployee(req, env);
   if (!emp || !emp.active) return json({ error: "這支手機尚未綁定" }, 401);
   let b = null; try { b = await req.json(); } catch (e) {}
   const id = Number(b && b.id) || 0, now = Date.now();
+  /* 人易匯入的卡（陳軒朋 12/14「包含人易也會顯示在上面可以刪除保留」）：人易那邊不動，只在打卡系統記下不算 */
+  if (b && b.nueip) {
+    const nd = String(b.nueip.date || ""), nt = String(b.nueip.t || "").slice(0, 5);
+    if (!emp.emp_no || !DATE_RE.test(nd) || !TIME_RE.test(nt)) return json({ error: "找不到這筆卡" }, 404);
+    if (nd < addDays(twDate(now), -1)) return json({ error: "只能刪今天和昨天的卡；更早的請按「問題反映」" }, 400);
+    let kind = null;
+    try { const dr = await env.DB.prepare("SELECT nueip_in, nueip_out FROM nueip_diff WHERE UPPER(emp_no) = UPPER(?) AND date = ?").bind(emp.emp_no, nd).first(); if (dr && String(dr.nueip_in || "").slice(0, 5) === nt) kind = "in"; else if (dr && String(dr.nueip_out || "").slice(0, 5) === nt) kind = "out"; } catch (e) {}
+    if (!kind) try { const pr = await env.DB.prepare("SELECT kind FROM nueip_punch_log WHERE UPPER(emp_no) = UPPER(?) AND date = ? AND substr(t, 1, 5) = ? LIMIT 1").bind(emp.emp_no, nd, nt).first(); if (pr) kind = pr.kind || "?"; } catch (e) {}
+    if (!kind) return json({ error: "找不到這筆卡" }, 404);
+    await env.DB.prepare(NUEIP_DEL_SQL).run();
+    if ((await nueipDelSet(env.DB, emp.emp_no, nd, nd)).has(nd + "|" + nt)) return json({ error: "這筆已經刪過" }, 404);
+    await env.DB.prepare("INSERT INTO nueip_del (emp_no, date, t, kind, del_ms, by_name) VALUES (?, ?, ?, ?, ?, ?)").bind(String(emp.emp_no).toUpperCase(), nd, nt, kind, now, emp.name).run();
+    await audit(env, emp.name, "本人刪除打錯的卡", (emp.emp_no || "") + "｜人易 " + nd + " " + nt + (kind === "in" ? " 上班" : kind === "out" ? " 下班" : "") + "（人易那邊不動，打卡系統不算）");
+    return json({ ok: true });
+  }
   const r = id ? await env.DB.prepare("SELECT id, ms, kind FROM pings WHERE id = ? AND emp_id = ? AND kind IN ('in', 'out')").bind(id, emp.id).first() : null;
   if (!r) return json({ error: "找不到這筆卡（可能已經刪過）" }, 404);
   if (r.ms < twMs(addDays(twDate(now), -1), "00:00")) return json({ error: "只能刪今天和昨天的卡；更早的請按「問題反映」" }, 400);
