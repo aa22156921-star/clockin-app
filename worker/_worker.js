@@ -934,8 +934,8 @@ if (/\\bLine\\//i.test(navigator.userAgent) && location.search.indexOf('openExte
     var t = $('attTag'); if (!t || Date.now() - attTagMs < 300e3) return; attTagMs = Date.now();
     api('/api/my-attendance?month=' + new Date(now() + 8 * 3600e3).toISOString().slice(0, 7)).then(function (d) {
       var u = d && d.duty; if (!u || u.cat === '\u4E0D\u5217\u8A08') { t.style.display = 'none'; return; }
-      var at = u.att != null ? u.att : u.worked + (u.leave || 0), bad = (u.absent || 0) + (u.noout || 0) + (u.early || 0);
-      t.style.display = 'block'; t.textContent = '\uFF08\u672C\u6708\u5DF2\u5230\u73ED ' + at + (u.need != null ? '\uFF0F\u61C9\u5230 ' + u.need : '') + ' \u5929' + (bad ? '\u30FB\u26A0\uFE0F \u6709\u7570\u5E38' : '') + '\uFF09'; t.style.color = bad ? 'var(--bad, #b91c1c)' : '';
+      var at = u.att != null ? u.att : u.worked + (u.leave || 0), bad = (u.absent || 0) + (u.noout || 0); /* 只有遲到、早退不寫「有異常」，字也不用紅色（陳軒朋 12/14「外面紅字不要紅 白字 如果只是遲到 早退 不要寫有異常」） */
+      t.style.display = 'block'; t.textContent = '\uFF08\u672C\u6708\u5DF2\u5230\u73ED ' + at + (u.need != null ? '\uFF0F\u61C9\u5230 ' + u.need : '') + ' \u5929' + (bad ? '\u30FB\u26A0\uFE0F \u6709\u7570\u5E38' : '') + '\uFF09'; t.style.color = '';
     }).catch(function () { attTagMs = 0; });
   }
   function loadMy() {
