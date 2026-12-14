@@ -2386,8 +2386,9 @@ var ADMIN_HTML = `<!DOCTYPE html>
         <div class="row"><label>姓名或員編<input id="erName" list="clNames" size="10"></label>
           <label>規則<select id="erCat"><option value="">自動（依員編／職稱）</option><option value="guard">保全</option><option value="prop">物業</option></select></label>
           <label>上下班容許<select id="erTol"><option value="">照類別</option><option value="30">±15 分</option><option value="40">±20 分</option><option value="60">±30 分</option><option value="120">±60 分</option></select></label>
+          <label>每班時數<input id="erHrs" type="number" min="4" max="12" step="0.5" size="4" placeholder="照類別"></label>
           <button class="primary" id="erSave">設定</button><span class="muted" id="erMsg"></span></div>
-        <div class="scroll" style="margin-top:6px"><table><thead><tr><th>姓名</th><th>員編</th><th>指定規則</th><th>上下班容許</th><th>設定時間</th></tr></thead><tbody id="erBody"></tbody></table></div>
+        <div class="scroll" style="margin-top:6px"><table><thead><tr><th>姓名</th><th>員編</th><th>指定規則</th><th>上下班容許</th><th>每班時數</th><th>設定時間</th></tr></thead><tbody id="erBody"></tbody></table></div>
       </div>
       <div class="card">
         <h2>免打卡註記（不扣補休）</h2>
@@ -4245,10 +4246,10 @@ var ADMIN_HTML = `<!DOCTYPE html>
             dr.appendChild(dc); tb.insertBefore(dr, tr.nextSibling); }).catch(err('clMsg')); }; });
     }).catch(err('clMsg')); }
   function erLoad() { api('/emp-rule').then(function (d) { var tb = $('erBody'); tb.innerHTML = '';
-      if (!d.rows.length) { var tr0 = el('tr'); var c0 = el('td', '都是自動（依員編／職稱）', 'muted'); c0.colSpan = 5; tr0.appendChild(c0); tb.appendChild(tr0); }
-      d.rows.forEach(function (r) { var tr = el('tr'); [r.name, r.emp_no || '', r.cat === 'guard' ? '保全' : r.cat === 'prop' ? '物業' : '自動', r.tol ? '±' + (r.tol / 2) + ' 分' : '照類別', r.ms ? new Date(r.ms + 8 * 36e5).toISOString().slice(0, 16).replace('T', ' ') : ''].forEach(function (x) { tr.appendChild(el('td', x)); }); tb.appendChild(tr); });
+      if (!d.rows.length) { var tr0 = el('tr'); var c0 = el('td', '都是自動（依員編／職稱）', 'muted'); c0.colSpan = 6; tr0.appendChild(c0); tb.appendChild(tr0); }
+      d.rows.forEach(function (r) { var tr = el('tr'); [r.name, r.emp_no || '', r.cat === 'guard' ? '保全' : r.cat === 'prop' ? '物業' : '自動', r.tol ? '±' + (r.tol / 2) + ' 分' : '照類別', r.hrs ? r.hrs + ' 小時' : '照類別', r.ms ? new Date(r.ms + 8 * 36e5).toISOString().slice(0, 16).replace('T', ' ') : ''].forEach(function (x) { tr.appendChild(el('td', x)); }); tb.appendChild(tr); });
     }).catch(err('erMsg')); }
-  $('erSave').onclick = function () { api('/emp-rule', { name: $('erName').value, cat: $('erCat').value, tol: $('erTol').value }).then(function (d) { msg('erMsg', d.name + '：' + (d.cat === 'guard' ? '保全' : '物業') + (d.auto ? '（自動）' : '') + (d.tol ? '，上下班容許 ±' + d.tol / 2 + ' 分' : ''), 'ok'); erLoad(); clLoad(); }).catch(err('erMsg')); };
+  $('erSave').onclick = function () { api('/emp-rule', { name: $('erName').value, cat: $('erCat').value, tol: $('erTol').value, hrs: $('erHrs').value }).then(function (d) { msg('erMsg', d.name + '：' + (d.cat === 'guard' ? '保全' : '物業') + (d.auto ? '（自動）' : '') + (d.tol ? '，上下班容許 ±' + d.tol / 2 + ' 分' : '') + (d.hrs ? '，每班 ' + d.hrs + ' 小時' : ''), 'ok'); erLoad(); clLoad(); }).catch(err('erMsg')); };
   function rrLoad() { api('/rep-rule').then(function (d) { $('rrKm').value = d.distKm; $('rrDist').checked = d.district !== false; [['rrMis', d.mismatch], ['rrMa', d.misAtSite], ['rrNd', d.noDesc], ['rrNp', d.noPosDesc], ['rrNn', d.noPosNoDesc]].forEach(function (x) { [].forEach.call(document.querySelectorAll('input[name=' + x[0] + ']'), function (i) { i.checked = i.value === x[1]; }); }); }).catch(err('rrMsg')); }
   $('rrSave').onclick = function () { var pk = function (n) { var x = document.querySelector('input[name=' + n + ']:checked'); return x ? x.value : ''; }; api('/rep-rule', { distKm: +$('rrKm').value, district: $('rrDist').checked, mismatch: pk('rrMis'), misAtSite: pk('rrMa'), noDesc: pk('rrNd'), noPosDesc: pk('rrNp'), noPosNoDesc: pk('rrNn') }).then(function () { msg('rrMsg', '已儲存，下一筆報班就照新規則', 'ok'); }).catch(err('rrMsg')); };
   function tpMode() { var m = $('tpMode').value; $('tpNamesL').style.display = m === 'people' ? '' : 'none'; $('tpDeptL').style.display = m === 'dept' ? '' : 'none'; $('tpSiteL').style.display = m === 'site' ? '' : 'none'; }
@@ -8292,7 +8293,7 @@ async function dutySummary(env, emp, month, days, app, pairOv) {
   const out = { cat: D.label, role: D.role, hours: D.hours, tol: tolM, rule: D.role === "office" ? "" : D.role === "sup" ? "幹部：不看上下班時數，平日有任何紀錄（打卡、簽到、報班）就算有上班；沒請假又整天沒紀錄才算曠職" : D.label + "：每班 " + D.hours + " 小時，容許 " + tolM + " 分鐘" + (fw ? "，一週上 " + (R.prop.weekDays || 5) + " 天、休哪天不限" : wk ? "，週一到週五" : "，有出勤才算天數"), need: wk ? 0 : null, worked: 0, ok: 0, leave: 0, absent: 0, early: 0, earlyMin: 0, noout: 0, flags: {}, from: start };
   /* 超時上限（見下面每天的檢查）：保全 overGuard、物業 overProp、內勤（officeNos 名單內，汐科打卡）overOffice；幹部、其他沒有上限；App（app=true）不算、不顯示 */
   const ovRole = D.role === "guard" ? "guard" : D.role === "prop" ? "prop" : D0 && D0.role === "office" && inOff ? "office" : "";
-  const ovLim = app || !ovRole ? 0 : Math.max(0, +(ovRole === "guard" ? RC.overGuard : ovRole === "prop" ? RC.overProp : RC.overOffice) || 0), ovLbl = ovRole === "guard" ? "保全" : ovRole === "prop" ? "物業" : "內勤", ovF = new Map();
+  const ovLim = app || !ovRole ? 0 : Math.max(0, +(ovRole === "guard" ? RC.overGuard : ovRole === "prop" ? RC.overProp : RC.overOffice) || 0) + (ovRole && D.hrsOv && D.baseHours ? Math.round((D.hours - D.baseHours) * 60) : 0), ovLbl = ovRole === "guard" ? "保全" : ovRole === "prop" ? "物業" : "內勤", ovF = new Map();
   out.over = 0; out.overMin = 0;
   for (let d = from; d <= end; d = addDays(d, 1)) {
     const w = new Date(d + "T00:00:00Z").getUTCDay(), workday = w !== 0 && w !== 6 && !LEAVE_HOLIDAYS.has(d);
@@ -9989,6 +9990,7 @@ async function overCapOf(env, emp, inMs, now) {
   if (D.role === "guard") lim = +RC.overGuard || 0; else if (D.role === "prop") lim = +RC.overProp || 0;
   else if (D.role === "office") { const oNos = String(RC.officeNos || "").toUpperCase().split(/[,，\s]+/).filter(Boolean); if (oNos.includes(String(emp.emp_no || "").toUpperCase())) lim = +RC.overOffice || 0; }
   if (!(lim > 0)) return null;
+  if (D.hrsOv && D.baseHours) lim += Math.round((D.hours - D.baseHours) * 60);
   const wm = Math.round((now - inMs) / 6e4); if (wm <= lim) return null;
   const d0 = twDate(inMs), d1 = twDate(now);
   const dup = await env.DB.prepare("SELECT time FROM requests WHERE emp_id = ? AND kind = 'punch' AND io = 'out' AND status = 'approved' AND date = ? AND reason LIKE '超時打卡改記%' AND created_ms > ? LIMIT 1").bind(emp.id, d0, inMs).first(); if (dup) return { dup: dup.time };
@@ -10262,6 +10264,8 @@ __name(dutyRoleMap, "dutyRoleMap");
 var PF_CONFLICT_SQL = "CREATE TABLE IF NOT EXISTS profile_conflict (id INTEGER PRIMARY KEY AUTOINCREMENT, emp_id INTEGER NOT NULL, field TEXT NOT NULL, col TEXT, cur TEXT, imp TEXT, src TEXT, ms INTEGER, resolved_ms INTEGER, result TEXT)";
 var EMP_RULE_SQL = "CREATE TABLE IF NOT EXISTS emp_rule (emp_id INTEGER PRIMARY KEY, cat TEXT NOT NULL, ms INTEGER)";
 /* 逐人上下班容許（陳軒朋 12/10「人員規則可以編輯，上下時段 ±15／±20／±30／±60」）：emp_rule.tol（前後合計分鐘），空白＝照類別 */
+/* 逐人指定每班時數（陳軒朋 12/14：陳品雅 13:00～21:00 一天 8 小時），0＝照類別 */
+async function empHrs(DB, empId) { try { await DB.prepare("ALTER TABLE emp_rule ADD COLUMN hrs REAL").run(); } catch (e) {} try { const r = await DB.prepare("SELECT hrs FROM emp_rule WHERE emp_id = ?").bind(empId).first(); return r && +r.hrs > 0 ? +r.hrs : 0; } catch (e) { return 0; } }
 async function empTol(DB, empId) { try { await DB.prepare("ALTER TABLE emp_rule ADD COLUMN tol INTEGER").run(); } catch (e) {} try { const r = await DB.prepare("SELECT tol FROM emp_rule WHERE emp_id = ?").bind(empId).first(); return r && +r.tol > 0 ? +r.tol : 0; } catch (e) { return 0; } }
 /* 補休表（comp_leave）：date 有值＝那天用補休抵缺勤（days 為負，0.5 半天／1 一天；陳軒朋 12/08） */
 async function compTable(DB) {
@@ -10501,8 +10505,8 @@ async function dutyOf(DB, emp) {
   const nm = String(emp.name || "").replace(/[(（].*$/, "");
   if (/督導|董事長|總經理|營運長|副總|技術長|管理長/.test(t)) return null;
   if (nm.length >= 2 && R.heads.some((h) => h.startsWith(nm))) return null;
-  const tolOv = await empTol(DB, emp.id);
-  const pick = (k) => R[k] && R[k].on !== false && +R[k].hours > 0 ? { role: k, label: R[k].label, hours: +R[k].hours, tol: tolOv || +R[k].tol || 0, starts: R[k].starts || "", weekdays: !!R[k].weekdays } : null;
+  const tolOv = await empTol(DB, emp.id), hrsOv = await empHrs(DB, emp.id);
+  const pick = (k) => R[k] && R[k].on !== false && +R[k].hours > 0 ? { role: k, label: R[k].label, hours: hrsOv || +R[k].hours, baseHours: +R[k].hours, hrsOv, tol: tolOv || +R[k].tol || 0, starts: R[k].starts || "", weekdays: !!R[k].weekdays } : null;
   const er = emp.site_id != null ? emp : await DB.prepare("SELECT site_id FROM employees WHERE id = ?").bind(emp.id).first();
   const sn = er && er.site_id ? (R.sites.find((x) => x.id === er.site_id) || {}).name || "" : "";
   if (R.office.site && sn && sn.includes(R.office.site)) return pick("office");
@@ -12394,8 +12398,8 @@ async function adminRoutes(req, env, url, p, M, DB, b) {
      可直接填天數，或填加班時數＋類別，照工時規則「加班幾小時換 1 天」換算（物業 8、保全 10）。只記錄，不自動算進薪資 */
   if (p === "/emp-rule" && M === "GET") {
     await DB.prepare(EMP_RULE_SQL).run();
-    await empTol(DB, 0);
-    return json({ rows: (await DB.prepare("SELECT r.emp_id, r.cat, r.tol, r.ms, e.name, e.emp_no FROM emp_rule r JOIN employees e ON e.id = r.emp_id ORDER BY e.name").all()).results });
+    await empTol(DB, 0); await empHrs(DB, 0);
+    return json({ rows: (await DB.prepare("SELECT r.emp_id, r.cat, r.tol, r.hrs, r.ms, e.name, e.emp_no FROM emp_rule r JOIN employees e ON e.id = r.emp_id ORDER BY e.name").all()).results });
   }
   if (p === "/emp-rule" && M === "POST") {
     await DB.prepare(EMP_RULE_SQL).run();
@@ -12403,14 +12407,15 @@ async function adminRoutes(req, env, url, p, M, DB, b) {
     const es = (await DB.prepare("SELECT id, name, emp_no, nueip_uid, supervisor FROM employees WHERE active = 1 AND (name = ? OR UPPER(emp_no) = UPPER(?))").bind(nm, nm).all()).results;
     if (!es.length) return json({ error: "找不到「" + nm + "」（請填姓名或員編）" }, 400);
     if (es.length > 1) return json({ error: "「" + nm + "」有 " + es.length + " 位，請改填員編" }, 400);
-    await empTol(DB, 0);
+    await empTol(DB, 0); await empHrs(DB, 0);
     const tol = [30, 40, 60, 120].includes(+b.tol) ? +b.tol : null, cat = b.cat === "guard" || b.cat === "prop" ? b.cat : "";
-    if (cat || tol) await DB.prepare("INSERT OR REPLACE INTO emp_rule (emp_id, cat, tol, ms) VALUES (?, ?, ?, ?)").bind(es[0].id, cat, tol, Date.now()).run();
+    const hrs = +b.hrs >= 4 && +b.hrs <= 12 ? Math.round(+b.hrs * 2) / 2 : null;
+    if (cat || tol || hrs) await DB.prepare("INSERT OR REPLACE INTO emp_rule (emp_id, cat, tol, hrs, ms) VALUES (?, ?, ?, ?, ?)").bind(es[0].id, cat, tol, hrs, Date.now()).run();
     else await DB.prepare("DELETE FROM emp_rule WHERE emp_id = ?").bind(es[0].id).run();
     const c = await empCat(DB, es[0]);
     dutyCache = { ms: 0, v: null };
-    await audit(env, "管理員", "人員規則", es[0].name + "：" + (b.cat === "guard" ? "保全" : b.cat === "prop" ? "物業" : "自動（依職稱）→ " + (c.cat === "guard" ? "保全" : "物業")) + (tol ? "，上下班容許 ±" + tol / 2 + " 分" : ""));
-    return json({ ok: true, name: es[0].name, cat: c.cat, auto: c.auto, tol });
+    await audit(env, "管理員", "人員規則", es[0].name + "：" + (b.cat === "guard" ? "保全" : b.cat === "prop" ? "物業" : "自動（依職稱）→ " + (c.cat === "guard" ? "保全" : "物業")) + (tol ? "，上下班容許 ±" + tol / 2 + " 分" : "") + (hrs ? "，每班 " + hrs + " 小時" : ""));
+    return json({ ok: true, name: es[0].name, cat: c.cat, auto: c.auto, tol, hrs });
   }
   /* 所有出編人員（陳軒朋 12/08）：系統自動出編／從人事資料後台帶入的紀錄，可下載 Excel */
   if (p === "/emp-no-log" && M === "GET") {

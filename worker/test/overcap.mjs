@@ -26,4 +26,16 @@ const p = await out(tp);
 c('物業做 9 小時 30 分：問，最晚＝上班＋9 小時 15 分', p.overCap && p.capAt === clk(pIn + 555 * 6e4), p);
 const o = await out(to);
 c('有核准加班：照實打下班', o.ok === true && !o.overCap && !o.capped, o);
+// 逐人指定每班 8 小時（陳品雅）：最晚＝上班＋8 小時 15 分
+const hIn = now - (8 * 60 + 30) * 6e4, th = sha('oc-82');
+writeFileSync('.wrangler/oc2.sql', `DELETE FROM employees WHERE id = 82; DELETE FROM devices WHERE emp_id = 82; DELETE FROM pings WHERE emp_id = 82; DELETE FROM requests WHERE emp_id = 82;
+INSERT INTO employees (id,name,emp_no,active,reg_code,created_at,site_id) VALUES (82,'八小時物業','CCX982',1,'r','x',85);
+INSERT INTO devices (emp_id,device_hash,ua,bound_at) VALUES (82,'${sha(th)}','t','x');
+INSERT INTO pings (emp_id,ms,kind,lat,lng,acc) VALUES (82,${hIn},'in',25.6,121.6,10);`);
+execSync('npx wrangler@3 d1 execute testdb --local --file=.wrangler/oc2.sql', { stdio: 'ignore' });
+await new Promise((r) => setTimeout(r, 4000));
+const er = await (await fetch(B + '/api/admin/emp-rule', { method: 'POST', headers: { 'X-Admin-Key': 'testkey', 'Content-Type': 'application/json' }, body: JSON.stringify({ name: 'CCX982', hrs: 8 }) })).text();
+c('人員規則設定每班 8 小時', /"hrs":8/.test(er), er);
+const h = await out(th);
+c('每班 8 小時：做 8 小時 30 分就問，最晚＝上班＋8 小時 15 分', h.overCap && h.capAt === clk(hIn + 495 * 6e4) && h.capH === '8 小時 15 分', h);
 for (const x of t) console.log(x.join(' | '));
