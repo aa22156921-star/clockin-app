@@ -1510,6 +1510,8 @@ if (/\\bLine\\//i.test(navigator.userAgent) && location.search.indexOf('openExte
         var t = tw(d.now || now());
         if ('last' in d) renderLast(d.last);
         if (d.lateOut) return setStatus('warn', '\u4E0B\u73ED\u5361\u8ACB\u6539\u7528\u88DC\u5361', d.error);
+        /* 超時下班卡（陳軒朋 12/14）：只問「是否忘記打卡」，同意才記成核定的下班時間，不同意就不能打 */
+        if (d.overCap) { if (!confirm(d.ask)) return setStatus('err', '下班未計入', d.error); p.capOk = 1; return api('/api/ping', { method: 'POST', body: JSON.stringify(p) }).then(function (d2) { if (!d2.ok) return setStatus('err', d2.error || '記錄失敗', ''); return setStatus('warn', '下班打卡 ✓', '記成核定的下班時間 ' + d2.capAt + '（上班＋' + d2.capH + ' 小時）；實際按的時間 ' + t.hm + ' 也有留紀錄'); }); }
         if (!d.ok) return setStatus('err', d.error || '\u8A18\u9304\u5931\u6557', '');
         var place = !d.located ? '\u6C92\u6709\u5B9A\u4F4D' : d.at ? d.at.name : '\u7121\u5C0D\u61C9\u4E0A\u73ED\u5730\u9EDE';
         if (d.kind === 'check') { if (!d.located) return setStatus('warn', '\u7C3D\u5230\u672A\u5B8C\u6210', t.hm + '\u3000\u6C92\u6709\u5B9A\u4F4D\uFF0C\u8ACB\u958B\u555F\u5B9A\u4F4D\u518D\u6309\u4E00\u6B21');
@@ -2197,6 +2199,7 @@ var ADMIN_HTML = `<!DOCTYPE html>
         <div class="row"><label>特休到期自動結算（期滿那個月的薪資總表「代金小計」自動加未休天數代金，一律發錢）<select id="rgAa"><option value="1">自動</option><option value="0">不自動</option></select></label></div>
         <div class="row"><label>早退扣錢（所有人一樣，照分鐘扣；只算差到最低時數的分鐘）<select id="rgEd"><option value="1">扣</option><option value="0">不扣，只標出來</option></select></label><label>一小時＝月薪 ÷<input type="number" id="rgEdv" style="width:56px"> ÷<input type="number" id="rgEh" style="width:48px"> 小時</label><span class="muted">預設 30、8：早退 X 分扣 月薪 ÷ 30 ÷ 8 ÷ 60 × X</span></div>
         <div class="row"><label>超時上限（當天沒有核准的加班申請、做超過就標「超時」給後台看，只標出來不扣錢；0＝不檢查）：保全<input type="number" id="rgOg" style="width:64px"> 分</label><label>物業（秘書）<input type="number" id="rgOp" style="width:64px"> 分</label><label>內勤<input type="number" id="rgOo" style="width:64px"> 分</label><span class="muted">740＝12 小時 20 分、555＝9 小時 15 分、550＝9 小時 10 分；幹部沒有上限</span></div>
+        <div class="row"><label>超時下班卡（同仁按下班時已超過上面的上限、又沒有核准加班：只問「是否忘記打卡」，同意記成上班＋12／9 小時的核定時間，不同意不能打；實際按的時間另外留紀錄）<select id="rgOpu"><option value="1">要問（不能超時打卡）</option><option value="0">不管（照實記）</option></select></label></div>
         <div class="row"><label style="flex:1">幹部判定：職稱含<input id="rgSt" style="width:100%"></label></div>
         <div class="row"><label style="flex:1">幹部判定：部門含<input id="rgSd" style="width:100%"></label></div>
         <div class="row" style="align-items:flex-start"><label style="flex:1">員編規則（一行一條：字首=職稱關鍵字，由上往下比對）<textarea id="rgNr" rows="6" style="width:100%"></textarea></label></div>
@@ -4176,7 +4179,7 @@ var ADMIN_HTML = `<!DOCTYPE html>
     this.value = '';
   };
   /* 工時規則編輯（陳軒朋 12/08：規則寫在後台，可以修改編輯） */
-  var RGF = [['rgWm', 'warnMin', 1], ['rgWt', 'warnTimes', 1], ['rgRf', 'ruleFrom'], ['rgFl', 'fixLimit', 1], ['rgFf', 'fixFrom'], ['rgFb', 'fixBack'], ['rgFc', 'fixCut'], ['rgPl', 'punchLockSec', 1], ['rgLu', 'leaveUnitH', 1], ['rgDo', 'daysOnly', 1], ['rgGc', 'guardCheck', 1], ['rgNt', 'nightTail', 1], ['rgSp', 'shiftPair', 1], ['rgNl', 'nueipLeave', 1], ['rgAc', 'alcCut', 1], ['rgAl', 'alcLow', 1], ['rgAh', 'alcHigh', 1], ['rgAd', 'alcDayH', 1], ['rgAp', 'alcPropDiv', 1], ['rgPc', 'propCheck', 1], ['rgOc', 'officeCheck', 1], ['rgAq', 'appQuiet'], ['rgAa', 'alAuto', 1], ['rgEd', 'earlyDed', 1], ['rgEdv', 'earlyDiv', 1], ['rgEh', 'earlyHrs', 1], ['rgOg', 'overGuard', 1], ['rgOp', 'overProp', 1], ['rgOo', 'overOffice', 1], ['rgOn', 'officeNos'], ['rgOs', 'officeShow'], ['rgCt', 'cadreTitles'], ['rgNq', 'ntcQuiet'], ['rgKs', 'kpiSkip'], ['rgSt', 'supTitles'], ['rgSd', 'supDepts'], ['rgNr', 'noRules']];
+  var RGF = [['rgWm', 'warnMin', 1], ['rgWt', 'warnTimes', 1], ['rgRf', 'ruleFrom'], ['rgFl', 'fixLimit', 1], ['rgFf', 'fixFrom'], ['rgFb', 'fixBack'], ['rgFc', 'fixCut'], ['rgPl', 'punchLockSec', 1], ['rgLu', 'leaveUnitH', 1], ['rgDo', 'daysOnly', 1], ['rgGc', 'guardCheck', 1], ['rgNt', 'nightTail', 1], ['rgSp', 'shiftPair', 1], ['rgNl', 'nueipLeave', 1], ['rgAc', 'alcCut', 1], ['rgAl', 'alcLow', 1], ['rgAh', 'alcHigh', 1], ['rgAd', 'alcDayH', 1], ['rgAp', 'alcPropDiv', 1], ['rgPc', 'propCheck', 1], ['rgOc', 'officeCheck', 1], ['rgAq', 'appQuiet'], ['rgAa', 'alAuto', 1], ['rgEd', 'earlyDed', 1], ['rgEdv', 'earlyDiv', 1], ['rgEh', 'earlyHrs', 1], ['rgOg', 'overGuard', 1], ['rgOp', 'overProp', 1], ['rgOo', 'overOffice', 1], ['rgOpu', 'overPunch', 1], ['rgOn', 'officeNos'], ['rgOs', 'officeShow'], ['rgCt', 'cadreTitles'], ['rgNq', 'ntcQuiet'], ['rgKs', 'kpiSkip'], ['rgSt', 'supTitles'], ['rgSd', 'supDepts'], ['rgNr', 'noRules']];
   function rgFill(c) { RGF.forEach(function (f) { $(f[0]).value = c[f[1]] == null ? '' : c[f[1]]; }); }
   function rgLoad() { api('/rules-cfg').then(function (d) { RG_DEF = d.def; rgFill(d.cfg); }).catch(err('rgMsg')); }
   var RG_DEF = null;
@@ -7029,7 +7032,7 @@ async function lawCheck(env, month) {
 __name(lawCheck, "lawCheck");
 var RULE_FROM = "2026-12-07", WARN_MIN = 15, WARN_TIMES = 3, PUNCH_LOCK_SEC = 20;
 /* 其他規則（陳軒朋 12/08「所有規則後台可編輯」）：settings.rules_cfg，後台「出勤月結 → 其他規則（可編輯）」改；每次請求讀一次（60 秒快取） */
-var RULES_DEF = { alAuto: 1, earlyDed: 1, earlyDiv: 30, earlyHrs: 8, appQuiet: "Q103", overGuard: 740, overProp: 555, overOffice: 550, kpiSkip: "", ntcQuiet: "Q103", leaveUnitH: 1, daysOnly: 1, nightTail: 0, shiftPair: 0, nueipLeave: 1, alcCut: 38200, alcLow: 240, alcHigh: 288, alcDayH: 10, alcPropDiv: 0, guardCheck: 1, propCheck: 1, officeCheck: 1, officeNos: "Q052,Q094,Q109,Q103", officeShow: "Q103", cadreTitles: "督導|襄理|協理|處長|副總|總經理|營運長|技術長|管理長|董事長", ruleFrom: "2026-12-07", warnMin: 15, warnTimes: 3, fixLimit: 3, fixFrom: "2026-12-08", fixBack: "2026-12-01", fixCut: "2026-12-15", punchLockSec: 20, supTitles: "副總|經理|協理|襄理|督導|副理|幹部|主任|主管|處長|總經理|營運長|技術長|管理長", supDepts: "幹部|內勤|後勤|總管理處|財務|稽核|行政|人資|董事長", noRules: "ccx=秘書|財秘|行秘\ncct=總幹事|社區經理\nw=機動\nt=夜班|安管\nq=總公司|內勤|協理|幹部|經理|副理|襄理|行政|督導|會計|人資|助理|專員|主任|處長|副總|課長|組長|主管\nx=日班|保全|管理員|特勤|警衛|門禁" };
+var RULES_DEF = { alAuto: 1, earlyDed: 1, earlyDiv: 30, earlyHrs: 8, appQuiet: "Q103", overGuard: 740, overProp: 555, overOffice: 555, overPunch: 1, kpiSkip: "", ntcQuiet: "Q103", leaveUnitH: 1, daysOnly: 1, nightTail: 0, shiftPair: 0, nueipLeave: 1, alcCut: 38200, alcLow: 240, alcHigh: 288, alcDayH: 10, alcPropDiv: 0, guardCheck: 1, propCheck: 1, officeCheck: 1, officeNos: "Q052,Q094,Q109,Q103", officeShow: "Q103", cadreTitles: "督導|襄理|協理|處長|副總|總經理|營運長|技術長|管理長|董事長", ruleFrom: "2026-12-07", warnMin: 15, warnTimes: 3, fixLimit: 3, fixFrom: "2026-12-08", fixBack: "2026-12-01", fixCut: "2026-12-15", punchLockSec: 20, supTitles: "副總|經理|協理|襄理|督導|副理|幹部|主任|主管|處長|總經理|營運長|技術長|管理長", supDepts: "幹部|內勤|後勤|總管理處|財務|稽核|行政|人資|董事長", noRules: "ccx=秘書|財秘|行秘\ncct=總幹事|社區經理\nw=機動\nt=夜班|安管\nq=總公司|內勤|協理|幹部|經理|副理|襄理|行政|督導|會計|人資|助理|專員|主任|處長|副總|課長|組長|主管\nx=日班|保全|管理員|特勤|警衛|門禁" };
 var rulesCache = { ms: 0, v: null };
 async function loadRules(DB, force) {
   if (!force && rulesCache.v && Date.now() - rulesCache.ms < 6e4) return rulesCache.v;
@@ -7065,7 +7068,7 @@ __name(fixMinDate, "fixMinDate");
 var fixFromMs = /* @__PURE__ */ __name(() => twMs(FIX_FROM, "00:00"), "fixFromMs");
 async function fixUsed(DB, empId, date) {
   const m0 = date.slice(0, 8) + "01", m1 = date.slice(0, 8) + "31";
-  const r = await DB.prepare("SELECT COUNT(*) AS n FROM requests WHERE emp_id = ? AND kind = 'punch' AND status IN ('pending','approved') AND date BETWEEN ? AND ? AND date >= ? AND created_ms >= ? AND COALESCE(reason, '') NOT LIKE '後台手動補卡%' AND created_ms > COALESCE((SELECT MAX(ms) FROM fix_reset WHERE emp_id = ? AND month = ?), 0)").bind(empId, m0, m1, FIX_FROM, fixCutMs(), empId, date.slice(0, 7)).first();
+  const r = await DB.prepare("SELECT COUNT(*) AS n FROM requests WHERE emp_id = ? AND kind = 'punch' AND status IN ('pending','approved') AND date BETWEEN ? AND ? AND date >= ? AND created_ms >= ? AND COALESCE(reason, '') NOT LIKE '後台手動補卡%' AND COALESCE(reason, '') NOT LIKE '超時打卡改記%' AND created_ms > COALESCE((SELECT MAX(ms) FROM fix_reset WHERE emp_id = ? AND month = ?), 0)").bind(empId, m0, m1, FIX_FROM, fixCutMs(), empId, date.slice(0, 7)).first();
   return r ? r.n : 0;
 }
 __name(fixUsed, "fixUsed");
@@ -9979,6 +9982,22 @@ async function lastPunch(env, emp, sites, now) {
   return { t: twClock(r.ms), kind: r.kind, located: true, site: m.at ? m.at.name : null, roam };
 }
 __name(lastPunch, "lastPunch");
+async function overCapOf(env, emp, inMs, now) {
+  const RC = await loadRules(env.DB); if (Number(RC.overPunch ?? 1) !== 1) return null;
+  let D = null; try { D = await dutyOf(env.DB, emp); } catch (e) {} if (!D) return null;
+  let lim = 0;
+  if (D.role === "guard") lim = +RC.overGuard || 0; else if (D.role === "prop") lim = +RC.overProp || 0;
+  else if (D.role === "office") { const oNos = String(RC.officeNos || "").toUpperCase().split(/[,，\s]+/).filter(Boolean); if (oNos.includes(String(emp.emp_no || "").toUpperCase())) lim = +RC.overOffice || 0; }
+  if (!(lim > 0)) return null;
+  const wm = Math.round((now - inMs) / 6e4); if (wm <= lim) return null;
+  const d0 = twDate(inMs), d1 = twDate(now);
+  const dup = await env.DB.prepare("SELECT time FROM requests WHERE emp_id = ? AND kind = 'punch' AND io = 'out' AND status = 'approved' AND date = ? AND reason LIKE '超時打卡改記%' AND created_ms > ? LIMIT 1").bind(emp.id, d0, inMs).first(); if (dup) return { dup: dup.time };
+  if (await env.DB.prepare("SELECT 1 FROM requests WHERE emp_id = ? AND kind = 'ot' AND status = 'approved' AND date BETWEEN ? AND ? LIMIT 1").bind(emp.id, d0, d1).first()) return null;
+  if (emp.emp_no) try { if (await env.DB.prepare("SELECT 1 FROM nueip_ot WHERE UPPER(emp_no) = UPPER(?) AND gone = 0 AND sign_status IN ('0', '2') AND date BETWEEN ? AND ? LIMIT 1").bind(emp.emp_no, d0, d1).first()) return null; } catch (e) {}
+  const capH = Math.floor(lim / 60), capMs = inMs + capH * 36e5;
+  return { lim, wm, capH, capMs, capAt: twClock(capMs), inAt: twClock(inMs), date: d0 };
+}
+__name(overCapOf, "overCapOf");
 async function apiPing(req, env) {
   const emp = await currentEmployee(req, env);
   if (!emp || !emp.active)
@@ -10042,6 +10061,19 @@ async function apiPing(req, env) {
     const lk2 = await env.DB.prepare("SELECT ms, kind FROM pings WHERE emp_id = ? AND kind IN ('in', 'out') AND ms >= ? ORDER BY ms DESC LIMIT 1").bind(emp.id, now - 20 * 36e5).first();
     if (lk2 && lk2.kind === "out")
       return json({ ok: false, dupOut: true, now, error: twClock(lk2.ms) + " 已經打過下班，打了就不能改，這次不記錄。要上班請先打上班卡。" });
+    /* 超時下班卡（陳軒朋 12/14「超過緩衝時間打卡算超時 法律要付加班 公司沒有允許不准加班 也不算」「超過時間只允許打一個按鈕 是否忘記打卡」「超時打卡只能補到 核定勞務提供時間 他不要 就無法打」）：
+       上班卡到現在超過上限（rules_cfg.overGuard／overProp／overOffice，保全 12 小時 20 分、物業 9 小時 15 分、內勤 9 小時 15 分）、又沒有核准的加班 → 不直接記下班，先問「是否忘記打卡」；
+       同意（capOk）才記成核定的下班時間（上班＋整數小時：保全 12、物業／內勤 9），以系統核准的補卡記（不算本人每月補卡次數）；實際按的時間另存 pings.kind＝over_out（照實保存，不算出勤）。不同意就不能打。rules_cfg.overPunch＝0 關掉 */
+    const oc = lk2 && lk2.kind === "in" ? await overCapOf(env, emp, lk2.ms, now) : null;
+    if (oc && oc.dup) return json({ ok: false, dupOut: true, now, error: "這一班已經記過下班（" + oc.dup + "，超時改記核定時間），這次不記錄。" });
+    if (oc) {
+      const msg = "已經超過工時：" + oc.inAt + " 上班，到現在 " + hmTxt(oc.wm) + "（上限 " + hmTxt(oc.lim) + "）。沒有經過加班核准不能超時，有法律問題。";
+      if (!b.capOk) return json({ ok: false, overCap: true, now, capAt: oc.capAt, capH: oc.capH, error: msg + "這次沒有記錄。", ask: msg + "\n\n是否忘記打卡？按「確定」記成核定的下班時間 " + oc.capAt + "（上班＋" + oc.capH + " 小時）；按「取消」這次不能打卡。" });
+      await env.DB.prepare("INSERT INTO pings (emp_id, ms, lat, lng, acc, ip, ua, kind) VALUES (?, ?, ?, ?, ?, ?, ?, 'over_out')").bind(emp.id, now, isNum(b.lat) ? b.lat : null, isNum(b.lng) ? b.lng : null, isNum(b.acc) ? b.acc : null, req.headers.get("cf-connecting-ip") || null, String(req.headers.get("user-agent") || "").slice(0, 200)).run();
+      await env.DB.prepare("INSERT INTO requests (emp_id, kind, date, io, time, reason, created_ms, status, decided_ms, decided_by) VALUES (?, 'punch', ?, 'out', ?, ?, ?, 'approved', ?, '系統（超時打卡改記核定時間）')").bind(emp.id, oc.date, oc.capAt, "超時打卡改記核定時間：本人 " + twDate(now).slice(5).replace("-", "/") + " " + twClock(now) + " 按下班（超過上限、沒有核准加班），選「忘記打卡」記成 " + oc.capAt, now, now).run();
+      await audit(env, emp.name, "超時下班卡改記核定時間", (emp.emp_no || "") + "｜上班 " + oc.inAt + "，實際按 " + twClock(now) + "，記成 " + oc.capAt);
+      return json({ ok: true, capped: true, now, kind: "out", capAt: oc.capAt, capH: oc.capH, located: true, at: null });
+    }
   }
   const last = await env.DB.prepare("SELECT id, ms, lat, kind FROM pings WHERE emp_id = ? AND COALESCE(kind, '') NOT LIKE 'del%' ORDER BY ms DESC LIMIT 1").bind(emp.id).first(); /* 本人刪掉的卡不拿來合併或鎖定（12/14） */
   if (kind && last && now - last.ms < PUNCH_LOCK_SEC * 1e3 && (last.kind === "in" || last.kind === "out") && last.kind !== kind)
@@ -13749,11 +13781,17 @@ body.night .dayonly{display:none} body.day .nightonly{display:none}
     /* 打卡前確認（陳軒朋 12/08：打卡鐘也要；跟 App 同一個後台開關 punch_confirm） */
     if (me && me.punchConfirm !== false && !confirm('確定要打「' + label + '」卡嗎？\\n現在 ' + new Date(now() + 8 * 36e5).toISOString().slice(11, 16))) { setCard(0, true); return; }
     busy = true; setCard(298, true); beep();
-    getPos().then(function (p) { p.kind = kind; return api('/api/ping', { method: 'POST', body: JSON.stringify(p) }); }).then(function (d) {
+    var lastP = null;
+    getPos().then(function (p) { p.kind = kind; lastP = p; return api('/api/ping', { method: 'POST', body: JSON.stringify(p) }); }).then(function (d) {
+      if (d.overCap && lastP) { if (!confirm(d.ask)) return d; lastP.capOk = 1; return api('/api/ping', { method: 'POST', body: JSON.stringify(lastP) }).then(function (d2) { if (d2.ok) toast('超時：記成核定的下班時間 ' + d2.capAt + '（上班＋' + d2.capH + ' 小時）', 6000); return d2; }); }
+      return d;
+    }).then(function (d) {
       busy = false; setCard(0, true);
       if (typeof d.now === 'number') skew = d.now - Date.now();
       if (d._status === 401) { ls('ck_dev', ''); me = null; boot(); buzz(); return toast('這張卡還沒有主人，請先寫上名字'); }
       if (d.lateOut) { buzz(); return toast((d.error || '下班卡請改用補卡') + '（右下角「補卡」）', 6000); }
+      if (d.overCap) { buzz(); return toast(d.error, 7000); }
+      if (d.capped) { clunk(); mode = null; loadAtt().then(function () { setTimeout(openCard, 380); }, function () { setTimeout(openCard, 380); }); return; }
       if (!d.ok) { buzz(); return toast(d.error || '沒有印上去，請再滑一次', 5000); }
       clunk(); ls('ck_lastPunch', String(d.now || now())); ls('ck_lastKind', twDate(d.now || now()) + ':' + kind);
       var t = tw(d.now || now());
