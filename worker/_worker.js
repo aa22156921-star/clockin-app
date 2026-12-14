@@ -1514,7 +1514,7 @@ if (/\\bLine\\//i.test(navigator.userAgent) && location.search.indexOf('openExte
           if (!d.at && !roamer) return setStatus('warn', kl + '\u672A\u8A08\u5165', t.hm + '\u3000\u4E0D\u5728\u6848\u5834\u7BC4\u570D\uFF0C\u8ACB\u5230\u6848\u5834\u518D\u6309\u4E00\u6B21\uFF08\u6216\u7533\u8ACB\u88DC\u5361\uFF09');
           if (d.kind === 'in' && d.odd) return setStatus('warn', kl + '\u6253\u5361 \u2713', t.hm + (d.at ? '\u3000' + d.at.name : '') + '\u3000上班時間不在正常時段（保全最晚 9 點／晚上 9 點上班），請按「問題反映」說明原因');
           if (d.kind === 'out' && d.otAsk && !d.otAsk.sup) otAskShow(d.otAsk);
-          if (d.kind === 'out' && d.duty && d.duty.short > 0) return setStatus('warn', kl + '\u6253\u5361 \u2713', t.hm + (d.at ? '\u3000' + d.at.name : '') + '\u3000' + d.duty.in + ' 上班，未滿 ' + d.duty.hours + ' 小時（差 ' + d.duty.short + ' 分），會記早退；同案場有人接班、提早 30 分內不算');
+          if (d.kind === 'out' && d.duty && d.duty.short > 0) return setStatus('warn', kl + '\u6253\u5361 \u2713', t.hm + (d.at ? '\u3000' + d.at.name : '') + '\u3000' + d.duty.in + ' 上班，未滿' + (d.duty.min ? '最少 ' + d.duty.min : ' ' + d.duty.hours + ' 小時') + '（差 ' + d.duty.short + ' 分），會記早退；同案場有人接班、提早 30 分內不算');
           return setStatus('ok', kl + '\u6253\u5361 \u2713', t.hm + (d.at ? '\u3000' + d.at.name : '') + '\u3000' + pick(CHEER[d.kind])); }
         // \u55AE\u7D14\u6253\u958B App\uFF1A\u53EA\u5728\u5F8C\u53F0\u7559\u5B9A\u4F4D\uFF0C\u4E0D\u7B97\u6253\u5361\uFF0C\u524D\u53F0\u4E0D\u986F\u793A\u5B9A\u4F4D\u7D00\u9304
         if (d.qsite) return setStatus('', '已掃描「' + d.qsite.name + '」案場 QR', '請按下方「上班」或「下班」打卡');
@@ -8316,7 +8316,7 @@ async function dutySummary(env, emp, month, days, app, pairOv) {
     if (fw && d >= start && d < today) { const k = addDays(d, -((w + 6) % 7)), c = wkC.get(k) || { ev: 0, hol: 0, cr: 0, last: d }; c.ev++; if (w !== 0 && w !== 6 && LEAVE_HOLIDAYS.has(d)) c.hol++; c.cr += has || lvM >= needM || exD >= 1 ? 1 : exD >= 0.5 ? 0.5 : 0; c.last = d; wkC.set(k, c); }
     if (D.role === "sup") { if (lvM >= needM || exD >= 1) { if (!has) out.leave++; continue; } /* 內勤沒打下班卡、在外報班：當天上班卡之後最後一筆報班當下班時間，一樣看緩衝（陳軒朋 12/10「我報班 時數有沒有 ±1 是否到扣錢標準」） */
       const oRep = oChk && inMs && !outMs ? repMs.filter((m) => m > inMs && m <= inMs + 16 * 36e5).pop() || null : null, oEnd = outMs || oRep;
-      const oToday = oChk && d === today && inMs && oEnd; if (d < start || (d >= today && !oToday) || !workday) continue; if (has) { if (oChk && inMs && oEnd) { const nd = oNeed - Math.min(lvM, oNeed) - (exD >= 0.5 ? oNeed / 2 : 0), wm = Math.round((oEnd - inMs) / 6e4), sh = nd - wm; if (sh > oTol) { out.early++; out.earlyMin += sh; out.flags[d] = "早退 " + sh + " 分：做了 " + Math.floor(wm / 60) + " 小時 " + (wm % 60) + " 分" + (oRep ? "（以 " + twClock(oRep) + " 報班當下班）" : "") + "，未達最少 " + hmTxt(oNeed - oTol) + "（內勤 " + oNeed / 60 + " 小時扣掉緩衝 ±" + oTol / 2 + " 分）"; continue; } } out.ok++; continue; } if (lvM) continue; let ng = null; try { ng = await nightGrant(DB, JSON.stringify(ids), d, await supRule(DB)); } catch (e) {} if (ng && ng.days >= 1) { out.leave++; out.flags[d] = "前一晚夜間有記錄，白天免出勤"; continue; } if (ng && ng.days > 0) { out.absent += 0.5; out.flags[d] = "前一晚夜間有記錄上午免出勤，下午沒有紀錄（曠職半天）"; continue; } out.absent++; out.flags[d] = "整天沒有紀錄（曠職）"; continue; }
+      const oToday = oChk && d === today && inMs && oEnd; if (d < start || (d >= today && !oToday) || !workday) continue; if (has) { if (oChk && inMs && oEnd) { const nd = oNeed - Math.min(lvM, oNeed) - (exD >= 0.5 ? oNeed / 2 : 0), wm = Math.round((oEnd - inMs) / 6e4), sh = nd - wm; if (sh > oTol) { const sm = sh - oTol; out.early++; out.earlyMin += sm; out.flags[d] = "早退 " + sm + " 分：做了 " + Math.floor(wm / 60) + " 小時 " + (wm % 60) + " 分" + (oRep ? "（以 " + twClock(oRep) + " 報班當下班）" : "") + "，未達最少 " + hmTxt(nd - oTol) + "（內勤 " + oNeed / 60 + " 小時扣掉緩衝 ±" + oTol / 2 + " 分）"; continue; } } out.ok++; continue; } if (lvM) continue; let ng = null; try { ng = await nightGrant(DB, JSON.stringify(ids), d, await supRule(DB)); } catch (e) {} if (ng && ng.days >= 1) { out.leave++; out.flags[d] = "前一晚夜間有記錄，白天免出勤"; continue; } if (ng && ng.days > 0) { out.absent += 0.5; out.flags[d] = "前一晚夜間有記錄上午免出勤，下午沒有紀錄（曠職半天）"; continue; } out.absent++; out.flags[d] = "整天沒有紀錄（曠職）"; continue; }
     if (rp.has(d) && !inMs) { out.ok++; continue; }
     if (lvM >= needM || exD >= 1) { if (!has) out.leave++; continue; }
     if (d < start || d >= today) continue;
@@ -8327,7 +8327,7 @@ async function dutySummary(env, emp, month, days, app, pairOv) {
     if (inMs && !outMs) { out.noout++; out.flags[d] = "缺下班卡"; continue; }
     if (!inMs) continue;
     const need = needM - lvM - (exD >= 0.5 ? needM / 2 : 0), workM = Math.round((outMs - inMs) / 6e4), short = need - workM;
-    if (short > tolM) { out.early++; out.earlyMin += short; out.flags[d] = "早退 " + short + " 分：做了 " + Math.floor(workM / 60) + " 小時 " + (workM % 60) + " 分，未達最少 " + hmTxt(needM - tolM) + "（" + D.label + " " + D.hours + " 小時扣掉緩衝 ±" + tolM / 2 + " 分）"; }
+    /* 早退只算差到最低時數的部分（陳軒朋 12/14：例 最低 7 小時、做了 6 小時 58 分＝早退 2 分，不再從整班時數扣起） */ if (short > tolM) { const sm = short - tolM; out.early++; out.earlyMin += sm; out.flags[d] = "早退 " + sm + " 分：做了 " + Math.floor(workM / 60) + " 小時 " + (workM % 60) + " 分，未達最少 " + hmTxt(need - tolM) + "（" + D.label + " " + D.hours + " 小時扣掉緩衝 ±" + tolM / 2 + " 分）"; }
     else out.ok++;
   }
   for (const [d, t] of ovF) out.flags[d] = out.flags[d] ? out.flags[d] + "；" + t : t;
@@ -10511,7 +10511,7 @@ async function dutyShort(DB, emp, now) {
     if (!pin) return null;
     const worked = Math.round((now - pin.ms) / 6e4);
     const sh = Math.max(0, D.hours * 60 - worked);
-    return { hours: D.hours, label: D.label, in: twClock(pin.ms), worked, short: sh <= D.tol ? 0 : sh };
+    return { hours: D.hours, label: D.label, in: twClock(pin.ms), worked, min: hmTxt(D.hours * 60 - D.tol), short: sh <= D.tol ? 0 : sh - D.tol };
   } catch (e) {
     return null;
   }

@@ -16,3 +16,4 @@ start; node cutoff.mjs | grep -E "^FAIL|^PASS|^SKIP"; stop
 start; node shift-pair.mjs | grep -E "^FAIL|^PASS|^SKIP"; stop
 start; node overtime.mjs | grep -E "^FAIL|^PASS|^SKIP"; stop
 start; node quiet.mjs | grep -E "^FAIL|^PASS|^SKIP"; stop
+start; node early.mjs | grep -E "^FAIL|^PASS|^SKIP"; stop
