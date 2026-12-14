@@ -2190,6 +2190,7 @@ var ADMIN_HTML = `<!DOCTYPE html>
         <div class="row"><label style="flex:1">只收「有人找我」的通知（員編，逗號分開；系統提醒如綁定錯誤、人員資料、自動出編不顯示）<input id="rgNq" style="width:100%"></label></div>
         <div class="row"><label style="flex:1">不列入案場 KPI 的案場（案場名稱=從哪天起，逗號分開；例：王者鄉=2026-12-11。查詢的期間有到那天以後，整段期間都不算這個案場）<input id="rgKs" style="width:100%"></label></div>
         <div class="row"><label style="flex:1">App 不顯示鈴鐺與員工反映（員編，逗號分開；名單內的人 App 沒有 🔔 通知、問題反映紅色數字、員工反映收件匣，同仁反映只在管理後台「訊息／員工反映」處理）<input id="rgAq" style="width:100%"></label></div>
+        <div class="row"><label>特休到期自動結算（期滿那個月的薪資總表「代金小計」自動加未休天數代金，一律發錢）<select id="rgAa"><option value="1">自動</option><option value="0">不自動</option></select></label></div>
         <div class="row"><label>早退扣錢（所有人一樣，照分鐘扣；只算差到最低時數的分鐘）<select id="rgEd"><option value="1">扣</option><option value="0">不扣，只標出來</option></select></label><label>一小時＝月薪 ÷<input type="number" id="rgEdv" style="width:56px"> ÷<input type="number" id="rgEh" style="width:48px"> 小時</label><span class="muted">預設 30、8：早退 X 分扣 月薪 ÷ 30 ÷ 8 ÷ 60 × X</span></div>
         <div class="row"><label>超時上限（當天沒有核准的加班申請、做超過就標「超時」給後台看，只標出來不扣錢；0＝不檢查）：保全<input type="number" id="rgOg" style="width:64px"> 分</label><label>物業（秘書）<input type="number" id="rgOp" style="width:64px"> 分</label><label>內勤<input type="number" id="rgOo" style="width:64px"> 分</label><span class="muted">740＝12 小時 20 分、555＝9 小時 15 分、550＝9 小時 10 分；幹部沒有上限</span></div>
         <div class="row"><label style="flex:1">幹部判定：職稱含<input id="rgSt" style="width:100%"></label></div>
@@ -4171,7 +4172,7 @@ var ADMIN_HTML = `<!DOCTYPE html>
     this.value = '';
   };
   /* 工時規則編輯（陳軒朋 12/08：規則寫在後台，可以修改編輯） */
-  var RGF = [['rgWm', 'warnMin', 1], ['rgWt', 'warnTimes', 1], ['rgRf', 'ruleFrom'], ['rgFl', 'fixLimit', 1], ['rgFf', 'fixFrom'], ['rgFb', 'fixBack'], ['rgFc', 'fixCut'], ['rgPl', 'punchLockSec', 1], ['rgLu', 'leaveUnitH', 1], ['rgDo', 'daysOnly', 1], ['rgGc', 'guardCheck', 1], ['rgNt', 'nightTail', 1], ['rgSp', 'shiftPair', 1], ['rgNl', 'nueipLeave', 1], ['rgAc', 'alcCut', 1], ['rgAl', 'alcLow', 1], ['rgAh', 'alcHigh', 1], ['rgAd', 'alcDayH', 1], ['rgAp', 'alcPropDiv', 1], ['rgPc', 'propCheck', 1], ['rgOc', 'officeCheck', 1], ['rgAq', 'appQuiet'], ['rgEd', 'earlyDed', 1], ['rgEdv', 'earlyDiv', 1], ['rgEh', 'earlyHrs', 1], ['rgOg', 'overGuard', 1], ['rgOp', 'overProp', 1], ['rgOo', 'overOffice', 1], ['rgOn', 'officeNos'], ['rgOs', 'officeShow'], ['rgCt', 'cadreTitles'], ['rgNq', 'ntcQuiet'], ['rgKs', 'kpiSkip'], ['rgSt', 'supTitles'], ['rgSd', 'supDepts'], ['rgNr', 'noRules']];
+  var RGF = [['rgWm', 'warnMin', 1], ['rgWt', 'warnTimes', 1], ['rgRf', 'ruleFrom'], ['rgFl', 'fixLimit', 1], ['rgFf', 'fixFrom'], ['rgFb', 'fixBack'], ['rgFc', 'fixCut'], ['rgPl', 'punchLockSec', 1], ['rgLu', 'leaveUnitH', 1], ['rgDo', 'daysOnly', 1], ['rgGc', 'guardCheck', 1], ['rgNt', 'nightTail', 1], ['rgSp', 'shiftPair', 1], ['rgNl', 'nueipLeave', 1], ['rgAc', 'alcCut', 1], ['rgAl', 'alcLow', 1], ['rgAh', 'alcHigh', 1], ['rgAd', 'alcDayH', 1], ['rgAp', 'alcPropDiv', 1], ['rgPc', 'propCheck', 1], ['rgOc', 'officeCheck', 1], ['rgAq', 'appQuiet'], ['rgAa', 'alAuto', 1], ['rgEd', 'earlyDed', 1], ['rgEdv', 'earlyDiv', 1], ['rgEh', 'earlyHrs', 1], ['rgOg', 'overGuard', 1], ['rgOp', 'overProp', 1], ['rgOo', 'overOffice', 1], ['rgOn', 'officeNos'], ['rgOs', 'officeShow'], ['rgCt', 'cadreTitles'], ['rgNq', 'ntcQuiet'], ['rgKs', 'kpiSkip'], ['rgSt', 'supTitles'], ['rgSd', 'supDepts'], ['rgNr', 'noRules']];
   function rgFill(c) { RGF.forEach(function (f) { $(f[0]).value = c[f[1]] == null ? '' : c[f[1]]; }); }
   function rgLoad() { api('/rules-cfg').then(function (d) { RG_DEF = d.def; rgFill(d.cfg); }).catch(err('rgMsg')); }
   var RG_DEF = null;
@@ -7024,7 +7025,7 @@ async function lawCheck(env, month) {
 __name(lawCheck, "lawCheck");
 var RULE_FROM = "2026-12-07", WARN_MIN = 15, WARN_TIMES = 3, PUNCH_LOCK_SEC = 20;
 /* 其他規則（陳軒朋 12/08「所有規則後台可編輯」）：settings.rules_cfg，後台「出勤月結 → 其他規則（可編輯）」改；每次請求讀一次（60 秒快取） */
-var RULES_DEF = { earlyDed: 1, earlyDiv: 30, earlyHrs: 8, appQuiet: "Q103", overGuard: 740, overProp: 555, overOffice: 550, kpiSkip: "", ntcQuiet: "Q103", leaveUnitH: 1, daysOnly: 1, nightTail: 0, shiftPair: 0, nueipLeave: 1, alcCut: 38200, alcLow: 240, alcHigh: 288, alcDayH: 10, alcPropDiv: 0, guardCheck: 1, propCheck: 1, officeCheck: 1, officeNos: "Q052,Q094,Q109,Q103", officeShow: "Q103", cadreTitles: "督導|襄理|協理|處長|副總|總經理|營運長|技術長|管理長|董事長", ruleFrom: "2026-12-07", warnMin: 15, warnTimes: 3, fixLimit: 3, fixFrom: "2026-12-08", fixBack: "2026-12-01", fixCut: "2026-12-15", punchLockSec: 20, supTitles: "副總|經理|協理|襄理|督導|副理|幹部|主任|主管|處長|總經理|營運長|技術長|管理長", supDepts: "幹部|內勤|後勤|總管理處|財務|稽核|行政|人資|董事長", noRules: "ccx=秘書|財秘|行秘\ncct=總幹事|社區經理\nw=機動\nt=夜班|安管\nq=總公司|內勤|協理|幹部|經理|副理|襄理|行政|督導|會計|人資|助理|專員|主任|處長|副總|課長|組長|主管\nx=日班|保全|管理員|特勤|警衛|門禁" };
+var RULES_DEF = { alAuto: 1, earlyDed: 1, earlyDiv: 30, earlyHrs: 8, appQuiet: "Q103", overGuard: 740, overProp: 555, overOffice: 550, kpiSkip: "", ntcQuiet: "Q103", leaveUnitH: 1, daysOnly: 1, nightTail: 0, shiftPair: 0, nueipLeave: 1, alcCut: 38200, alcLow: 240, alcHigh: 288, alcDayH: 10, alcPropDiv: 0, guardCheck: 1, propCheck: 1, officeCheck: 1, officeNos: "Q052,Q094,Q109,Q103", officeShow: "Q103", cadreTitles: "督導|襄理|協理|處長|副總|總經理|營運長|技術長|管理長|董事長", ruleFrom: "2026-12-07", warnMin: 15, warnTimes: 3, fixLimit: 3, fixFrom: "2026-12-08", fixBack: "2026-12-01", fixCut: "2026-12-15", punchLockSec: 20, supTitles: "副總|經理|協理|襄理|督導|副理|幹部|主任|主管|處長|總經理|營運長|技術長|管理長", supDepts: "幹部|內勤|後勤|總管理處|財務|稽核|行政|人資|董事長", noRules: "ccx=秘書|財秘|行秘\ncct=總幹事|社區經理\nw=機動\nt=夜班|安管\nq=總公司|內勤|協理|幹部|經理|副理|襄理|行政|督導|會計|人資|助理|專員|主任|處長|副總|課長|組長|主管\nx=日班|保全|管理員|特勤|警衛|門禁" };
 var rulesCache = { ms: 0, v: null };
 async function loadRules(DB, force) {
   if (!force && rulesCache.v && Date.now() - rulesCache.ms < 6e4) return rulesCache.v;
@@ -10375,6 +10376,33 @@ async function alCashAmt(env, e, days, RC, today, kind) {
   const dim = +RC.alcPropDiv > 0 ? +RC.alcPropDiv : new Date(Date.UTC(+today.slice(0, 4), +today.slice(5, 7), 0)).getUTCDate(), day = month / dim;
   return { month, day: r2(day), amt: Math.round(day * days), how: (D && D.role === "prop" ? "物業" : "其他") + "：月薪÷" + dim };
 }
+/* 特休到期自動結算（陳軒朋 12/14「特休換代金不要申請 時間到了系統自動結算下個月特金費 到薪水」「下個月發薪那次」「一律發錢」「對小計」）：
+   特休這一期在 mo 這個月結束、還有剩餘 → 列進 mo 這個月薪資總表（下個月發薪）的代金小計；金額照特休代金算法 alCashAmt。
+   已在後台「特休年度結算」選過的照那筆（發代金＝照登記天數；遞延＝不結算）；同一期已核發的 App 特休代金（al_cash_k）天數先扣掉，不重複發。rules_cfg.alAuto＝0 關掉 */
+async function alAutoSettle(env, e, mo, RC) {
+  if (Number(RC.alAuto ?? 1) !== 1 || !e || !e.id) return null;
+  const DB = env.DB, mS = mo + "-01", mE = addDays(addMonths(mS, 1), -1);
+  let per = null, remain = 0, src = "";
+  const pf = await DB.prepare("SELECT hire_date FROM profiles WHERE emp_id = ?").bind(e.id).first().catch(() => null);
+  if (pf && DATE_RE.test(pf.hire_date || "")) {
+    const c = alPeriod(pf.hire_date, mE), cands = c ? [c, alPeriod(pf.hire_date, addDays(c.start, -1))] : [];
+    const p = cands.find((x) => x && x.days > 0 && x.end >= mS && x.end <= mE);
+    if (p) { const a = await profileAL(env, e.id, p.end, 0); if (a) { per = { start: p.start, end: p.end }; remain = +a.remain || 0; src = "依到職日"; } }
+  } else if (e.emp_no) {
+    const r = await DB.prepare("SELECT period_start, period_end, grant_min, remain_min FROM leave_balance WHERE UPPER(emp_no) = UPPER(?) AND leave_type LIKE '%特%' AND period_end >= ? AND period_end <= ? ORDER BY period_end DESC LIMIT 1").bind(e.emp_no, mS, mE).first().catch(() => null);
+    if (r && r.remain_min > 0) { const dm = alDayMin(r.grant_min, await isGuard(env, e.id).catch(() => /^[xtw]/i.test(e.emp_no))); per = { start: r.period_start || "", end: r.period_end }; remain = Math.round(r.remain_min / dm * 100) / 100; src = "人易"; }
+  }
+  if (!per || !(remain > 0)) return null;
+  const st = per.start ? await DB.prepare("SELECT action, days FROM al_settle WHERE emp_id = ? AND period_start = ? ORDER BY ms DESC LIMIT 1").bind(e.id, per.start).first().catch(() => null) : null;
+  if (st && st.action === "defer") return { days: 0, amt: 0, txt: "特休 " + per.end + " 到期：後台已選遞延，不結算" };
+  let days = st && st.action === "pay" ? +st.days || 0 : remain;
+  const cashed = +((await DB.prepare("SELECT SUM(COALESCE(ok_days, days)) AS d FROM al_cash_k WHERE emp_id = ? AND kind = '特休' AND status = 'approved' AND pay_month >= ? AND pay_month <= ?").bind(e.id, (per.start || mS).slice(0, 7), mo).first().catch(() => null)) || {}).d || 0;
+  days = Math.round((days - cashed) * 100) / 100;
+  if (!(days > 0)) return null;
+  const c = await alCashAmt(env, e, days, RC, mE, "特休");
+  return { days, amt: c.amt === "" ? null : c.amt, txt: "特休 " + per.end + " 到期未休 " + days + " 天（自動結算，" + src + (cashed ? "，已扣掉申請過的 " + cashed + " 天" : "") + "；" + c.how + "）" };
+}
+__name(alAutoSettle, "alAutoSettle");
 async function empTips(DB, empId) {
   try {
     const rows = (await DB.prepare("SELECT id, lines FROM emp_tips WHERE emp_id = ? AND shown < times AND (until IS NULL OR until >= ?) ORDER BY id").bind(empId, twDate(Date.now())).all()).results.map((r) => ({ id: r.id, lines: JSON.parse(r.lines) }));
@@ -11997,9 +12025,12 @@ async function adminRoutes(req, env, url, p, M, DB, b) {
     /* 代金小計（陳軒朋 12/11「登記並計算，加給小計 代金特休」「同步當月新增計算」）：後台通過、計入這個月的代金（al_cash_k），列在應領後面、加進實發 */
     const acM = new Map();
     for (const x of (await DB.prepare("SELECT emp_id, kind, ok_days, amt FROM al_cash_k WHERE status = 'approved' AND pay_month = ?").bind(mo).all().catch(() => ({ results: [] }))).results) { const o = acM.get(x.emp_id) || { amt: 0, txt: [], todo: 0 }; if (x.amt == null) o.todo++; else o.amt += +x.amt; o.txt.push(x.kind + " " + x.ok_days + " 天" + (x.amt == null ? "（金額待人工核算）" : " " + x.amt)); acM.set(x.emp_id, o); }
+    const RCa = await loadRules(DB);
     const batch = all.slice(off, off + lim), pre = await Promise.all(batch.map(async (e) => {
       let u = null; try { u = await dutySummary(env, e, mo, []); } catch (x) { u = { cat: "錯誤", note: String(x.message || x).slice(0, 80) }; }
       let pt = null; if (u) try { pt = await dutyPayTrial(env, e, u); } catch (x) {}
+      let aa = null; try { aa = await alAutoSettle(env, e, mo, RCa); } catch (x) {}
+      if (aa) { const o = acM.get(e.id) || { amt: 0, txt: [], todo: 0 }; if (aa.amt == null) { if (aa.days) o.todo++; } else o.amt += aa.amt; o.txt.push(aa.txt + (aa.amt == null && aa.days ? "（金額待人工核算）" : "")); acM.set(e.id, o); }
       return { u, pt };
     }));
     for (let bi = 0; bi < batch.length; bi++) {
