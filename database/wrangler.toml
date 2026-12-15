@@ -6,7 +6,7 @@ main = "worker.js"
 compatibility_date = "2025-01-01"
 workers_dev = true
 # 自己的網域（陳軒朋 12/16：全部系統整合到 devlophs.app；舊的 workers.dev 先並行，確認沒流量再關）
-routes = [{ pattern = "hr.devlophs.app", custom_domain = true }]
+routes = [{ pattern = "hr.devlophs.app", custom_domain = true, zone_name = "devlophs.app" }]
 
 [[d1_databases]]
 binding = "DB"
