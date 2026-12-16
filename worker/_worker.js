@@ -2220,7 +2220,7 @@ var ADMIN_HTML = `<!DOCTYPE html>
         <div class="row"><label>早退扣錢（所有人一樣，照分鐘扣；只算差到最低時數的分鐘）<select id="rgEd"><option value="1">扣</option><option value="0">不扣，只標出來</option></select></label><label>一小時＝月薪 ÷<input type="number" id="rgEdv" style="width:56px"> ÷<input type="number" id="rgEh" style="width:48px"> 小時</label><span class="muted">預設 30、8：早退 X 分扣 月薪 ÷ 30 ÷ 8 ÷ 60 × X</span></div>
         <div class="row"><label>超時上限（當天沒有核准的加班申請、做超過就標「超時」給後台看，只標出來不扣錢；0＝不檢查）：保全<input type="number" id="rgOg" style="width:64px"> 分</label><label>物業（秘書）<input type="number" id="rgOp" style="width:64px"> 分</label><label>內勤<input type="number" id="rgOo" style="width:64px"> 分</label><span class="muted">740＝12 小時 20 分、555＝9 小時 15 分、550＝9 小時 10 分；幹部沒有上限</span></div>
         <div class="row"><label>超時下班卡（同仁按下班時已超過上面的上限、又沒有核准加班：問「是否是忘記打卡」，確定記成上班＋上限的核定時間（不算補卡次數），取消就不記錄、本人自行補卡（用掉每月 3 次額度）；實際按的時間另外留紀錄）<select id="rgOpu"><option value="1">要問（不能超時打卡）</option><option value="0">不管（照實記）</option></select></label></div>
-        <div class="row"><label>幹部案場打卡（部門架構裡的幹部在案場打卡時，App 問「代班／頂班」還是「督勤」；督勤滿 2 小時沒有後續會提醒回公司；結果列在「每日出勤 → 幹部案場打卡」）<select id="rgSs"><option value="1">要問</option><option value="0">不問</option></select></label><label>算「公司」不用問的打卡地點（名稱含這些字，用 | 分開）<input id="rgSo" style="width:140px"></label></div>
+        <div class="row"><label>幹部案場打卡（部門架構裡的幹部在案場打卡時，App 問「代班／頂班」還是「督勤」；督勤滿 2 小時沒有後續會提醒回公司；結果列在「每日出勤 → 幹部案場打卡」）<select id="rgSs"><option value="1">要問</option><option value="0">不問</option></select></label><label>督勤 2 小時到了，幾分鐘內要有下一筆紀錄<input type="number" id="rgSn" style="width:64px"> 分</label><label>算「公司」不用問的打卡地點（名稱含這些字，用 | 分開）<input id="rgSo" style="width:140px"></label></div>
         <div class="row"><label style="flex:1">幹部判定：職稱含<input id="rgSt" style="width:100%"></label></div>
         <div class="row"><label style="flex:1">幹部判定：部門含<input id="rgSd" style="width:100%"></label></div>
         <div class="row" style="align-items:flex-start"><label style="flex:1">員編規則（一行一條：字首=職稱關鍵字，由上往下比對）<textarea id="rgNr" rows="6" style="width:100%"></textarea></label></div>
@@ -4201,7 +4201,7 @@ var ADMIN_HTML = `<!DOCTYPE html>
     this.value = '';
   };
   /* 工時規則編輯（陳軒朋 12/08：規則寫在後台，可以修改編輯） */
-  var RGF = [['rgWm', 'warnMin', 1], ['rgWt', 'warnTimes', 1], ['rgRf', 'ruleFrom'], ['rgFl', 'fixLimit', 1], ['rgFf', 'fixFrom'], ['rgFb', 'fixBack'], ['rgFc', 'fixCut'], ['rgPl', 'punchLockSec', 1], ['rgLu', 'leaveUnitH', 1], ['rgDo', 'daysOnly', 1], ['rgGc', 'guardCheck', 1], ['rgNt', 'nightTail', 1], ['rgSp', 'shiftPair', 1], ['rgNl', 'nueipLeave', 1], ['rgAc', 'alcCut', 1], ['rgAl', 'alcLow', 1], ['rgAh', 'alcHigh', 1], ['rgAd', 'alcDayH', 1], ['rgAp', 'alcPropDiv', 1], ['rgPc', 'propCheck', 1], ['rgOc', 'officeCheck', 1], ['rgAq', 'appQuiet'], ['rgAa', 'alAuto', 1], ['rgEd', 'earlyDed', 1], ['rgEdv', 'earlyDiv', 1], ['rgEh', 'earlyHrs', 1], ['rgOg', 'overGuard', 1], ['rgOp', 'overProp', 1], ['rgOo', 'overOffice', 1], ['rgOpu', 'overPunch', 1], ['rgSs', 'supSite', 1], ['rgSo', 'supSiteOffice'], ['rgOn', 'officeNos'], ['rgOs', 'officeShow'], ['rgCt', 'cadreTitles'], ['rgNq', 'ntcQuiet'], ['rgKs', 'kpiSkip'], ['rgSt', 'supTitles'], ['rgSd', 'supDepts'], ['rgNr', 'noRules']];
+  var RGF = [['rgWm', 'warnMin', 1], ['rgWt', 'warnTimes', 1], ['rgRf', 'ruleFrom'], ['rgFl', 'fixLimit', 1], ['rgFf', 'fixFrom'], ['rgFb', 'fixBack'], ['rgFc', 'fixCut'], ['rgPl', 'punchLockSec', 1], ['rgLu', 'leaveUnitH', 1], ['rgDo', 'daysOnly', 1], ['rgGc', 'guardCheck', 1], ['rgNt', 'nightTail', 1], ['rgSp', 'shiftPair', 1], ['rgNl', 'nueipLeave', 1], ['rgAc', 'alcCut', 1], ['rgAl', 'alcLow', 1], ['rgAh', 'alcHigh', 1], ['rgAd', 'alcDayH', 1], ['rgAp', 'alcPropDiv', 1], ['rgPc', 'propCheck', 1], ['rgOc', 'officeCheck', 1], ['rgAq', 'appQuiet'], ['rgAa', 'alAuto', 1], ['rgEd', 'earlyDed', 1], ['rgEdv', 'earlyDiv', 1], ['rgEh', 'earlyHrs', 1], ['rgOg', 'overGuard', 1], ['rgOp', 'overProp', 1], ['rgOo', 'overOffice', 1], ['rgOpu', 'overPunch', 1], ['rgSs', 'supSite', 1], ['rgSn', 'supSiteNext', 1], ['rgSo', 'supSiteOffice'], ['rgOn', 'officeNos'], ['rgOs', 'officeShow'], ['rgCt', 'cadreTitles'], ['rgNq', 'ntcQuiet'], ['rgKs', 'kpiSkip'], ['rgSt', 'supTitles'], ['rgSd', 'supDepts'], ['rgNr', 'noRules']];
   function rgFill(c) { RGF.forEach(function (f) { $(f[0]).value = c[f[1]] == null ? '' : c[f[1]]; }); }
   function rgLoad() { api('/rules-cfg').then(function (d) { RG_DEF = d.def; rgFill(d.cfg); }).catch(err('rgMsg')); }
   var RG_DEF = null;
@@ -7062,7 +7062,7 @@ async function lawCheck(env, month) {
 __name(lawCheck, "lawCheck");
 var RULE_FROM = "2026-12-07", WARN_MIN = 15, WARN_TIMES = 3, PUNCH_LOCK_SEC = 20;
 /* 其他規則（陳軒朋 12/08「所有規則後台可編輯」）：settings.rules_cfg，後台「出勤月結 → 其他規則（可編輯）」改；每次請求讀一次（60 秒快取） */
-var RULES_DEF = { alAuto: 1, earlyDed: 1, earlyDiv: 30, earlyHrs: 8, appQuiet: "Q103", overGuard: 740, overProp: 555, overOffice: 555, overPunch: 1, supSite: 1, supSiteOffice: "汐科|公司", kpiSkip: "", ntcQuiet: "Q103", leaveUnitH: 1, daysOnly: 1, nightTail: 0, shiftPair: 0, nueipLeave: 1, alcCut: 38200, alcLow: 240, alcHigh: 288, alcDayH: 10, alcPropDiv: 0, guardCheck: 1, propCheck: 1, officeCheck: 1, officeNos: "Q052,Q094,Q109,Q103", officeShow: "Q103", cadreTitles: "督導|襄理|協理|處長|副總|總經理|營運長|技術長|管理長|董事長", ruleFrom: "2026-12-07", warnMin: 15, warnTimes: 3, fixLimit: 3, fixFrom: "2026-12-08", fixBack: "2026-12-01", fixCut: "2026-12-15", punchLockSec: 20, supTitles: "副總|經理|協理|襄理|督導|副理|幹部|主任|主管|處長|總經理|營運長|技術長|管理長", supDepts: "幹部|內勤|後勤|總管理處|財務|稽核|行政|人資|董事長", noRules: "ccx=秘書|財秘|行秘\ncct=總幹事|社區經理\nw=機動\nt=夜班|安管\nq=總公司|內勤|協理|幹部|經理|副理|襄理|行政|督導|會計|人資|助理|專員|主任|處長|副總|課長|組長|主管\nx=日班|保全|管理員|特勤|警衛|門禁" };
+var RULES_DEF = { alAuto: 1, earlyDed: 1, earlyDiv: 30, earlyHrs: 8, appQuiet: "Q103", overGuard: 740, overProp: 555, overOffice: 555, overPunch: 1, supSite: 1, supSiteNext: 30, supSiteOffice: "汐科|公司", kpiSkip: "", ntcQuiet: "Q103", leaveUnitH: 1, daysOnly: 1, nightTail: 0, shiftPair: 0, nueipLeave: 1, alcCut: 38200, alcLow: 240, alcHigh: 288, alcDayH: 10, alcPropDiv: 0, guardCheck: 1, propCheck: 1, officeCheck: 1, officeNos: "Q052,Q094,Q109,Q103", officeShow: "Q103", cadreTitles: "督導|襄理|協理|處長|副總|總經理|營運長|技術長|管理長|董事長", ruleFrom: "2026-12-07", warnMin: 15, warnTimes: 3, fixLimit: 3, fixFrom: "2026-12-08", fixBack: "2026-12-01", fixCut: "2026-12-15", punchLockSec: 20, supTitles: "副總|經理|協理|襄理|督導|副理|幹部|主任|主管|處長|總經理|營運長|技術長|管理長", supDepts: "幹部|內勤|後勤|總管理處|財務|稽核|行政|人資|董事長", noRules: "ccx=秘書|財秘|行秘\ncct=總幹事|社區經理\nw=機動\nt=夜班|安管\nq=總公司|內勤|協理|幹部|經理|副理|襄理|行政|督導|會計|人資|助理|專員|主任|處長|副總|課長|組長|主管\nx=日班|保全|管理員|特勤|警衛|門禁" };
 var rulesCache = { ms: 0, v: null };
 async function loadRules(DB, force) {
   if (!force && rulesCache.v && Date.now() - rulesCache.ms < 6e4) return rulesCache.v;
@@ -8398,7 +8398,7 @@ async function dutySummary(env, emp, month, days, app, pairOv) {
   /* 幹部案場打卡（副總 12/16；陳軒朋「要進入試算，不一定要扣，但會有」）：督勤後沒有後續的時段算無出勤紀錄，分鐘併進早退、照早退扣（陳軒朋 12/16 晚「早退、沒有記錄都要扣」）；代班不成立但有後續、報班定點不符只標出來 */
   if (Number(RC.supSite ?? 1) === 1 && cadreOf(R, emp)) { try { out.supChk = 0;
     for (const r of await supSiteEval(env, from > start ? from : start, end, Date.now(), emp.id)) if (r.status === "chk") { out.supChk++; if (r.gapMin > 0 && r.final) { out.early++; out.earlyMin += r.gapMin; } const t = "案場打卡 " + r.site + " " + r.in + "：" + r.text; out.flags[r.date] = out.flags[r.date] ? out.flags[r.date] + "；" + t : t; }
-    out.supRule = "幹部在案場打卡：代班／頂班要同一個案場有上班卡和下班卡、做滿一個班；督勤一個案場算 2 小時，之後要報班、到下一個地點打卡，或回公司。沒有後續的時段算無出勤紀錄，跟早退一樣照分鐘扣（平日 9 點到 18 點、不含午休）。"; } catch (e) {} }
+    out.supRule = "幹部在案場打卡：代班／頂班要同一個案場有上班卡和下班卡、做滿一個班；督勤一個案場算 2 小時，到了之後半小時內要報班、到下一個地點打卡，或回公司。沒有紀錄的時段算無出勤紀錄，跟早退一樣照分鐘扣（平日 9 點到 18 點、不含午休）。"; } catch (e) {} }
   if (fw) { const WD = +(R.prop.weekDays || 5), WR = R.prop.weekRest == null ? 7 - WD : +R.prop.weekRest;
     for (const [k, c] of wkC) { const req = Math.max(0, Math.min(WD, c.ev - WR) - c.hol), miss = req - c.cr; if (miss > 0) { out.absent += miss; out.flags[c.last] = (out.flags[c.last] ? out.flags[c.last] + "；" : "") + k.slice(5).replace("-", "/") + " 那週上班 " + c.cr + " 天，應 " + req + " 天，少 " + miss + " 天（曠職）"; } } }
   { const big = +last.slice(8) === 31, lim = D.role === "guard" ? (+(R.guard && R.guard.fullDays) || 24) : D.role === "prop" ? (big ? (+(R.prop && R.prop.monthDaysBig) || 23) : (+(R.prop && R.prop.monthDays) || 22)) : 0;
@@ -10685,7 +10685,7 @@ async function supSiteEval(env, from, to, nowMs, onlyId) {
   const siteOf = (p) => { const m = /QR#(\d+)/.exec(p.err || ""); if (m) { const s = sites.find((x) => x.id === +m[1]); if (s) return s.name; } const t = matchSite(sites, p.lat, p.lng); return t.at ? t.at.name : null; };
   for (const p of pings) p.site = siteOf(p);
   const propNeed = (+R.prop.hours || 9) * 60 - (+R.prop.tol || 0), guardNeed = (+R.guard.hours || 12) * 60 - (+R.guard.tol || 0);
-  const hm = (m) => Math.floor(m / 60) + " 小時" + (m % 60 ? " " + m % 60 + " 分" : "");
+  const hm = (m) => Math.floor(m / 60) + " 小時" + (m % 60 ? " " + m % 60 + " 分" : ""), nextMin = Math.max(0, Number(RC.supSiteNext ?? 30) || 0);
   const out = [];
   for (const e of emps) {
     const P = pings.filter((p) => p.emp_id === e.id), RP = reps.filter((r) => r.emp_id === e.id), DC = decls.filter((d) => d.emp_id === e.id);
@@ -10701,21 +10701,22 @@ async function supSiteEval(env, from, to, nowMs, onlyId) {
         let patrol = !dc || dc.type === "patrol", why = "";
         if (dc && dc.type === "cover") {
           const need = dc.hours === 12 ? guardNeed : propNeed;
-          if (same && dur >= need) row.text = "代班／頂班成立（" + hm(dur) + "）";
+          if (same && dur >= need) row.text = "代班／頂班成立（" + hm(dur) + (twDate(o.ms) !== d ? "，夜班，隔天 " + twClock(o.ms) + " 下班" : "") + "）";
           else if (!o && now < p.ms + 16 * 36e5) { row.status = "run"; row.text = "代班／頂班進行中"; }
           else { patrol = true; why = "代班／頂班不成立：" + (!o ? "沒有下班卡" : !same ? "下班卡不在同一個案場" : "只待 " + hm(dur) + "，未達 " + hm(need)) + "；照督勤認定" + (row.note ? "" : "，要寫理由") + "。"; }
-        } else if (!dc && same && dur >= propNeed) { patrol = false; row.text = "推定代班／頂班（同案場上下班卡 " + hm(dur) + "）"; }
+        } else if (!dc && same && dur >= propNeed) { patrol = false; row.text = "推定代班／頂班（同案場上下班卡 " + hm(dur) + (twDate(o.ms) !== d ? "，夜班，隔天 " + twClock(o.ms) + " 下班" : "") + "）"; }
         if (patrol && !row.text) {
-          const lim = p.ms + 2 * 36e5;
-          const fp = P.find((x) => x.ms > p.ms && x.ms < d1 + 6 * 36e5 && x.site !== S && (x.site || x.kind !== "check")) || null, fr = RP.find((x) => x.ms > p.ms && x.ms < d1 + 6 * 36e5 && x.verdict !== "rejected") || null;
-          const f = fp && fr ? (fp.ms < fr.ms ? fp : fr) : fp || fr;
-          if (f) row.text = why + "督勤（算 2 小時），後續：" + twClock(f.ms) + " " + (f === fr ? "報班" + (fr.place ? "（" + fr.place + "）" : "") : (f.site || "不在案場") + (f.kind === "check" ? " 簽到" : " 打卡"));
-          else if (now < lim) { row.status = "run"; row.text = why + "督勤中（2 小時內）"; }
-          else { row.status = "chk"; row.kind = "nofollow"; row.emp_id = e.id; row.inMs = p.ms;
-            /* 無出勤紀錄的分鐘：督勤 2 小時之後到 18:00（只算 9～18、扣掉 12～13 午休）；平日、當天過了 18:00 才算定案（陳軒朋 12/16「沒有記錄都要扣」） */
-            const g0 = Math.max(lim, twMs(d, "09:00")), ov = (x, y) => Math.max(0, Math.min(dayEnd, y) - Math.max(g0, x)), wd = new Date(twMs(d, "12:00") + 8 * 36e5).getUTCDay();
-            row.gapMin = wd === 0 || wd === 6 ? 0 : Math.round((ov(g0, dayEnd) - ov(twMs(d, "12:00"), twMs(d, "13:00"))) / 6e4); row.final = now >= dayEnd;
-            row.text = why + "督勤算到 " + twClock(lim) + "，之後沒有報班、打卡或回公司的紀錄" + (row.gapMin > 0 ? "：" + twClock(g0) + "～18:00 無出勤紀錄 " + row.gapMin + " 分" + (row.final ? "" : "（今天還沒結束）") : ""); }
+          /* 督勤算 2 小時；到了之後 rules_cfg.supSiteNext（預設 30）分鐘內要有下一筆自己的有效紀錄（別處有定位的打卡／簽到、回公司打卡、沒被判不通過的報班）。
+             超過才出現、或整天沒有：從 2 小時到下一筆（沒有就到 18:00）算無出勤紀錄，只算平日 9～18、扣 12～13 午休（陳軒朋 12/17「兩個小時到了，半小時內要有下一筆」） */
+          const lim = p.ms + 2 * 36e5, dl = lim + nextMin * 6e4;
+          const fp = P.find((x) => x.ms > p.ms && x.ms < d1 + 6 * 36e5 && x.site !== S && (x.site || x.lat != null)) || null, fr = RP.find((x) => x.ms > p.ms && x.ms < d1 + 6 * 36e5 && x.verdict !== "rejected") || null;
+          const f = fp && fr ? (fp.ms < fr.ms ? fp : fr) : fp || fr, fTxt = f ? twClock(f.ms) + " " + (f === fr ? "報班" + (fr.place ? "（" + fr.place + "）" : "") : (f.site || "不在案場") + (f.kind === "check" ? " 簽到" : " 打卡")) : "";
+          if (f && f.ms <= dl) row.text = why + "督勤（算 2 小時），後續：" + fTxt;
+          else if (!f && now < dl) { row.status = "run"; row.text = why + "督勤中（" + twClock(lim) + " 算完，" + twClock(dl) + " 前要有下一筆紀錄）"; }
+          else { row.status = "chk"; row.kind = f ? "late" : "nofollow"; row.emp_id = e.id; row.inMs = p.ms;
+            const gEnd = Math.min(f ? f.ms : dayEnd, dayEnd), g0 = Math.max(lim, twMs(d, "09:00")), ov = (x, y) => Math.max(0, Math.min(gEnd, y) - Math.max(g0, x)), wd = new Date(twMs(d, "12:00") + 8 * 36e5).getUTCDay();
+            row.gapMin = wd === 0 || wd === 6 ? 0 : Math.round((ov(g0, gEnd) - ov(twMs(d, "12:00"), twMs(d, "13:00"))) / 6e4); row.final = !!f || now >= dayEnd;
+            row.text = why + "督勤算到 " + twClock(lim) + "，" + (f ? "下一筆紀錄 " + fTxt + " 超過 " + nextMin + " 分鐘" : "之後沒有報班、打卡或回公司的紀錄") + (row.gapMin > 0 ? "：" + twClock(g0) + "～" + twClock(gEnd) + " 無出勤紀錄 " + row.gapMin + " 分" + (row.final ? "" : "（今天還沒結束）") : ""); }
           if (why && row.status === "ok") row.status = "chk";
         }
         out.push(row);
@@ -10735,7 +10736,7 @@ async function supSiteRemind(env) {
   for (const r of rows) {
     if (await env.DB.prepare("SELECT 1 FROM sup_visit WHERE emp_id = ? AND site = ? AND date = ? AND told_ms IS NOT NULL").bind(r.emp_id, r.site, today).first()) continue;
     await env.DB.prepare(EMP_TIP_SQL).run(); try { await env.DB.prepare("ALTER TABLE emp_tips ADD COLUMN grp TEXT").run(); } catch (e) {}
-    const lines = ["督勤提醒：你 " + r.in + " 在「" + r.site + "」打卡已超過 2 小時，之後沒有報班或打卡紀錄。", "請報班（寫明事項和地點）、到下一個地點打卡，或回公司上班。", "如果是代班／頂班，下班時請在同一個案場打下班卡。"];
+    const lines = ["督勤提醒：你 " + r.in + " 在「" + r.site + "」打卡已超過 2 小時，之後沒有報班或打卡紀錄。", "請現在報班（寫明事項和地點）、到下一個地點打卡，或回公司上班；沒有紀錄的時段會算無出勤紀錄。", "如果是代班／頂班，下班時請在同一個案場打下班卡。"];
     await env.DB.batch([env.DB.prepare("INSERT INTO emp_tips (emp_id, lines, times, shown, ms, until, grp) VALUES (?, ?, 2, 0, ?, ?, ?)").bind(r.emp_id, JSON.stringify(lines), now, today, "系統：督勤提醒"),
       env.DB.prepare("INSERT INTO sup_visit (emp_id, date, ms, kind, site, type, created_ms, told_ms) VALUES (?, ?, ?, 'told', ?, NULL, ?, ?)").bind(r.emp_id, today, r.inMs, r.site, now, now)]);
     n++;
