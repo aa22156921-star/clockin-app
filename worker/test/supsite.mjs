@@ -1,14 +1,16 @@
 // 幹部案場打卡：代班、頂班、督勤（副總 12/16）：部門架構裡的人在案場打卡會被問類別；在公司、一般同仁不問；後台列出每筆算不算
 import { execSync } from 'node:child_process'; import { writeFileSync } from 'node:fs'; import crypto from 'node:crypto';
 const B = 'http://127.0.0.1:8799', sha = (s) => crypto.createHash('sha256').update(s).digest('hex');
-const tk = { a: sha('ss-71'), b: sha('ss-72'), c: sha('ss-73'), d: sha('ss-74'), g: sha('ss-75') };
+const tk = { a: sha('ss-71'), b: sha('ss-72'), c: sha('ss-73'), d: sha('ss-74'), g: sha('ss-75'), e: sha('ss-76'), f: sha('ss-77') };
 const now = Date.now(), day = (ms) => new Date(ms + 8 * 3600e3).toISOString().slice(0, 10), clk = (ms) => new Date(ms + 8 * 3600e3).toISOString().slice(11, 16);
 const H = 36e5, today = day(now), d0 = Date.parse(today + 'T00:00:00+08:00'), y0 = d0 - 24 * H, yd = day(y0);
-writeFileSync('.wrangler/ss.sql', `DELETE FROM employees WHERE id BETWEEN 71 AND 75; DELETE FROM devices WHERE emp_id BETWEEN 71 AND 75; DELETE FROM pings WHERE emp_id BETWEEN 71 AND 75; DELETE FROM reports WHERE emp_id BETWEEN 71 AND 75;
+writeFileSync('.wrangler/ss.sql', `DELETE FROM employees WHERE id BETWEEN 71 AND 77; DELETE FROM devices WHERE emp_id BETWEEN 71 AND 77; DELETE FROM pings WHERE emp_id BETWEEN 71 AND 77; DELETE FROM reports WHERE emp_id BETWEEN 71 AND 77;
 INSERT OR REPLACE INTO sites (id,name,lat,lng,radius,active,created_at) VALUES (71,'督勤案場',25.71,121.71,300,1,'x'),(72,'汐科a棟',25.72,121.72,300,1,'x'),(73,'另一案場',25.73,121.73,300,1,'x');
-INSERT OR REPLACE INTO settings (k,v) VALUES ('org_chart','{"綜管一部":["甲幹部督導","乙幹部襄理","丙幹部協理","丁幹部經理"]}');
-INSERT INTO employees (id,name,emp_no,active,reg_code,created_at) VALUES (71,'甲幹部','Q971',1,'r','x'),(72,'乙幹部','Q972',1,'r','x'),(73,'丙幹部','Q973',1,'r','x'),(74,'丁幹部','Q974',1,'r','x'),(75,'一般保全','X975',1,'r','x');
-INSERT INTO devices (emp_id,device_hash,ua,bound_at) VALUES (71,'${sha(tk.a)}','t','x'),(72,'${sha(tk.b)}','t','x'),(73,'${sha(tk.c)}','t','x'),(74,'${sha(tk.d)}','t','x'),(75,'${sha(tk.g)}','t','x');
+INSERT OR REPLACE INTO settings (k,v) VALUES ('org_chart','{"綜管一部":["甲幹部督導","乙幹部襄理","丙幹部協理","丁幹部經理","戊幹部襄理","己幹部襄理"]}');
+INSERT INTO employees (id,name,emp_no,active,reg_code,created_at) VALUES (71,'甲幹部','Q971',1,'r','x'),(72,'乙幹部','Q972',1,'r','x'),(73,'丙幹部','Q973',1,'r','x'),(74,'丁幹部','Q974',1,'r','x'),(75,'一般保全','X975',1,'r','x'),(76,'戊幹部','Q976',1,'r','x'),(77,'己幹部','Q977',1,'r','x');
+INSERT INTO devices (emp_id,device_hash,ua,bound_at) VALUES (71,'${sha(tk.a)}','t','x'),(72,'${sha(tk.b)}','t','x'),(73,'${sha(tk.c)}','t','x'),(74,'${sha(tk.d)}','t','x'),(75,'${sha(tk.g)}','t','x'),(76,'${sha(tk.e)}','t','x'),(77,'${sha(tk.f)}','t','x');
+INSERT INTO pings (emp_id,ms,kind,lat,lng,acc) VALUES (76,${y0 + 10 * H},'in',25.72,121.72,10),(76,${y0 + 11 * H},'out',25.72,121.72,10),(77,${y0 + 10 * H},'in',25.72,121.72,10);
+INSERT INTO reports (emp_id,ms,type,place,note,verdict) VALUES (77,${y0 + 15 * H + 10 * 6e4},'報班','某社區','拜訪管委會','ok');
 INSERT INTO pings (emp_id,ms,kind,lat,lng,acc) VALUES
  (72,${y0 + 8 * H},'in',25.71,121.71,10),(72,${y0 + 16 * H + 32 * 6e4},'out',25.71,121.71,10),
  (73,${y0 + 8 * H},'in',25.71,121.71,10),
@@ -33,7 +35,7 @@ const adm = async (q) => (await fetch(B + '/api/admin/sup-site?' + q, { headers:
 const T = await adm('from=' + today + '&to=' + today);
 const ra = (T.rows || []).find((r) => r.name === '甲幹部' && r.date === today);
 c('今天剛選代班：進行中', ra && ra.status === 'run' && /保全班 12 小時/.test(ra.decl), ra || T);
-c('幹部名單照部門架構', (T.cadres || []).length === 4 && !(T.cadres || []).some((x) => /一般保全/.test(x)), T.cadres);
+c('幹部名單照部門架構', (T.cadres || []).length === 6 && !(T.cadres || []).some((x) => /一般保全/.test(x)), T.cadres);
 const Y = await adm('from=' + yd + '&to=' + yd), yr = (n) => (Y.rows || []).find((r) => r.name === n);
 c('昨天：同案場 8 小時 32 分（沒選）→ 推定代班成立（緩衝內）', yr('乙幹部') && yr('乙幹部').status === 'ok' && /推定代班/.test(yr('乙幹部').text), yr('乙幹部'));
 c('昨天：只有上班卡、沒有後續 → 8 點到、彈性算 9:00～14:00，10:00～14:00 扣午休 180 分', yr('丙幹部') && yr('丙幹部').status === 'chk' && /10:00～14:00 無出勤紀錄 180 分/.test(yr('丙幹部').text) && yr('丙幹部').gapMin === 180, yr('丙幹部'));
@@ -45,5 +47,17 @@ const my2 = JSON.stringify(await (await fetch(B + '/api/my-attendance', { header
 c('一般同仁沒有這個標記', !/supChk|supRule/.test(my2), '');
 const N = await adm('from=' + day(y0 - 24 * H) + '&to=' + day(y0 - 24 * H)), nr = (N.rows || []).filter((r) => r.name === '乙幹部');
 c('前晚 18:30 上班、隔天 06:35 同案場下班：夜班代班成立，隔天不另外標', nr.length === 1 && nr[0].status === 'ok' && /夜班，隔天 06:35 下班/.test(nr[0].text), nr);
+const AH = { 'X-Admin-Key': 'testkey', 'Content-Type': 'application/json' }, cfg0 = (await (await fetch(B + '/api/admin/rules-cfg', { headers: AH })).json()).cfg;
+const myOf = async (tok) => JSON.stringify(await (await fetch(B + '/api/my-attendance', { headers: { 'X-Device': tok } })).json());
+await fetch(B + '/api/admin/rules-cfg', { method: 'POST', headers: AH, body: JSON.stringify({ ...cfg0, supFlexFrom: '2099-01-01' }) });
+c('在公司的日子：起算日以前不算', !/幹部彈性 5 小時（/.test(await myOf(tk.e)), '');
+await fetch(B + '/api/admin/rules-cfg', { method: 'POST', headers: AH, body: JSON.stringify({ ...cfg0, supFlexFrom: '2026-01-01' }) });
+const e1 = await myOf(tk.e), f1 = await myOf(tk.f), c1 = await myOf(tk.c);
+c('在公司 10:00 上班、11:00 下班：彈性 10:00～15:00，11:00 之後扣午休 180 分', /幹部彈性 5 小時（10:00～15:00）：紀錄 10:00～11:00，11:00 之後沒有打卡或報班，無出勤紀錄 180 分/.test(e1) && /"earlyMin":180/.test(e1), e1.slice(e1.indexOf('幹部彈性 5 小時（'), e1.indexOf('幹部彈性 5 小時（') + 90));
+c('在公司 10:00 上班、15:10 報班：有紀錄，不扣', !/幹部彈性 5 小時（/.test(f1) && /"earlyMin":0/.test(f1), f1.slice(f1.indexOf('earlyMin') - 20, f1.indexOf('earlyMin') + 30));
+c('有去案場的日子照案場規則，不重複算', /"earlyMin":180/.test(c1) && !/幹部彈性 5 小時（/.test(c1), '');
+await fetch(B + '/api/admin/rules-cfg', { method: 'POST', headers: AH, body: JSON.stringify({ ...cfg0, supFlexOffice: 0, supFlexFrom: '2026-01-01' }) });
+c('開關關掉：不算', !/幹部彈性 5 小時（/.test(await myOf(tk.e)), '');
+await fetch(B + '/api/admin/rules-cfg', { method: 'POST', headers: AH, body: JSON.stringify(cfg0) });
 for (const r of t) console.log(r.join(' '));
 console.log(t.every((r) => r[0] === 'PASS') ? 'PASS ' + t.length + '/' + t.length : 'FAIL');
