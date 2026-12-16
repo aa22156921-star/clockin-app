@@ -9768,10 +9768,34 @@ async function hrSync(env, why) {
   for (const d of diffs) hs.push(H.prepare("INSERT INTO sync_diff (no, name, field, db_val, app_val, first_seen, last_seen, resolved) VALUES (?, ?, ?, ?, ?, ?, ?, NULL) ON CONFLICT(no, field) DO UPDATE SET name = excluded.name, db_val = excluded.db_val, app_val = excluded.app_val, last_seen = excluded.last_seen, resolved = NULL").bind(d[0], d[1], d[2], d[3], d[4], day, day));
   const dk = new Set(diffs.map((d) => d[0] + "|" + d[2]));
   for (const k of seen) if (!dk.has(k)) { const [no, f] = k.split("|"); hs.push(H.prepare("UPDATE sync_diff SET resolved = ? WHERE no = ? AND field = ? AND resolved IS NULL").bind(day, no, f)); }
+  /* 薪資結構 → database（陳軒朋 12/16「所有人有的入進去、database 聯動、只要有新的」）：銀行帳號、身分證、月薪結構合計，database 空白才補、不覆寫。
+     用姓名對人：database 裡同名超過一位、薪資結構同名有兩種身分證或同一期兩列、兩邊身分證不一樣 → 都不補（怕補到別人） */
+  let fillPay = 0;
+  const psRows = (await DB.prepare("SELECT name, idno, bank, branch, account, total, period FROM pay_struct ORDER BY period, id").all().catch(() => ({ results: [] }))).results || [];
+  const psLast = new Map(), psIds = new Map(), psPer = new Map(), psBad = new Set(), hrCnt = new Map();
+  for (const p of psRows) {
+    const nm = t(p.name); if (!nm) continue;
+    const id = t(p.idno).toUpperCase();
+    if (/^[A-Z][0-9]{9}$/.test(id)) { if (!psIds.has(nm)) psIds.set(nm, new Set()); psIds.get(nm).add(id); if (psIds.get(nm).size > 1) psBad.add(nm); }
+    const pk = nm + "|" + p.period; psPer.set(pk, (psPer.get(pk) || 0) + 1); if (psPer.get(pk) > 1) psBad.add(nm);
+    psLast.set(nm, p);
+  }
+  for (const h of hr) { const nm = t(h.name); if (nm) hrCnt.set(nm, (hrCnt.get(nm) || 0) + 1); }
+  const blank = (c) => " AND (" + c + " IS NULL OR TRIM(" + c + ") = '')";
+  for (const h of hr) {
+    const nm = t(h.name), p = psLast.get(nm);
+    if (!p || psBad.has(nm) || hrCnt.get(nm) !== 1) continue;
+    const pid = t(p.idno).toUpperCase(), hid = t(h.idno).toUpperCase(), pidOk = /^[A-Z][0-9]{9}$/.test(pid);
+    if (hid && pidOk && hid !== pid) continue;
+    const bankTxt = t(p.account) ? [t(p.bank), t(p.branch), t(p.account)].filter(Boolean).join(" ") : "";
+    if (!t(h.bank) && bankTxt) { hs.push(H.prepare("UPDATE emps SET bank = ?, updated_at = ? WHERE id = ?" + blank("bank")).bind(bankTxt, iso, h.id)); fillPay++; }
+    if (!hid && pidOk) { hs.push(H.prepare("UPDATE emps SET idno = ?, updated_at = ? WHERE id = ?" + blank("idno")).bind(pid, iso, h.id)); fillPay++; }
+    if (!t(h.salary) && +p.total > 0) { hs.push(H.prepare("UPDATE emps SET salary = ?, updated_at = ? WHERE id = ?" + blank("salary")).bind(String(Math.round(+p.total)), iso, h.id)); fillPay++; }
+  }
   for (let i = 0; i < hs.length; i += 80) await H.batch(hs.slice(i, i + 80));
   for (let i = 0; i < as.length; i += 80) await DB.batch(as.slice(i, i + 80));
   const open = (await H.prepare("SELECT COUNT(*) AS n FROM sync_diff WHERE resolved IS NULL").first() || {}).n || 0;
-  const msg = "補進 database " + fillHr + " 欄、補進打卡系統 " + fillApp + " 欄、database 新增 " + added + " 人；兩邊不一樣 " + open + " 筆（列在比對清單，沒有改）";
+  const msg = "補進 database " + fillHr + " 欄、補進打卡系統 " + fillApp + " 欄、database 新增 " + added + " 人；薪資結構的銀行帳號／身分證／月薪補進 database " + fillPay + " 欄；兩邊不一樣 " + open + " 筆（列在比對清單，沒有改）";
   await audit(env, "系統排程", "人事資料週五同步", (why || "") + msg);
   await DB.prepare("INSERT INTO admin_notices (ms, title, body, to_emp_nos, source, read_json) VALUES (?, ?, ?, 'Q103', ?, '{}')").bind(now, "人事資料同步（" + day + "）", msg + "\n比對清單在管理後台「人事名冊」最上面的「人事資料比對」。", "人事同步#" + day).run();
   return { ok: true, fillHr, fillApp, added, open };
