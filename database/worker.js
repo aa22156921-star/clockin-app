@@ -462,7 +462,7 @@ td.addr{min-width:200px}td.wide{min-width:150px}
     <div class="card">
       <h2>檔案收件</h2>
       <div class="up">
-        <label for="uemp">員工</label><select id="uemp"></select>
+        <label for="uemp">員工</label><input id="uq" type="search" placeholder="查姓名或員編" autocomplete="off" style="width:9em" oninput="empPick('uemp',this.value)"><select id="uemp"></select>
         <label for="utype">文件類型</label><select id="utype"><option>人事資料</option><option>身分證影本</option><option>存摺影本</option><option>加保</option><option>合約</option><option>同意書</option><option>離職</option><option>其他</option></select>
         <span class="mu" id="ustat"></span>
       </div>
@@ -470,7 +470,7 @@ td.addr{min-width:200px}td.wide{min-width:150px}
       <input type="file" id="ufile" multiple class="hide" onchange="upload(this.files);this.value=''">
     </div>
     <div class="card">
-      <div class="bar"><h2>已收檔案</h2><div class="r"><select id="fflt" onchange="renderFiles()"></select></div></div>
+      <div class="bar"><h2>已收檔案</h2><div class="r"><input id="fq" type="search" placeholder="查姓名或員編" autocomplete="off" style="width:9em" oninput="empPick('fflt',this.value);renderFiles()"> <select id="fflt" onchange="renderFiles()"></select></div></div>
       <div class="tw"><table><thead><tr><th>檔名</th><th>員工</th><th>類型</th><th>大小</th><th>收件時間</th><th></th></tr></thead><tbody id="ftb"></tbody></table></div>
       <div id="fempty" class="empty hide">無檔案</div>
     </div>
@@ -568,14 +568,16 @@ function render(){
       if(k==='memo'&&v)v='<div class="mc">'+(/待確認|⚠️/.test(e.memo||'')?'<span class="warn">⚠️ </span>':'')+v+'</div>';
       return '<td data-l="'+f[1]+'"'+(CLS[k]?' class="'+CLS[k]+'"':'')+'>'+v+'</td>'}).join('')+LF.map(function(f){return '<td data-l="'+esc(f.label)+'" class="nw">'+esc((e.ex||{})[f.k]||'')+'</td>'}).join('')+'<td data-l="檔案" class="nw">'+(e.files?e.files+' 個':'')+'</td><td></td></tr>'}).join('');
   $('empty').classList.toggle('hide',L.length>0);
-  var opts=sortE(EMPS.slice()).map(function(e){return '<option value="'+esc(e.id)+'">'+esc((e.no?e.no+' ':'')+e.name)+'</option>'}).join('');
-  var cu=$('uemp').value,cf=$('fflt').value;
-  $('uemp').innerHTML='<option value="">選擇員工</option>'+opts;$('uemp').value=cu;
-  $('fflt').innerHTML='<option value="">全部員工</option>'+opts;$('fflt').value=cf;
+  empPick('uemp',$('uq').value,1);empPick('fflt',$('fq').value,1);
   var sites={};EMPS.forEach(function(e){if(e.site)sites[e.site]=1});
   $('sites').innerHTML=Object.keys(sites).sort().map(function(s){return '<option value="'+esc(s)+'">'}).join('');
 }
 $('tb').addEventListener('click',function(ev){var tr=ev.target.closest('tr');if(tr)openEmp(tr.getAttribute('data-id'))});
+/* 檔案收件：輸入姓名或員編篩選下拉選單（陳軒朋 12/16）；只剩一位就直接選好。keep=1 是重新載入資料時保留原本選的人 */
+function empPick(id,q,keep){var sel=$(id),cur=sel.value,first=id==='uemp'?'選擇員工':'全部員工';q=String(q||'').trim().toLowerCase();
+  var L=sortE(EMPS.slice()).filter(function(e){return !q||String(e.name||'').toLowerCase().indexOf(q)>=0||String(e.no||'').toLowerCase().indexOf(q)>=0});
+  sel.innerHTML='<option value="">'+(q?(L.length?'符合 '+L.length+' 位，請選':'找不到「'+esc(q)+'」'):first)+'</option>'+L.map(function(e){return '<option value="'+esc(e.id)+'">'+esc((e.no?e.no+' ':'')+e.name)+'</option>'}).join('');
+  if(q&&L.length===1&&!keep)sel.value=L[0].id;else if(L.some(function(e){return e.id===cur}))sel.value=cur}
 function kb(n){n=n||0;return n<1024?n+' B':n<1048576?(n/1024).toFixed(0)+' KB':(n/1048576).toFixed(1)+' MB'}
 function renderFiles(){
   var nm={};EMPS.forEach(function(e){nm[e.id]=(e.no?e.no+' ':'')+e.name});
