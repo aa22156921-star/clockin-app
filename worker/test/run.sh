@@ -23,3 +23,4 @@ start; node checkin.mjs | grep -E "^FAIL|^PASS|^SKIP"; stop
 start; node overcap.mjs | grep -E "^FAIL|^PASS|^SKIP"; stop
 start; node fix-overcap.mjs | grep -E "^FAIL|^PASS|^SKIP"; stop
 start; node supsite.mjs | grep -E "^FAIL|^PASS [0-9]|^SKIP"; stop
+start; node openskip.mjs | grep -E "^FAIL|^PASS [0-9]|^SKIP"; stop
