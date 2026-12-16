@@ -7693,7 +7693,7 @@ async function apiRequest(req, env) {
       if (inMs && !await DB.prepare("SELECT 1 FROM pings WHERE emp_id = ? AND kind = 'out' AND ms > ? AND ms < ? LIMIT 1").bind(emp.id, inMs, oMs).first()) {
         const oc = await overCapOf(env, emp, inMs, oMs);
         if (oc && oc.capAt)
-          return json({ error: "已經超過工時：" + oc.inAt + " 上班，補到 " + b.time + " 是 " + hmTxt(oc.wm) + "（上限 " + oc.capH + "）。並未申請加班，因此補卡下班最晚只能填到 " + oc.capAt + "。真的有加班，請先申請加班、等主管核准後再補卡。", overCap: true, capAt: oc.capAt }, 400);
+          return json({ error: "已經超過工時：" + oc.inAt + " 上班，補到 " + b.time + " 是 " + hmTxt(oc.wm) + "（上限 " + oc.capH + "）。並未申請加班，因此補卡下班最晚只能填到 " + oc.capAt + "，超過上限的時間不會算加班。真的有加班，請先申請加班、等主管核准後再補卡。", overCap: true, capAt: oc.capAt }, 400);
       }
     }
     const dup = await DB.prepare(`SELECT id FROM requests WHERE emp_id = ? AND kind = 'punch' AND date = ? AND io = ? AND status IN ('pending','approved')`).bind(emp.id, b.date, b.io).first();
