@@ -1032,6 +1032,7 @@ if (/\\bLine\\//i.test(navigator.userAgent) && location.search.indexOf('openExte
       if (u.extra) line('超過' + (u.std || '標準') + ' 共 ' + u.extra + ' 天：' + (u.otOk ? '核准加班 ' + u.otOk + ' 天' + (u.multi ? '；' : '') : '') + (u.multi ? u.multi + ' 天沒有申請加班，視為多打卡（不算加班）' : ''), 'font-size:14px');
       if (u.supRule) line(u.supRule, 'font-size:14px;opacity:.8');
       if (u.rule) line('你的規則：' + u.rule + (u.flagOnly ? (u.pay && u.pay.earlyTxt ? '。早退照分鐘扣（只算少於最低時數的分鐘）' : '。不符合只標出來，不扣錢') : ''), 'font-size:14px;opacity:.8');
+      if (u.dedLaw) line(u.dedLaw, 'font-size:13px;opacity:.75'); /* 真的要扣錢要寫法律依據（陳軒朋 12/17） */
       var miss = u.absent || 0;
       if (miss || u.noout || u.early) {
         /* 摘要改成一般黑字、不用紅色（陳軒朋 12/14「本月薪資試算 裏面紅字」「黑字」） */
@@ -1683,12 +1684,12 @@ window.ckTips = function (tips, seen) {
     var t = q.shift(); if (!t) return; var n = document.getElementById('news'); if (!n) return;
     /* 第一行內文是稱呼（結尾是冒號，例「各位長官、幹部好：」）就照信件排版，不加「•」（陳軒朋 12/11「與文字版排版一致」） */ var plain = /[：:]$/.test(String((t.lines || [])[1] || '')); n.innerHTML = ''; (t.lines || []).forEach(function (s, i) { var d = document.createElement(i ? 'div' : 'b'); d.textContent = (i && !plain ? '• ' : '') + s; if (!i) d.style.cssText = 'display:block;font-size:16px;margin-bottom:4px'; else d.style.cssText = 'text-align:left;font-weight:500'; n.appendChild(d); });
     var fb = null; if (t.form === 'alcash') { fb = document.createElement('div'); fb.textContent = '填寫'; fb.style.cssText = 'margin:10px auto 2px;padding:9px 0;border-radius:10px;background:#fff;color:#0f766e;font-size:16px;font-weight:700'; n.appendChild(fb); }
-    var sm = document.createElement('small'); sm.textContent = fb ? '不需要的話，點旁邊關閉' : '點一下關閉'; n.appendChild(sm);
-    n.style.display = ''; n.classList.remove('on'); void n.offsetWidth; n.classList.add('on'); if (seen) seen(t.id);
-    /* 有表單的提醒（特休代金登記）不自動消失，等同仁按「填寫」或點掉 */
-    if (fb) { n.style.animation = 'none'; n.style.opacity = '1'; n.style.pointerEvents = 'auto'; }
-    var done = false, hide = function () { if (done) return; done = true; n.classList.remove('on'); n.style.display = 'none'; n.style.animation = ''; n.style.opacity = ''; n.style.pointerEvents = ''; setTimeout(next, 600); };
-    n.onclick = hide; if (fb) fb.onclick = function (e) { e.stopPropagation(); hide(); window.alCashOpen(); }; else setTimeout(hide, 12100);
+    var sm = document.createElement('small'); sm.textContent = fb ? '不需要的話，點旁邊關閉' : '看完請點一下關閉'; n.appendChild(sm);
+    n.style.display = ''; n.classList.remove('on'); void n.offsetWidth; n.classList.add('on');
+    /* 提醒不自動消失，本人看完點一下才關、才算看過一次（陳軒朋 12/17「提醒以後都不會自動關掉，是看完的人再按一下才會消失」） */
+    { n.style.animation = 'none'; n.style.opacity = '1'; n.style.pointerEvents = 'auto'; }
+    var done = false, hide = function () { if (done) return; done = true; n.classList.remove('on'); n.style.display = 'none'; n.style.animation = ''; n.style.opacity = ''; n.style.pointerEvents = ''; if (seen) seen(t.id); setTimeout(next, 600); };
+    n.onclick = hide; if (fb) fb.onclick = function (e) { e.stopPropagation(); hide(); window.alCashOpen(); };
   }
   setTimeout(next, Math.max(1200, (window.__newsUntil || 0) - Date.now()));
 };
@@ -2217,7 +2218,7 @@ var ADMIN_HTML = `<!DOCTYPE html>
         <div class="row"><label style="flex:1">不列入案場 KPI 的案場（案場名稱=從哪天起，逗號分開；例：王者鄉=2026-12-11。查詢的期間有到那天以後，整段期間都不算這個案場）<input id="rgKs" style="width:100%"></label></div>
         <div class="row"><label style="flex:1">App 不顯示鈴鐺與員工反映（員編，逗號分開；名單內的人 App 沒有 🔔 通知、問題反映紅色數字、員工反映收件匣，同仁反映只在管理後台「訊息／員工反映」處理）<input id="rgAq" style="width:100%"></label></div>
         <div class="row"><label>特休到期自動結算（期滿那個月的薪資總表「代金小計」自動加未休天數代金，一律發錢）<select id="rgAa"><option value="1">自動</option><option value="0">不自動</option></select></label></div>
-        <div class="row"><label>早退扣錢（所有人一樣，照分鐘扣；只算差到最低時數的分鐘）<select id="rgEd"><option value="1">扣</option><option value="0">不扣，只標出來</option></select></label><label>一小時＝月薪 ÷<input type="number" id="rgEdv" style="width:56px"> ÷<input type="number" id="rgEh" style="width:48px"> 小時</label><span class="muted">預設 30、8：早退 X 分扣 月薪 ÷ 30 ÷ 8 ÷ 60 × X</span></div>
+        <div class="row"><label>早退扣錢（所有人一樣，照分鐘扣；只算差到最低時數的分鐘）<select id="rgEd"><option value="1">扣</option><option value="0">不扣，只標出來</option></select></label><label>一小時＝月薪 ÷<input type="number" id="rgEdv" style="width:56px"> ÷<input type="number" id="rgEh" style="width:48px"> 小時</label><label title="陳軒朋 12/17：真的要扣錢要有法律依據、要告知">扣款依據（顯示在同仁的本月薪資試算）<input id="rgDl" style="width:min(100%,520px)"></label><span class="muted">預設 30、8：早退 X 分扣 月薪 ÷ 30 ÷ 8 ÷ 60 × X</span></div>
         <div class="row"><label>超時上限（當天沒有核准的加班申請、做超過就標「超時」給後台看，只標出來不扣錢；0＝不檢查）：保全<input type="number" id="rgOg" style="width:64px"> 分</label><label>物業（秘書）<input type="number" id="rgOp" style="width:64px"> 分</label><label>內勤<input type="number" id="rgOo" style="width:64px"> 分</label><span class="muted">740＝12 小時 20 分、555＝9 小時 15 分、550＝9 小時 10 分；幹部沒有上限</span></div>
         <div class="row"><label>超時下班卡（同仁按下班時已超過上面的上限、又沒有核准加班：問「是否是忘記打卡」，確定記成上班＋上限的核定時間（不算補卡次數），取消就不記錄、本人自行補卡（用掉每月 3 次額度）；實際按的時間另外留紀錄）<select id="rgOpu"><option value="1">要問（不能超時打卡）</option><option value="0">不管（照實記）</option></select></label></div>
         <div class="row"><label>幹部案場打卡（部門架構裡的幹部在案場打卡時，App 問「代班／頂班」還是「督勤」；督勤滿 2 小時沒有後續會提醒回公司；結果列在「每日出勤 → 幹部案場打卡」）<select id="rgSs"><option value="1">要問</option><option value="0">不問</option></select></label><label>督勤 2 小時到了，幾分鐘內要有下一筆紀錄<input type="number" id="rgSn" style="width:64px"> 分</label><label>幹部彈性：當天第一筆紀錄起算<input type="number" id="rgSf" style="width:56px"> 小時要有紀錄，最晚從<input id="rgSl" style="width:64px" placeholder="12:00">起算</label><label>沒去案場、在公司的日子也照彈性算<select id="rgSx"><option value="1">要</option><option value="0">不要</option></select>，從<input id="rgSy" style="width:104px" placeholder="2026-12-17">起</label><label>算「公司」不用問的打卡地點（名稱含這些字，用 | 分開）<input id="rgSo" style="width:140px"></label></div>
@@ -2375,7 +2376,7 @@ var ADMIN_HTML = `<!DOCTYPE html>
           <label id="tpNamesL">同仁<input id="tpNames" list="clNames" size="18" placeholder="例：邱偉倫、陳治平（逗號分開）"></label>
           <label id="tpDeptL" style="display:none">部門<select id="tpDept"></select></label>
           <label id="tpSiteL" style="display:none">案場<input id="tpSite" list="tpSites" size="14"><datalist id="tpSites"></datalist></label></div>
-        <div class="row"><label>顯示幾次<input type="number" id="tpTimes" value="3" style="width:56px"></label><label>顯示到<input type="date" id="tpUntil"></label></div>
+        <div class="row"><label title="12/17 起：提醒不會自己消失，本人看完點一下才關；一天只算一次，所以填 3＝連續 3 天各跳一次">顯示幾天（本人點掉才算）<input type="number" id="tpTimes" value="3" style="width:56px"></label><label>顯示到<input type="date" id="tpUntil"></label></div>
         <textarea id="tpLines" rows="4" style="width:100%;margin-top:6px" placeholder="第一行是標題，下面每行一點"></textarea>
         <div class="row" style="margin-top:6px"><button class="primary" id="tpSend">發送提醒</button><span class="muted" id="tpMsg"></span></div>
         <div class="scroll" style="margin-top:6px"><table><thead><tr><th>發送時間</th><th>發給</th><th>內容</th><th>已看到／人數</th><th>顯示到</th><th></th></tr></thead><tbody id="tpBody"></tbody></table></div>
@@ -4201,7 +4202,7 @@ var ADMIN_HTML = `<!DOCTYPE html>
     this.value = '';
   };
   /* 工時規則編輯（陳軒朋 12/08：規則寫在後台，可以修改編輯） */
-  var RGF = [['rgWm', 'warnMin', 1], ['rgWt', 'warnTimes', 1], ['rgRf', 'ruleFrom'], ['rgFl', 'fixLimit', 1], ['rgFf', 'fixFrom'], ['rgFb', 'fixBack'], ['rgFc', 'fixCut'], ['rgPl', 'punchLockSec', 1], ['rgLu', 'leaveUnitH', 1], ['rgDo', 'daysOnly', 1], ['rgGc', 'guardCheck', 1], ['rgNt', 'nightTail', 1], ['rgSp', 'shiftPair', 1], ['rgNl', 'nueipLeave', 1], ['rgNo', 'nueipOpenSkip', 1], ['rgNf', 'nueipOpenFrom'], ['rgAc', 'alcCut', 1], ['rgAl', 'alcLow', 1], ['rgAh', 'alcHigh', 1], ['rgAd', 'alcDayH', 1], ['rgAp', 'alcPropDiv', 1], ['rgPc', 'propCheck', 1], ['rgOc', 'officeCheck', 1], ['rgAq', 'appQuiet'], ['rgAa', 'alAuto', 1], ['rgEd', 'earlyDed', 1], ['rgEdv', 'earlyDiv', 1], ['rgEh', 'earlyHrs', 1], ['rgOg', 'overGuard', 1], ['rgOp', 'overProp', 1], ['rgOo', 'overOffice', 1], ['rgOpu', 'overPunch', 1], ['rgSs', 'supSite', 1], ['rgSn', 'supSiteNext', 1], ['rgSf', 'supFlexH', 1], ['rgSl', 'supFlexLast'], ['rgSx', 'supFlexOffice', 1], ['rgSy', 'supFlexFrom'], ['rgSo', 'supSiteOffice'], ['rgOn', 'officeNos'], ['rgOs', 'officeShow'], ['rgCt', 'cadreTitles'], ['rgNq', 'ntcQuiet'], ['rgKs', 'kpiSkip'], ['rgSt', 'supTitles'], ['rgSd', 'supDepts'], ['rgNr', 'noRules']];
+  var RGF = [['rgWm', 'warnMin', 1], ['rgWt', 'warnTimes', 1], ['rgRf', 'ruleFrom'], ['rgFl', 'fixLimit', 1], ['rgFf', 'fixFrom'], ['rgFb', 'fixBack'], ['rgFc', 'fixCut'], ['rgPl', 'punchLockSec', 1], ['rgLu', 'leaveUnitH', 1], ['rgDo', 'daysOnly', 1], ['rgGc', 'guardCheck', 1], ['rgNt', 'nightTail', 1], ['rgSp', 'shiftPair', 1], ['rgNl', 'nueipLeave', 1], ['rgNo', 'nueipOpenSkip', 1], ['rgNf', 'nueipOpenFrom'], ['rgAc', 'alcCut', 1], ['rgAl', 'alcLow', 1], ['rgAh', 'alcHigh', 1], ['rgAd', 'alcDayH', 1], ['rgAp', 'alcPropDiv', 1], ['rgPc', 'propCheck', 1], ['rgOc', 'officeCheck', 1], ['rgAq', 'appQuiet'], ['rgAa', 'alAuto', 1], ['rgEd', 'earlyDed', 1], ['rgDl', 'dedLaw'], ['rgEdv', 'earlyDiv', 1], ['rgEh', 'earlyHrs', 1], ['rgOg', 'overGuard', 1], ['rgOp', 'overProp', 1], ['rgOo', 'overOffice', 1], ['rgOpu', 'overPunch', 1], ['rgSs', 'supSite', 1], ['rgSn', 'supSiteNext', 1], ['rgSf', 'supFlexH', 1], ['rgSl', 'supFlexLast'], ['rgSx', 'supFlexOffice', 1], ['rgSy', 'supFlexFrom'], ['rgSo', 'supSiteOffice'], ['rgOn', 'officeNos'], ['rgOs', 'officeShow'], ['rgCt', 'cadreTitles'], ['rgNq', 'ntcQuiet'], ['rgKs', 'kpiSkip'], ['rgSt', 'supTitles'], ['rgSd', 'supDepts'], ['rgNr', 'noRules']];
   function rgFill(c) { RGF.forEach(function (f) { $(f[0]).value = c[f[1]] == null ? '' : c[f[1]]; }); }
   function rgLoad() { api('/rules-cfg').then(function (d) { RG_DEF = d.def; rgFill(d.cfg); }).catch(err('rgMsg')); }
   var RG_DEF = null;
@@ -7062,7 +7063,7 @@ async function lawCheck(env, month) {
 __name(lawCheck, "lawCheck");
 var RULE_FROM = "2026-12-07", WARN_MIN = 15, WARN_TIMES = 3, PUNCH_LOCK_SEC = 20;
 /* 其他規則（陳軒朋 12/08「所有規則後台可編輯」）：settings.rules_cfg，後台「出勤月結 → 其他規則（可編輯）」改；每次請求讀一次（60 秒快取） */
-var RULES_DEF = { alAuto: 1, earlyDed: 1, earlyDiv: 30, earlyHrs: 8, appQuiet: "Q103", overGuard: 740, overProp: 555, overOffice: 555, overPunch: 1, supSite: 1, supSiteNext: 30, supFlexH: 5, supFlexLast: "12:00", supFlexOffice: 1, supFlexFrom: "2026-12-17", supSiteOffice: "汐科|公司", kpiSkip: "", ntcQuiet: "Q103", leaveUnitH: 1, daysOnly: 1, nightTail: 0, shiftPair: 0, nueipLeave: 1, nueipOpenSkip: 1, nueipOpenFrom: "2026-12-17", alcCut: 38200, alcLow: 240, alcHigh: 288, alcDayH: 10, alcPropDiv: 0, guardCheck: 1, propCheck: 1, officeCheck: 1, officeNos: "Q052,Q094,Q109,Q103", officeShow: "Q103", cadreTitles: "督導|襄理|協理|處長|副總|總經理|營運長|技術長|管理長|董事長", ruleFrom: "2026-12-07", warnMin: 15, warnTimes: 3, fixLimit: 3, fixFrom: "2026-12-08", fixBack: "2026-12-01", fixCut: "2026-12-15", punchLockSec: 20, supTitles: "副總|經理|協理|襄理|督導|副理|幹部|主任|主管|處長|總經理|營運長|技術長|管理長", supDepts: "幹部|內勤|後勤|總管理處|財務|稽核|行政|人資|董事長", noRules: "ccx=秘書|財秘|行秘\ncct=總幹事|社區經理\nw=機動\nt=夜班|安管\nq=總公司|內勤|協理|幹部|經理|副理|襄理|行政|督導|會計|人資|助理|專員|主任|處長|副總|課長|組長|主管\nx=日班|保全|管理員|特勤|警衛|門禁" };
+var RULES_DEF = { alAuto: 1, earlyDed: 1, earlyDiv: 30, earlyHrs: 8, appQuiet: "Q103", overGuard: 740, overProp: 555, overOffice: 555, overPunch: 1, supSite: 1, supSiteNext: 30, supFlexH: 5, supFlexLast: "12:00", supFlexOffice: 1, supFlexFrom: "2026-12-17", supSiteOffice: "汐科|公司", kpiSkip: "", ntcQuiet: "Q103", leaveUnitH: 1, daysOnly: 1, nightTail: 0, shiftPair: 0, nueipLeave: 1, nueipOpenSkip: 1, dedLaw: "扣款依據：工資是工作的報酬（勞動基準法第 2 條第 3 款），沒有出勤的時間照實際分鐘比例不發給，不另外罰扣（第 22 條第 2 項、第 26 條）；出勤紀錄逐日記到分鐘（第 30 條第 5、6 項）。有疑問可以用問題反映提出。", nueipOpenFrom: "2026-12-17", alcCut: 38200, alcLow: 240, alcHigh: 288, alcDayH: 10, alcPropDiv: 0, guardCheck: 1, propCheck: 1, officeCheck: 1, officeNos: "Q052,Q094,Q109,Q103", officeShow: "Q103", cadreTitles: "督導|襄理|協理|處長|副總|總經理|營運長|技術長|管理長|董事長", ruleFrom: "2026-12-07", warnMin: 15, warnTimes: 3, fixLimit: 3, fixFrom: "2026-12-08", fixBack: "2026-12-01", fixCut: "2026-12-15", punchLockSec: 20, supTitles: "副總|經理|協理|襄理|督導|副理|幹部|主任|主管|處長|總經理|營運長|技術長|管理長", supDepts: "幹部|內勤|後勤|總管理處|財務|稽核|行政|人資|董事長", noRules: "ccx=秘書|財秘|行秘\ncct=總幹事|社區經理\nw=機動\nt=夜班|安管\nq=總公司|內勤|協理|幹部|經理|副理|襄理|行政|督導|會計|人資|助理|專員|主任|處長|副總|課長|組長|主管\nx=日班|保全|管理員|特勤|警衛|門禁" };
 var rulesCache = { ms: 0, v: null };
 async function loadRules(DB, force) {
   if (!force && rulesCache.v && Date.now() - rulesCache.ms < 6e4) return rulesCache.v;
@@ -8339,7 +8340,7 @@ async function dutySummary(env, emp, month, days, app, pairOv) {
   /* 人易已通過的加班單也認列核准加班（陳軒朋 12/12，同上 rules_cfg.nueipLeave）：只用來判斷那天是不是核准加班，不自動算錢 */
   if (NH.ot) try { for (const x of (await DB.prepare("SELECT date FROM nueip_ot WHERE UPPER(emp_no) = UPPER(?) AND gone = 0 AND kind = 'overtime' AND sign_status IN ('0', '2') AND date BETWEEN ? AND ?").bind(emp.emp_no, from, end).all()).results) (D.role === "guard" || D.role === "prop" ? otAll : otD).add(x.date); } catch (e) {}
   const offC = new Map(); /* 幹部平日有紀錄的日子：當天每一筆紀錄的時間，後面檢查彈性 5 小時用 */
-  const out = { cat: D.label, role: D.role, hours: D.hours, tol: tolM, rule: D.role === "office" ? "" : D.role === "sup" ? "幹部：不看上下班時數，平日有任何紀錄（打卡、簽到、報班）就算有上班；沒請假又整天沒紀錄才算曠職" : D.label + "：每班 " + D.hours + " 小時，容許 " + tolM + " 分鐘" + (fw ? "，一週上 " + (R.prop.weekDays || 5) + " 天、休哪天不限" : wk ? "，週一到週五" : "，有出勤才算天數"), need: wk ? 0 : null, worked: 0, ok: 0, leave: 0, absent: 0, early: 0, earlyMin: 0, noout: 0, flags: {}, from: start };
+  const out = { cat: D.label, role: D.role, hours: D.hours, tol: tolM, rule: D.role === "office" ? "" : D.role === "sup" ? "幹部：不看上下班時數，平日有任何紀錄（打卡、簽到、報班）就算有上班；沒請假又整天沒紀錄才算曠職" : D.label + "：每班 " + D.hours + " 小時，容許 " + tolM + " 分鐘" + (fw ? "，一週上 " + (R.prop.weekDays || 5) + " 天、休哪天不限" : wk ? "，週一到週五" : "，有出勤才算天數"), need: wk ? 0 : null, worked: 0, ok: 0, leave: 0, absent: 0, early: 0, earlyMin: 0, noout: 0, flags: {}, from: start }; if (RC.dedLaw && Number(RC.earlyDed ?? 1) === 1) out.dedLaw = String(RC.dedLaw);
   /* 超時上限（見下面每天的檢查）：保全 overGuard、物業 overProp、內勤（officeNos 名單內，汐科打卡）overOffice；幹部、其他沒有上限；App（app=true）不算、不顯示 */
   const ovRole = D.role === "guard" ? "guard" : D.role === "prop" ? "prop" : D0 && D0.role === "office" && inOff ? "office" : "";
   const ovLim = app || !ovRole ? 0 : Math.max(0, +(ovRole === "guard" ? RC.overGuard : ovRole === "prop" ? RC.overProp : RC.overOffice) || 0) + (ovRole && D.hrsOv && D.baseHours ? Math.round((D.hours - D.baseHours) * 60) : 0), ovLbl = ovRole === "guard" ? "保全" : ovRole === "prop" ? "物業" : "內勤", ovF = new Map();
@@ -10554,8 +10555,10 @@ async function alAutoSettle(env, e, mo, RC) {
 }
 __name(alAutoSettle, "alAutoSettle");
 async function empTips(DB, empId) {
+  /* 顯示次數改成「天數」（陳軒朋 12/17「至少連續三天」）：本人點掉才算看過，一天只算一次（seen_d），同一天點過就不再跳，隔天再跳，到次數滿為止 */
+  if (!empTips.col) { try { await DB.prepare("ALTER TABLE emp_tips ADD COLUMN seen_d TEXT").run(); } catch (e) {} empTips.col = 1; }
   try {
-    const rows = (await DB.prepare("SELECT id, lines FROM emp_tips WHERE emp_id = ? AND shown < times AND (until IS NULL OR until >= ?) ORDER BY id").bind(empId, twDate(Date.now())).all()).results.map((r) => ({ id: r.id, lines: JSON.parse(r.lines) }));
+    const rows = (await DB.prepare("SELECT id, lines FROM emp_tips WHERE emp_id = ? AND shown < times AND (until IS NULL OR until >= ?) AND (seen_d IS NULL OR seen_d < ?) ORDER BY id").bind(empId, twDate(Date.now()), twDate(Date.now())).all()).results.map((r) => ({ id: r.id, lines: JSON.parse(r.lines) }));
     if (!rows.some((r) => r.lines.includes(AL_CASH_MARK))) return rows;
     const done = await DB.prepare("SELECT 1 AS x FROM al_cash_k WHERE emp_id = ? AND kind = '特休'").bind(empId).first().catch(() => null);
     return rows.filter((r) => !(done && r.lines.includes(AL_CASH_MARK))).map((r) => r.lines.includes(AL_CASH_MARK) ? { id: r.id, lines: r.lines.filter((x) => x !== AL_CASH_MARK), form: "alcash" } : r);
@@ -13425,7 +13428,7 @@ var worker_default = {
       }
       if (p === "/api/tip-seen" && M === "POST") {
         const emp = await currentEmployee(req, env), b = await body(req);
-        if (emp && b) await env.DB.prepare("UPDATE emp_tips SET shown = shown + 1 WHERE id = ? AND emp_id = ? AND lines NOT LIKE ?").bind(Number(b.id) || 0, emp.id, "%" + AL_CASH_MARK + "%").run().catch(() => {});
+        if (emp && b) await env.DB.prepare("UPDATE emp_tips SET shown = shown + 1, seen_d = ? WHERE id = ? AND emp_id = ? AND lines NOT LIKE ? AND (seen_d IS NULL OR seen_d < ?)").bind(twDate(Date.now()), Number(b.id) || 0, emp.id, "%" + AL_CASH_MARK + "%", twDate(Date.now())).run().catch(() => {});
         return json({ ok: true });
       }
       if (p === "/api/al-cash" && M === "GET") {
