@@ -7678,6 +7678,24 @@ async function apiRequest(req, env) {
           return json({ error: "這天 " + twClock(po.ms) + " 已經打過下班卡，打了就不能改，不能用補卡改" }, 409);
       }
     }
+    /* 補卡下班最晚只能填到上班＋上限（陳軒朋 12/16「要擋」，起因：超時打卡按「取消」後改用補卡填實際時間，例 謝政儒 #545、黃勝宏 #528）：
+       找這筆下班前 20 小時內的上班（上班卡，或已核准／待核准的補上班卡），中間沒有別的下班；做超過上限（保全 12 小時 20 分、物業／內勤 9 小時 15 分、人員規則每班時數）又沒有核准的加班 → 不收。
+       上限、加班判斷和超時下班卡共用 overCapOf；rules_cfg.overPunch＝0 一起關掉 */
+    if (b.io === "out") {
+      const oMs = twMs(b.date, b.time), lo = oMs - 20 * 36e5;
+      let inMs = ((await DB.prepare("SELECT ms FROM pings WHERE emp_id = ? AND kind = 'in' AND ms > ? AND ms < ? ORDER BY ms DESC LIMIT 1").bind(emp.id, lo, oMs).first()) || {}).ms || 0;
+      for (const r of (await DB.prepare("SELECT date, time FROM requests WHERE emp_id = ? AND kind = 'punch' AND io = 'in' AND status IN ('approved','pending') AND date BETWEEN ? AND ?").bind(emp.id, addDays(b.date, -1), b.date).all()).results) {
+        const hm = String(r.time || "").slice(0, 5);
+        if (!TIME_RE.test(hm)) continue;
+        const m = twMs(r.date, hm);
+        if (m > lo && m < oMs && m > inMs) inMs = m;
+      }
+      if (inMs && !await DB.prepare("SELECT 1 FROM pings WHERE emp_id = ? AND kind = 'out' AND ms > ? AND ms < ? LIMIT 1").bind(emp.id, inMs, oMs).first()) {
+        const oc = await overCapOf(env, emp, inMs, oMs);
+        if (oc && oc.capAt)
+          return json({ error: "已經超過工時：" + oc.inAt + " 上班，補到 " + b.time + " 是 " + hmTxt(oc.wm) + "（上限 " + oc.capH + "）。並未申請加班，因此補卡下班最晚只能填到 " + oc.capAt + "。真的有加班，請先申請加班、等主管核准後再補卡。", overCap: true, capAt: oc.capAt }, 400);
+      }
+    }
     const dup = await DB.prepare(`SELECT id FROM requests WHERE emp_id = ? AND kind = 'punch' AND date = ? AND io = ? AND status IN ('pending','approved')`).bind(emp.id, b.date, b.io).first();
     if (dup)
       return json({ error: "\u9019\u5929\u7684" + (b.io === "in" ? "\u4E0A\u73ED" : "\u4E0B\u73ED") + "\u5DF2\u7D93\u7533\u8ACB\u904E\u4E86" }, 409);

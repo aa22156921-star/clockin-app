@@ -1,0 +1,25 @@
+// 補卡下班最晚只能填到上班＋上限（陳軒朋 12/16「要擋」）：沒有核准加班，補卡填超過上限的下班時間 → 擋；上限以內照收；有核准加班照收
+import { execSync } from 'node:child_process'; import { writeFileSync } from 'node:fs'; import crypto from 'node:crypto';
+const B = 'http://127.0.0.1:8799', sha = (s) => crypto.createHash('sha256').update(s).digest('hex'), tg = sha('fo-79'), tp = sha('fo-78'), to = sha('fo-77');
+const now = Date.now(), day = (ms) => new Date(ms + 8 * 3600e3).toISOString().slice(0, 10), clk = (ms) => new Date(ms + 8 * 3600e3).toISOString().slice(11, 16);
+const gIn = now - 14 * 36e5, pIn = now - 10 * 36e5, oIn = now - 14 * 36e5;
+writeFileSync('.wrangler/fo.sql', `DELETE FROM employees WHERE id IN (77,78,79); DELETE FROM devices WHERE emp_id IN (77,78,79); DELETE FROM pings WHERE emp_id IN (77,78,79); DELETE FROM requests WHERE emp_id IN (77,78,79);
+INSERT INTO employees (id,name,emp_no,active,reg_code,created_at) VALUES (79,'補卡保全','X979',1,'r','x'),(78,'補卡物業','CCX978',1,'r','x'),(77,'補卡有加班','X977',1,'r','x');
+DELETE FROM profiles WHERE emp_id IN (77,78,79); INSERT INTO profiles (emp_id,updated_ms) VALUES (77,1),(78,1),(79,1);
+INSERT INTO devices (emp_id,device_hash,ua,bound_at) VALUES (79,'${sha(tg)}','t','x'),(78,'${sha(tp)}','t','x'),(77,'${sha(to)}','t','x');
+INSERT INTO pings (emp_id,ms,kind,lat,lng,acc) VALUES (79,${gIn},'in',25.6,121.6,10),(77,${oIn},'in',25.6,121.6,10);
+INSERT INTO requests (emp_id,kind,date,time,time_to,reason,created_ms,status) VALUES (77,'ot','${day(oIn)}','${clk(oIn)}','23:59','加班',1,'approved');`);
+execSync('npx wrangler@3 d1 execute testdb --local --file=.wrangler/fo.sql', { stdio: 'ignore' });
+const t = []; const c = (n, cond, g) => t.push([cond ? 'PASS' : 'FAIL', n, JSON.stringify(g).slice(0, 260)]);
+const req = async (tok, ms, io = 'out') => { const r = await fetch(B + '/api/request', { method: 'POST', headers: { 'X-Device': tok, 'Content-Type': 'application/json' }, body: JSON.stringify({ kind: 'punch', reason: '忘記打卡', date: day(ms), io, time: clk(ms) }) }); return [r.status, await r.json()]; };
+let r = await req(tg, now - 30 * 6e4);
+c('保全補下班到 13 小時 30 分、沒加班 → 擋，最晚＝上班＋12 小時 20 分', r[0] === 400 && r[1].overCap && r[1].capAt === clk(gIn + 740 * 6e4) && /並未申請加班/.test(r[1].error), r);
+r = await req(tg, gIn + 12 * 36e5);
+c('保全補下班到 12 小時 → 可以', r[0] === 200, r);
+r = await req(tp, pIn, 'in');
+c('物業先補上班卡', r[0] === 200, r);
+r = await req(tp, now - 5 * 6e4);
+c('物業（補的上班卡）補下班到 9 小時 55 分 → 擋，最晚＝上班＋9 小時 15 分', r[0] === 400 && r[1].capAt === clk(pIn + 555 * 6e4), r);
+r = await req(to, now - 30 * 6e4);
+c('有核准加班 → 照收', r[0] === 200, r);
+for (const x of t) console.log(x.join(' | '));

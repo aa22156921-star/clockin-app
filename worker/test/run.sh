@@ -21,3 +21,4 @@ start; node alauto.mjs | grep -E "^FAIL|^PASS|^SKIP"; stop
 start; node punchdel.mjs | grep -E "^FAIL|^PASS|^SKIP"; stop
 start; node checkin.mjs | grep -E "^FAIL|^PASS|^SKIP"; stop
 start; node overcap.mjs | grep -E "^FAIL|^PASS|^SKIP"; stop
+start; node fix-overcap.mjs | grep -E "^FAIL|^PASS|^SKIP"; stop
