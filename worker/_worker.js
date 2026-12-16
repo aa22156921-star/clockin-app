@@ -8398,7 +8398,7 @@ async function dutySummary(env, emp, month, days, app, pairOv) {
   /* 幹部案場打卡（副總 12/16；陳軒朋「要進入試算，不一定要扣，但會有」）：督勤後沒有後續的時段算無出勤紀錄，分鐘併進早退、照早退扣（陳軒朋 12/16 晚「早退、沒有記錄都要扣」）；代班不成立但有後續、報班定點不符只標出來 */
   if (Number(RC.supSite ?? 1) === 1 && cadreOf(R, emp)) { try { out.supChk = 0;
     for (const r of await supSiteEval(env, from > start ? from : start, end, Date.now(), emp.id)) if (r.status === "chk") { out.supChk++; if (r.gapMin > 0 && r.final) { out.early++; out.earlyMin += r.gapMin; } const t = "案場打卡 " + r.site + " " + r.in + "：" + r.text; out.flags[r.date] = out.flags[r.date] ? out.flags[r.date] + "；" + t : t; }
-    out.supRule = "幹部在案場打卡：代班／頂班要同一個案場有上班卡和下班卡、做滿一個班；督勤一個案場算 2 小時，到了之後半小時內要報班、到下一個地點打卡，或回公司。沒有紀錄的時段算無出勤紀錄，跟早退一樣照分鐘扣（平日 9 點到 18 點、不含午休）。"; } catch (e) {} }
+    out.supRule = "幹部在案場打卡：代班／頂班要同一個案場有上班卡和下班卡、做滿一個班；督勤一個案場算 2 小時，到了之後半小時內要報班、到下一個地點打卡，或回公司。沒有紀錄的時段算無出勤紀錄，跟早退一樣照分鐘扣（平日，緩衝跟內勤一樣，只算 10 點到 17 點、不含午休）。"; } catch (e) {} }
   if (fw) { const WD = +(R.prop.weekDays || 5), WR = R.prop.weekRest == null ? 7 - WD : +R.prop.weekRest;
     for (const [k, c] of wkC) { const req = Math.max(0, Math.min(WD, c.ev - WR) - c.hol), miss = req - c.cr; if (miss > 0) { out.absent += miss; out.flags[c.last] = (out.flags[c.last] ? out.flags[c.last] + "；" : "") + k.slice(5).replace("-", "/") + " 那週上班 " + c.cr + " 天，應 " + req + " 天，少 " + miss + " 天（曠職）"; } } }
   { const big = +last.slice(8) === 31, lim = D.role === "guard" ? (+(R.guard && R.guard.fullDays) || 24) : D.role === "prop" ? (big ? (+(R.prop && R.prop.monthDaysBig) || 23) : (+(R.prop && R.prop.monthDays) || 22)) : 0;
@@ -10714,9 +10714,11 @@ async function supSiteEval(env, from, to, nowMs, onlyId) {
           if (f && f.ms <= dl) row.text = why + "督勤（算 2 小時），後續：" + fTxt;
           else if (!f && now < dl) { row.status = "run"; row.text = why + "督勤中（" + twClock(lim) + " 算完，" + twClock(dl) + " 前要有下一筆紀錄）"; }
           else { row.status = "chk"; row.kind = f ? "late" : "nofollow"; row.emp_id = e.id; row.inMs = p.ms;
-            const gEnd = Math.min(f ? f.ms : dayEnd, dayEnd), g0 = Math.max(lim, twMs(d, "09:00")), ov = (x, y) => Math.max(0, Math.min(gEnd, y) - Math.max(g0, x)), wd = new Date(twMs(d, "12:00") + 8 * 36e5).getUTCDay();
-            row.gapMin = wd === 0 || wd === 6 ? 0 : Math.round((ov(g0, gEnd) - ov(twMs(d, "12:00"), twMs(d, "13:00"))) / 6e4); row.final = !!f || now >= dayEnd;
-            row.text = why + "督勤算到 " + twClock(lim) + "，" + (f ? "下一筆紀錄 " + fTxt + " 超過 " + nextMin + " 分鐘" : "之後沒有報班、打卡或回公司的紀錄") + (row.gapMin > 0 ? "：" + twClock(g0) + "～" + twClock(gEnd) + " 無出勤紀錄 " + row.gapMin + " 分" + (row.final ? "" : "（今天還沒結束）") : ""); }
+            /* 緩衝跟內勤一樣（陳軒朋 12/17「緩衝當然也有」「跟內勤一樣」「10-17」）：9～18 前後各扣內勤緩衝的一半（duty_rules.office.tol 120＝±60 → 只算 10:00～17:00）；整段都沒紀錄算一整天 480 分 */
+            const half = Math.max(0, Math.min(240, (+R.office.tol || 0) / 2)) * 6e4, wS = twMs(d, "09:00") + half, wE = dayEnd - half, lun = (x, y) => Math.max(0, Math.min(y, twMs(d, "13:00")) - Math.max(x, twMs(d, "12:00")));
+            const gEnd = Math.min(f ? f.ms : wE, wE), g0 = Math.max(lim, wS), wd = new Date(twMs(d, "12:00") + 8 * 36e5).getUTCDay(), fullMin = Math.round((wE - wS - lun(wS, wE)) / 6e4);
+            row.gapMin = wd === 0 || wd === 6 || gEnd <= g0 ? 0 : Math.round((gEnd - g0 - lun(g0, gEnd)) / 6e4); if (row.gapMin >= fullMin && fullMin > 0) row.gapMin = 480; row.final = !!f || now >= wE;
+            row.text = why + "督勤算到 " + twClock(lim) + "，" + (f ? "下一筆紀錄 " + fTxt + " 超過 " + nextMin + " 分鐘" : "之後沒有報班、打卡或回公司的紀錄") + (row.gapMin > 0 ? "：" + twClock(g0) + "～" + twClock(gEnd) + " 無出勤紀錄 " + row.gapMin + " 分" + (row.gapMin === 480 ? "（整天）" : "") + (row.final ? "" : "（今天還沒結束）") : ""); }
           if (why && row.status === "ok") row.status = "chk";
         }
         out.push(row);

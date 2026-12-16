@@ -36,11 +36,11 @@ c('今天剛選代班：進行中', ra && ra.status === 'run' && /保全班 12 �
 c('幹部名單照部門架構', (T.cadres || []).length === 4 && !(T.cadres || []).some((x) => /一般保全/.test(x)), T.cadres);
 const Y = await adm('from=' + yd + '&to=' + yd), yr = (n) => (Y.rows || []).find((r) => r.name === n);
 c('昨天：同案場 8 小時 32 分（沒選）→ 推定代班成立（緩衝內）', yr('乙幹部') && yr('乙幹部').status === 'ok' && /推定代班/.test(yr('乙幹部').text), yr('乙幹部'));
-c('昨天：只有上班卡、沒有後續 → 待確認，10:00 以後無紀錄', yr('丙幹部') && yr('丙幹部').status === 'chk' && /10:00～18:00 無出勤紀錄 420 分/.test(yr('丙幹部').text) && yr('丙幹部').gapMin === 420, yr('丙幹部'));
-c('昨天：下一筆 18:00 才出現（超過 30 分）→ 11:00～18:00 無出勤紀錄 360 分', yr('丁幹部') && yr('丁幹部').status === 'chk' && yr('丁幹部').gapMin === 360 && /超過 30 分鐘：11:00～18:00 無出勤紀錄 360 分/.test(yr('丁幹部').text), yr('丁幹部'));
+c('昨天：只有上班卡、沒有後續 → 待確認，10:00 以後無紀錄', yr('丙幹部') && yr('丙幹部').status === 'chk' && /10:00～17:00 無出勤紀錄 480 分（整天）/.test(yr('丙幹部').text) && yr('丙幹部').gapMin === 480, yr('丙幹部'));
+c('昨天：下一筆 18:00 才出現（超過 30 分）→ 只算到 17:00（內勤緩衝），11:00～17:00 共 300 分', yr('丁幹部') && yr('丁幹部').status === 'chk' && yr('丁幹部').gapMin === 300 && /超過 30 分鐘：11:00～17:00 無出勤紀錄 300 分/.test(yr('丁幹部').text), yr('丁幹部'));
 c('昨天：2 小時到了 20 分鐘內報班 → 有後續', yr('甲幹部') && yr('甲幹部').status === 'ok' && /後續：11:20 報班/.test(yr('甲幹部').text), yr('甲幹部'));
 const my = JSON.stringify(await (await fetch(B + '/api/my-attendance', { headers: { 'X-Device': tk.c } })).json());
-c('本人出勤紀錄／試算：無出勤紀錄 420 分併進早退分鐘', /無出勤紀錄 420 分/.test(my) && /"supChk":1/.test(my) && /"earlyMin":420/.test(my), my.slice(my.indexOf('supChk') - 40, my.indexOf('supChk') + 60));
+c('本人出勤紀錄／試算：整天無出勤紀錄 480 分併進早退分鐘', /無出勤紀錄 480 分/.test(my) && /"supChk":1/.test(my) && /"earlyMin":480/.test(my), my.slice(my.indexOf('supChk') - 40, my.indexOf('supChk') + 60));
 const my2 = JSON.stringify(await (await fetch(B + '/api/my-attendance', { headers: { 'X-Device': tk.g } })).json());
 c('一般同仁沒有這個標記', !/supChk|supRule/.test(my2), '');
 const N = await adm('from=' + day(y0 - 24 * H) + '&to=' + day(y0 - 24 * H)), nr = (N.rows || []).filter((r) => r.name === '乙幹部');
