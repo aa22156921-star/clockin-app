@@ -36,8 +36,12 @@ c('今天剛選代班：進行中', ra && ra.status === 'run' && /保全班 12 �
 c('幹部名單照部門架構', (T.cadres || []).length === 4 && !(T.cadres || []).some((x) => /一般保全/.test(x)), T.cadres);
 const Y = await adm('from=' + yd + '&to=' + yd), yr = (n) => (Y.rows || []).find((r) => r.name === n);
 c('昨天：同案場 8 小時 32 分（沒選）→ 推定代班成立（緩衝內）', yr('乙幹部') && yr('乙幹部').status === 'ok' && /推定代班/.test(yr('乙幹部').text), yr('乙幹部'));
-c('昨天：只有上班卡、沒有後續 → 待確認，10:00 以後無紀錄', yr('丙幹部') && yr('丙幹部').status === 'chk' && /10:00～18:00 視為無出勤紀錄/.test(yr('丙幹部').text), yr('丙幹部'));
+c('昨天：只有上班卡、沒有後續 → 待確認，10:00 以後無紀錄', yr('丙幹部') && yr('丙幹部').status === 'chk' && /10:00～18:00 無出勤紀錄 420 分/.test(yr('丙幹部').text) && yr('丙幹部').gapMin === 420, yr('丙幹部'));
 c('昨天：下班卡在別的案場 → 督勤，有後續', yr('丁幹部') && yr('丁幹部').status === 'ok' && /督勤（算 2 小時），後續：18:00 另一案場/.test(yr('丁幹部').text), yr('丁幹部'));
 c('昨天：督勤後有報班 → 有後續', yr('甲幹部') && yr('甲幹部').status === 'ok' && /後續：12:00 報班/.test(yr('甲幹部').text), yr('甲幹部'));
+const my = JSON.stringify(await (await fetch(B + '/api/my-attendance', { headers: { 'X-Device': tk.c } })).json());
+c('本人出勤紀錄／試算：無出勤紀錄 420 分併進早退分鐘', /無出勤紀錄 420 分/.test(my) && /"supChk":1/.test(my) && /"earlyMin":420/.test(my), my.slice(my.indexOf('supChk') - 40, my.indexOf('supChk') + 60));
+const my2 = JSON.stringify(await (await fetch(B + '/api/my-attendance', { headers: { 'X-Device': tk.g } })).json());
+c('一般同仁沒有這個標記', !/supChk|supRule/.test(my2), '');
 for (const r of t) console.log(r.join(' '));
 console.log(t.every((r) => r[0] === 'PASS') ? 'PASS ' + t.length + '/' + t.length : 'FAIL');

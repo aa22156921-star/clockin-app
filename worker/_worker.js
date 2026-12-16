@@ -1030,6 +1030,7 @@ if (/\\bLine\\//i.test(navigator.userAgent) && location.search.indexOf('openExte
       line('已出勤 ' + (u.worked || 0) + ' 日' + (u.mStd ? '（本月已過 ' + u.mDay + '／' + u.mStd + ' 天）' : '') + '｜缺曠 ' + (u.absent || 0) + '｜遲到 不計｜早退 ' + (u.early || 0) + (u.noout ? '｜缺下班卡 ' + u.noout : ''), 'font-size:15px;font-weight:700');
       /* 不展示照分鐘扣多少，只看有沒有早退／遲到，順帶說明本身規則（陳軒朋 12/10） */
       if (u.extra) line('超過' + (u.std || '標準') + ' 共 ' + u.extra + ' 天：' + (u.otOk ? '核准加班 ' + u.otOk + ' 天' + (u.multi ? '；' : '') : '') + (u.multi ? u.multi + ' 天沒有申請加班，視為多打卡（不算加班）' : ''), 'font-size:14px');
+      if (u.supRule) line(u.supRule, 'font-size:14px;opacity:.8');
       if (u.rule) line('你的規則：' + u.rule + (u.flagOnly ? (u.pay && u.pay.earlyTxt ? '。早退照分鐘扣（只算少於最低時數的分鐘）' : '。不符合只標出來，不扣錢') : ''), 'font-size:14px;opacity:.8');
       var miss = u.absent || 0;
       if (miss || u.noout || u.early) {
@@ -8260,7 +8261,7 @@ async function dutySummary(env, emp, month, days, app, pairOv) {
   const from = month + "-01", last = addDays(addDays(from, 32).slice(0, 8) + "01", -1), end = last < today ? last : today;
   if (end < from) return null;
   /* 幹部（陳軒朋 12/09）：不看上下班時數，只看平日有沒有任何紀錄（打卡、簽到、報班含 LINE、人易）；沒請假又整天沒紀錄才算曠職，按天數比例扣本薪。高層不列計 */
-  const supR = (D && D.role === "office") || !D ? await supReason(DB, emp) : null;
+  const supR = (D && D.role === "office") || !D ? await supReason(DB, emp) || (cadreOf(R, emp) ? "部門架構內的幹部" : null) : null;
   if (supR) {
     const pt = await DB.prepare("SELECT title FROM profiles WHERE emp_id = ?").bind(emp.id).first().catch(() => null), st = emp.nueip_uid ? await DB.prepare("SELECT title FROM staff WHERE uid = ?").bind(emp.nueip_uid).first().catch(() => null) : null;
     if (!/董事長|總經理|營運長|副總|技術長|管理長/.test(((pt && pt.title) || "") + " " + ((st && st.title) || ""))) D = { role: "sup", label: "幹部", hours: (R.prop && R.prop.dayWork) || 8, tol: 0 };
@@ -8394,6 +8395,10 @@ async function dutySummary(env, emp, month, days, app, pairOv) {
     else out.ok++;
   }
   for (const [d, t] of ovF) out.flags[d] = out.flags[d] ? out.flags[d] + "；" + t : t;
+  /* 幹部案場打卡（副總 12/16；陳軒朋「要進入試算，不一定要扣，但會有」）：督勤後沒有後續的時段算無出勤紀錄，分鐘併進早退、照早退扣（陳軒朋 12/16 晚「早退、沒有記錄都要扣」）；代班不成立但有後續、報班定點不符只標出來 */
+  if (Number(RC.supSite ?? 1) === 1 && cadreOf(R, emp)) { try { out.supChk = 0;
+    for (const r of await supSiteEval(env, from > start ? from : start, end, Date.now(), emp.id)) if (r.status === "chk") { out.supChk++; if (r.gapMin > 0 && r.final) { out.early++; out.earlyMin += r.gapMin; } const t = "案場打卡 " + r.site + " " + r.in + "：" + r.text; out.flags[r.date] = out.flags[r.date] ? out.flags[r.date] + "；" + t : t; }
+    out.supRule = "幹部在案場打卡：代班／頂班要同一個案場有上班卡和下班卡、做滿一個班；督勤一個案場算 2 小時，之後要報班、到下一個地點打卡，或回公司。沒有後續的時段算無出勤紀錄，跟早退一樣照分鐘扣（平日 9 點到 18 點、不含午休）。"; } catch (e) {} }
   if (fw) { const WD = +(R.prop.weekDays || 5), WR = R.prop.weekRest == null ? 7 - WD : +R.prop.weekRest;
     for (const [k, c] of wkC) { const req = Math.max(0, Math.min(WD, c.ev - WR) - c.hol), miss = req - c.cr; if (miss > 0) { out.absent += miss; out.flags[c.last] = (out.flags[c.last] ? out.flags[c.last] + "；" : "") + k.slice(5).replace("-", "/") + " 那週上班 " + c.cr + " 天，應 " + req + " 天，少 " + miss + " 天（曠職）"; } } }
   { const big = +last.slice(8) === 31, lim = D.role === "guard" ? (+(R.guard && R.guard.fullDays) || 24) : D.role === "prop" ? (big ? (+(R.prop && R.prop.monthDaysBig) || 23) : (+(R.prop && R.prop.monthDays) || 22)) : 0;
@@ -10667,10 +10672,10 @@ async function apiSupVisit(req, env) {
   return json({ ok: true });
 }
 __name(apiSupVisit, "apiSupVisit");
-async function supSiteEval(env, from, to, nowMs) {
+async function supSiteEval(env, from, to, nowMs, onlyId) {
   const DB = env.DB, now = nowMs || Date.now(); await DB.prepare(SUP_VISIT_SQL).run();
   const RC = await loadRules(DB), R = await dutyRules(DB), offRe = supOfficeRe(RC);
-  const emps = (await DB.prepare("SELECT id, name, emp_no FROM employees WHERE active = 1").all()).results.filter((e) => cadreOf(R, e));
+  const emps = (await DB.prepare("SELECT id, name, emp_no FROM employees WHERE active = 1").all()).results.filter((e) => cadreOf(R, e) && (!onlyId || e.id === onlyId));
   if (!emps.length) return [];
   const sites = (await DB.prepare("SELECT id, name, lat, lng, radius FROM sites").all()).results;
   const q = emps.map(() => "?").join(","), ids = emps.map((e) => e.id), a = twMs(from, "00:00"), z = twMs(to, "00:00") + 40 * 36e5;
@@ -10690,7 +10695,7 @@ async function supSiteEval(env, from, to, nowMs) {
       for (const p of P) {
         if (p.kind !== "in" || p.ms < d0 || p.ms >= d1 || !p.site || offRe.test(p.site)) continue;
         const S = p.site, o = P.find((x) => x.kind === "out" && x.ms > p.ms && x.ms <= p.ms + 16 * 36e5) || null;
-        const dc = DC.filter((x) => x.site === S && x.type && x.ms >= p.ms - 6e5 && x.ms <= p.ms + 16 * 36e5).pop() || null;
+        const dc = DC.filter((x) => x.site === S && x.type && x.ms >= p.ms - 6e5 && x.ms <= p.ms + 16 * 36e5 && !P.some((y) => y.kind === "in" && y.site === S && y.ms > p.ms && y.ms <= x.ms + 6e5)).pop() || null; /* 類別算在它前面最近的那張上班卡 */
         const dur = o ? Math.round((o.ms - p.ms) / 6e4) : null, same = !!o && o.site === S;
         const row = { date: d, name: e.name, no: e.emp_no || "", site: S, in: twClock(p.ms), out: o ? twClock(o.ms) + (same ? "" : "（" + (o.site || "不在案場") + "）") : "", decl: dc ? (dc.type === "cover" ? "代班／頂班 " + (dc.hours === 12 ? "保全班 12 小時" : "物業班 9 小時") : "督勤") : "（沒選）", note: dc && dc.note || "", status: "ok", text: "" };
         let patrol = !dc || dc.type === "patrol", why = "";
@@ -10706,7 +10711,11 @@ async function supSiteEval(env, from, to, nowMs) {
           const f = fp && fr ? (fp.ms < fr.ms ? fp : fr) : fp || fr;
           if (f) row.text = why + "督勤（算 2 小時），後續：" + twClock(f.ms) + " " + (f === fr ? "報班" + (fr.place ? "（" + fr.place + "）" : "") : (f.site || "不在案場") + (f.kind === "check" ? " 簽到" : " 打卡"));
           else if (now < lim) { row.status = "run"; row.text = why + "督勤中（2 小時內）"; }
-          else { row.status = "chk"; row.kind = "nofollow"; row.emp_id = e.id; row.inMs = p.ms; row.text = why + "督勤算到 " + twClock(lim) + "，之後沒有報班、打卡或回公司的紀錄" + (lim < dayEnd ? "：" + twClock(lim) + "～18:00 視為無出勤紀錄（待確認）" : "（待確認）"); }
+          else { row.status = "chk"; row.kind = "nofollow"; row.emp_id = e.id; row.inMs = p.ms;
+            /* 無出勤紀錄的分鐘：督勤 2 小時之後到 18:00（只算 9～18、扣掉 12～13 午休）；平日、當天過了 18:00 才算定案（陳軒朋 12/16「沒有記錄都要扣」） */
+            const g0 = Math.max(lim, twMs(d, "09:00")), ov = (x, y) => Math.max(0, Math.min(dayEnd, y) - Math.max(g0, x)), wd = new Date(twMs(d, "12:00") + 8 * 36e5).getUTCDay();
+            row.gapMin = wd === 0 || wd === 6 ? 0 : Math.round((ov(g0, dayEnd) - ov(twMs(d, "12:00"), twMs(d, "13:00"))) / 6e4); row.final = now >= dayEnd;
+            row.text = why + "督勤算到 " + twClock(lim) + "，之後沒有報班、打卡或回公司的紀錄" + (row.gapMin > 0 ? "：" + twClock(g0) + "～18:00 無出勤紀錄 " + row.gapMin + " 分" + (row.final ? "" : "（今天還沒結束）") : ""); }
           if (why && row.status === "ok") row.status = "chk";
         }
         out.push(row);
