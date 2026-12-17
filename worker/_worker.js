@@ -10148,8 +10148,17 @@ async function apiPing(req, env) {
     }
   }
   if (b.kind === "in") {
-    const lk = await env.DB.prepare("SELECT ms, kind FROM pings WHERE emp_id = ? AND kind IN ('in', 'out') AND ms >= ? ORDER BY ms DESC LIMIT 1").bind(emp.id, twMs(twDate(now), "00:00")).first();
-    if (lk && lk.kind === "in")
+    const lk = await env.DB.prepare("SELECT ms, kind, lat, lng FROM pings WHERE emp_id = ? AND kind IN ('in', 'out') AND ms >= ? ORDER BY ms DESC LIMIT 1").bind(emp.id, twMs(twDate(now), "00:00")).first();
+    /* 幹部換地點（陳軒朋 12/17「他們十點來了」「無法覆蓋」）：部門架構裡的幹部，前一張上班卡在別的地方（例：早上案場督勤沒打下班就回公司），可以在新地點再打上班；前一段照督勤規則（沒有在原案場打下班卡＝那段不算），原始卡都留著 */
+    let cadreMove = false;
+    if (lk && lk.kind === "in" && ok && isNum(lk.lat)) {
+      const RC0 = await loadRules(env.DB);
+      if (Number(RC0.supSite ?? 1) === 1 && cadreOf(await dutyRules(env.DB), emp)) {
+        const ss0 = await activeSites(env), a0 = matchSite(ss0, lk.lat, lk.lng).at, b0 = matchSite(ss0, b.lat, b.lng).at;
+        cadreMove = !!b0 && (!a0 || a0.name !== b0.name);
+      }
+    }
+    if (lk && lk.kind === "in" && !cadreMove)
       return json({ ok: false, dupIn: true, now, error: "\u4ECA\u5929 " + twClock(lk.ms) + " \u5DF2\u7D93\u6253\u904E\u4E0A\u73ED\uFF0C\u9019\u6B21\u4E0D\u8A18\u9304\u3002\u8981\u5148\u6253\u4E0B\u73ED\uFF0C\u624D\u80FD\u518D\u6253\u4E0A\u73ED\u3002" });
   }
   /* 打了就不能改卡（陳軒朋 12/08）：已經打過下班（上一次上下班卡是下班）不能再按下班；剛打的卡 20 秒內也不能改成另一種 */
