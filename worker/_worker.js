@@ -10779,7 +10779,9 @@ async function supSiteRemind(env) {
     await env.DB.prepare(EMP_TIP_SQL).run(); try { await env.DB.prepare("ALTER TABLE emp_tips ADD COLUMN grp TEXT").run(); } catch (e) {}
     const lines = ["督勤時間到了：你 " + r.in + " 在「" + r.site + "」督勤，還沒有在這個案場打下班卡。", "督勤結束要打下班（離開）的卡才會列入計算；一個案場不能待一整天，最多算 2.5 小時（含緩衝最多 2 小時 35 分）。", "也請回報一下現在的工作狀態（報班、到下一個地點打卡，或回公司）。已經有紀錄就不用理會，只是讓大家資訊對齊。"];
     await env.DB.batch([env.DB.prepare("INSERT INTO emp_tips (emp_id, lines, times, shown, ms, until, grp) VALUES (?, ?, 2, 0, ?, ?, ?)").bind(r.emp_id, JSON.stringify(lines), now, today, "系統：督勤提醒"),
-      env.DB.prepare("INSERT INTO sup_visit (emp_id, date, ms, kind, site, type, created_ms, told_ms) VALUES (?, ?, ?, 'told', ?, NULL, ?, ?)").bind(r.emp_id, today, r.inMs, r.site, now, now)]);
+      env.DB.prepare("INSERT INTO sup_visit (emp_id, date, ms, kind, site, type, created_ms, told_ms) VALUES (?, ?, ?, 'told', ?, NULL, ?, ?)").bind(r.emp_id, today, r.inMs, r.site, now, now),
+      /* 也發 App 🔔 通知（陳軒朋 12/17「時間到了要寄信提醒」；幹部沒有 Email，改用 App 通知） */
+      env.DB.prepare("INSERT INTO admin_notices (ms, title, body, to_emp_nos, source, read_json) VALUES (?, ?, ?, ?, ?, '{}')").bind(now, "督勤時間到了：記得打下班卡", lines.join("\n") + "\n\n依池副總指示", String(r.no || "").toUpperCase() || "#" + r.emp_id, "督勤提醒#" + r.emp_id + "#" + r.inMs)]);
     n++;
   }
   if (n) await audit(env, "系統排程", "督勤提醒", rows.map((r) => r.name + " " + r.site + " " + r.in).join("、").slice(0, 300));
