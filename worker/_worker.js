@@ -497,6 +497,7 @@ var EMPLOYEE_HTML = `<!DOCTYPE html>
     <h1 class="big">\u5831\u73ED</h1>
     <span class="lbl">地點</span><input id="rpPlace" class="fin" maxlength="60" list="rpSites" placeholder="例：板橋○○社區"><datalist id="rpSites"></datalist>
     <span class="lbl">原因（做什麼，例：管委會例會）</span><input id="rpNote" class="fin" maxlength="200">
+    <div id="rpCatBox" style="display:none;margin-top:10px"><span class="lbl">這次是？</span><select id="rpCat" class="fin"><option value="">請選一個</option><option>督勤</option><option>代班／頂班：物業班</option><option>代班／頂班：保全班</option><option>其他（談案子、研究案場、開發、休息等）</option></select><p class="muted" style="margin:6px 0 0;white-space:normal">報班只是報備（打不了卡時用），不算出勤時數；要算時數請在現場打上班卡、離開時打下班卡。</p></div>
     <button class="main" id="rpGo" style="margin-top:18px;font-size:21px;padding:18px">\u5831\u73ED\u6253\u5361\uFF08\u81EA\u52D5\u8A18\u9304\u4F4D\u7F6E\uFF09</button>
     <div class="msg big" id="rpMsg"></div>
     <p class="muted" style="text-align:center;margin-top:10px">\u6309\u4E0B\u6642\u81EA\u52D5\u8A18\u9304\u4F60\u73FE\u5728\u7684\u4F4D\u7F6E\uFF08\u7D93\u7DEF\u5EA6\uFF09\u3002</p>
@@ -608,7 +609,7 @@ if (/\\bLine\\//i.test(navigator.userAgent) && location.search.indexOf('openExte
   var rpDone = [];
   function rpDraw() {}
   function openReport() {
-    $('rpPlace').value = ''; $('rpNote').value = ''; $('rpMsg').textContent = '';
+    $('rpPlace').value = ''; $('rpNote').value = ''; $('rpMsg').textContent = ''; $('rpCat').value = ''; $('rpCatBox').style.display = me && me.cadre ? 'block' : 'none'; /* 幹部報班也選類別，只是報備不算時數（陳軒朋 12/17） */
     fillList('rpSites', me && me.sites); if (!rpDone.length && me && me.reports) rpDone = me.reports.slice(); rpDraw(); show('vReport'); window.scrollTo(0, 0);
   }
   $('btnReport').onclick = openReport;
@@ -617,6 +618,7 @@ if (/\\bLine\\//i.test(navigator.userAgent) && location.search.indexOf('openExte
     var m = $('rpMsg'), b = { type: '\u5831\u73ED', place: $('rpPlace').value.trim(), note: $('rpNote').value.trim() };
     /* 地點必填（陳軒朋 12/09「要填地點」） */
     if (!b.place) { m.className = 'msg big err'; m.textContent = '請填地點：在哪個社區／案場（例：板橋○○社區）'; $('rpPlace').focus(); return; }
+    if (me && me.cadre) { b.cat = $('rpCat').value; if (!b.cat) { m.className = 'msg big err'; m.textContent = '請選這次是督勤、代班／頂班，還是其他'; $('rpCat').focus(); return; } }
     $('rpGo').disabled = true; m.className = 'msg big'; m.textContent = '\u5B9A\u4F4D\u4E2D\u2026';
     getPos().then(function (p) {
       if (p.lat != null) { b.lat = p.lat; b.lng = p.lng; b.acc = p.acc; } m.textContent = '\u9001\u51FA\u4E2D\u2026';
@@ -8898,7 +8900,7 @@ async function apiMe(req, env) {
     empNo: emp.emp_no || "",
     canOut: true,
     viewer: !!emp.viewer,
-    canReport: !!sup, isSup: !!sup,
+    canReport: !!sup, isSup: !!sup, cadre: Number((await loadRules(env.DB)).supSite ?? 1) === 1 && cadreOf(await dutyRules(env.DB), emp),
     sites: (await activeSites(env)).map((s) => s.name),
     reports: sup ? (await env.DB.prepare("SELECT ms, type, place, gps_site, gps_addr, lat, lng FROM reports WHERE emp_id = ? AND ms >= ? ORDER BY ms DESC").bind(emp.id, Date.parse(twDate(now) + "T00:00:00Z") - TZ_OFFSET).all()).results.map((r) => ({ time: twClock(r.ms), type: r.type, place: r.place, at: r.gps_site || r.gps_addr || (r.lat != null ? r.lat.toFixed(5) + ", " + r.lng.toFixed(5) : "\u6C92\u6709\u5B9A\u4F4D") })) : void 0,
     now,
@@ -9564,7 +9566,7 @@ async function apiReport(req, env) {
   const b = await body(req);
   if (!b)
     return json({ error: "\u8CC7\u6599\u683C\u5F0F\u932F\u8AA4" }, 400);
-  const type = String(b.type || "").trim().slice(0, 20) || "\u5831\u73ED", place = String(b.place || "").trim().replace(/\s+/g, " ").slice(0, 60), note = String(b.note || "").trim().slice(0, 200);
+  const type = String(b.type || "").trim().slice(0, 20) || "\u5831\u73ED", place = String(b.place || "").trim().replace(/\s+/g, " ").slice(0, 60), cat = String(b.cat || "").trim().slice(0, 30), note = ((cat ? "【" + cat + "】" : "") + String(b.note || "").trim()).slice(0, 220); /* 幹部報班類別寫在原因前面（陳軒朋 12/17），只是報備、不算時數 */
   const hasPos = isNum(b.lat) && isNum(b.lng);
   const DB = env.DB, now = Date.now(), sites = await activeSites(env);
   const m = hasPos ? matchSite(sites, b.lat, b.lng) : { at: null }, gpsSite = m.at ? m.at.name : null;
