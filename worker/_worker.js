@@ -10747,7 +10747,7 @@ async function supSiteEval(env, from, to, nowMs, onlyId) {
         out.push(row);
       }
       /* 當天合計（陳軒朋 12/17「那一整天在計算就好」「也許他晚上真的去督勤，所以會是一整天 00:00～23:59」）：
-         沒有成立的代班／頂班的日子，督勤（每個案場最多 supPatrolMax 分）＋在公司的時間（公司上班卡到下一張下班卡，扣 12～13 午休）加總，
+         沒有成立的代班／頂班的日子，督勤（每個案場最多 supPatrolMax 分）＋在公司的時間（公司上班卡到下一張下班卡，午休也算）加總，
          不到 rules_cfg.supFlexH（預設 5）小時，差幾分記幾分（照早退扣）；到 23:59 才定案。只算平日。 */
       const dayRows = out.filter((r) => r.date === d && r.name === e.name && r.emp_id === e.id && (r.kind === "patrol" || r.kind === "noout"));
       const coverOk = out.some((r) => r.date === d && r.name === e.name && /代班／頂班成立|推定代班／頂班|代班／頂班進行中/.test(r.text || ""));
@@ -10757,7 +10757,7 @@ async function supSiteEval(env, from, to, nowMs, onlyId) {
         let pat = 0, capped = []; for (const [st, m] of bySite) { pat += Math.min(m, pMax); if (m > pMax) capped.push(st); }
         const lun = (x, y) => Math.max(0, Math.min(y, twMs(d, "13:00")) - Math.max(x, twMs(d, "12:00"))); let off = 0;
         for (const p of P) { if (p.kind !== "in" || p.ms < d0 || p.ms >= d1 || !p.site || !offRe.test(p.site)) continue;
-          const o = P.find((x) => x.kind === "out" && x.ms > p.ms && x.ms <= p.ms + 16 * 36e5); if (o) off += Math.max(0, Math.round((Math.min(o.ms, d1) - p.ms - lun(p.ms, Math.min(o.ms, d1))) / 6e4)); }
+          const o = P.find((x) => x.kind === "out" && x.ms > p.ms && x.ms <= p.ms + 16 * 36e5); if (o) off += Math.max(0, Math.round((Math.min(o.ms, d1) - p.ms) / 6e4)); } /* 午休也算（陳軒朋 12/17「吃飯也算，不用這麼嚴格」） */
         const eff = pat + off, wd = new Date(twMs(d, "12:00") + 8 * 36e5).getUTCDay(), running = dayRows.some((r) => r.status === "run"), short = wd === 0 || wd === 6 ? 0 : Math.max(0, need - eff), done = now >= d1 && !running;
         const segN = dayRows.filter((r) => r.effMin > 0).length;
         out.push({ date: d, name: e.name, no: e.emp_no || "", site: "（當天合計）", in: "", out: "", decl: "幹部 " + need / 60 + " 小時", note: "", status: short > 0 ? "chk" : "ok", gapMin: short, final: done,
