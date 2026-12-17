@@ -10781,7 +10781,7 @@ async function supSiteRemind(env) {
     await env.DB.batch([env.DB.prepare("INSERT INTO emp_tips (emp_id, lines, times, shown, ms, until, grp) VALUES (?, ?, 2, 0, ?, ?, ?)").bind(r.emp_id, JSON.stringify(lines), now, today, "系統：督勤提醒"),
       env.DB.prepare("INSERT INTO sup_visit (emp_id, date, ms, kind, site, type, created_ms, told_ms) VALUES (?, ?, ?, 'told', ?, NULL, ?, ?)").bind(r.emp_id, today, r.inMs, r.site, now, now),
       /* 也發 App 🔔 通知（陳軒朋 12/17「時間到了要寄信提醒」；幹部沒有 Email，改用 App 通知） */
-      env.DB.prepare("INSERT INTO admin_notices (ms, title, body, to_emp_nos, source, read_json) VALUES (?, ?, ?, ?, ?, '{}')").bind(now, "督勤時間到了：記得打下班卡", lines.join("\n") + "\n\n依池副總指示", String(r.no || "").toUpperCase() || "#" + r.emp_id, "督勤提醒#" + r.emp_id + "#" + r.inMs)]);
+      env.DB.prepare("INSERT INTO admin_notices (ms, title, body, to_emp_nos, source, read_json) VALUES (?, ?, ?, ?, ?, '{}')").bind(now, "督勤時間到了：記得打下班卡", lines.join("\n") + "\n\n依池副總指示", String(r.no || "").toUpperCase() || "#" + r.emp_id, "後台訊息｜督勤提醒 " + r.name + " #" + r.emp_id + "#" + r.inMs)]);
     n++;
   }
   if (n) await audit(env, "系統排程", "督勤提醒", rows.map((r) => r.name + " " + r.site + " " + r.in).join("、").slice(0, 300));
