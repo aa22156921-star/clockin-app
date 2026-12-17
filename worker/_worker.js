@@ -1161,11 +1161,11 @@ if (/\\bLine\\//i.test(navigator.userAgent) && location.search.indexOf('openExte
   function supSiteShow(x) { /* 幹部在案場打卡：問代班／頂班還是督勤（副總 12/16） */
     var ov = el('div'); ov.style.cssText = 'position:fixed;inset:0;z-index:91;background:rgba(0,0,0,.55);display:flex;align-items:center;justify-content:center;padding:16px;box-sizing:border-box';
     var bx = el('div', '', 'card'); bx.style.cssText = 'max-width:420px;width:100%;background:#fff;color:#1c2421';
-    bx.appendChild(el('h2', '這次在「' + x.site + '」是？')); bx.appendChild(el('div', x.time + ' 打' + (x.kind === 'out' ? '下班' : '上班') + '卡。代班／頂班：同一個案場要打上班卡和下班卡、做滿一個班。督勤：算 2 小時，之後請報班、到下一個地點打卡，或回公司。', 'muted'));
+    bx.appendChild(el('h2', '這次在「' + x.site + '」是？')); bx.appendChild(el('div', x.time + ' 打' + (x.kind === 'out' ? '下班' : '上班') + '卡。', 'muted')); /* 說明文字（陳軒朋 12/17 改） */ ['代班／頂班：同一個案場要打上班卡和下班卡、做滿一個班（物業班 9 小時／保全班 12 小時，標準跟一般同仁一樣）。', '督勤：僅有 2.5 小時有效出勤時間（2 小時＋半小時內要有下一筆紀錄），之後請報班、到下一個地點打卡，或回公司。', '幹部非代班、頂班的日子，至少要提供 5 小時有效勞務出勤。', '依池副總指示'].forEach(function (t) { var dv = el('div', t, 'muted'); dv.style.marginTop = '6px'; bx.appendChild(dv); });
     var nl = el('label', '說明（不是代班／頂班請寫事由）'); nl.style.cssText = 'display:block;margin-top:10px;font-weight:700'; var ni = el('input'); ni.type = 'text'; ni.maxLength = 200; ni.style.cssText = 'width:100%;font-size:16px;padding:8px;margin-top:4px;box-sizing:border-box'; nl.appendChild(ni); bx.appendChild(nl);
     var em = el('div', '', 'muted'); em.style.color = '#b91c1c';
     var go = function (type, hours) { api('/api/sup-visit', { method: 'POST', body: JSON.stringify({ site: x.site, kind: x.kind, type: type, hours: hours, note: ni.value }) }).then(function () { ov.remove(); }).catch(function (e) { em.textContent = '沒有送出，請再按一次（' + ((e && e.message) || '連線問題') + '）'; }); };
-    [['代班／頂班：物業班 9 小時', 'cover', 9, 'main'], ['代班／頂班：保全班 12 小時', 'cover', 12, 'main'], ['督勤（最多算 2 小時）', 'patrol', 0, '']].forEach(function (o, i) { var bt = el('button', o[0], o[3]); bt.style.cssText = 'margin-top:' + (i ? 8 : 12) + 'px' + (o[3] ? ';color:#fff' : ''); bt.onclick = function () { go(o[1], o[2]); }; bx.appendChild(bt); });
+    [['代班／頂班：物業班 9 小時', 'cover', 9, 'main'], ['代班／頂班：保全班 12 小時', 'cover', 12, 'main'], ['督勤（有效 2.5 小時）', 'patrol', 0, '']].forEach(function (o, i) { var bt = el('button', o[0], o[3]); bt.style.cssText = 'margin-top:' + (i ? 8 : 12) + 'px' + (o[3] ? ';color:#fff' : ''); bt.onclick = function () { go(o[1], o[2]); }; bx.appendChild(bt); });
     bx.appendChild(em); ov.appendChild(bx); document.body.appendChild(ov);
   }
   function otAskShow(x) {
