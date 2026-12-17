@@ -620,7 +620,7 @@ if (/\\bLine\\//i.test(navigator.userAgent) && location.search.indexOf('openExte
     ov.onclick = function (e) { if (e.target === ov) ov.remove(); }; ov.appendChild(bx); document.body.appendChild(ov);
     function draw(d, msg) {
       bx.innerHTML = ''; var h = el('div', '例休'); h.style.cssText = 'font-weight:700;font-size:18px;margin-bottom:6px'; bx.appendChild(h);
-      bx.appendChild(el('div', '本月應出勤 ' + d.need + ' 天（週一到五扣國定假日），例休 ' + d.quota + ' 天' + (d.left != null ? '，剩 ' + d.left + ' 天' : '') + '。'));
+      bx.appendChild(el('div', '本月應出勤 ' + d.need + ' 天（週一到五扣國定假日），例休 ' + d.quota + ' 天＝週末 ' + d.wkend + ' 天＋紅字 ' + (d.hol || []).length + ' 天' + ((d.hol || []).length ? '（' + d.hol.join('、') + '）' : '') + (d.left != null ? '，剩 ' + d.left + ' 天' : '') + '。'));
       bx.appendChild(el('div', '週末、國定假日沒來就算例休；平日要休請在這裡選今天或明天，那天不用出勤。假日有來，就可以挪到平日休。月底出勤＋請假不到應出勤天數才算缺。', 'muted'));
       [[d.today, '今天'], [d.tomorrow, '明天']].forEach(function (x) {
         var on = (d.mine || []).indexOf(x[0]) >= 0, b = el('button', on ? x[1] + '（' + x[0].slice(5).replace('-', '/') + '）已例休 ✓　按這裡取消' : x[1] + '（' + x[0].slice(5).replace('-', '/') + '）例休'); b.style.cssText = 'display:block;width:100%;margin:8px 0' + (on ? ';opacity:.75' : '');
@@ -1046,7 +1046,7 @@ if (/\\bLine\\//i.test(navigator.userAgent) && location.search.indexOf('openExte
       var u = d.duty, line = function (t, st) { var x = el('div', t); if (st) x.style.cssText = st; bx.appendChild(x); return x; };
       if (!u || u.cat === '不列計') { line('你的職務不列計出勤天數（只記錄），請以薪資單為準。'); bx.appendChild(close); return; }
       var at = (u.att != null ? u.att : u.worked + (u.leave || 0)); line('已出勤 ' + at + ' 天' + (u.leave ? '（含請假 ' + u.leave + ' 天）' : ''), 'font-weight:700;font-size:20px');
-      if (u.flex) line((u.flexFrom ? u.flexFrom.slice(5).replace('-', '/') + ' 起' : '本月') + '應出勤 ' + u.mNeed + ' 天（扣掉國定假日）｜例休 ' + u.restQuota + ' 天，已用 ' + u.restUsed + ' 天、剩 ' + u.restLeft + ' 天' + (u.behind ? '｜到昨天還差 ' + u.behind + ' 天，月底前補上就不算缺' : ''), 'font-size:15px;font-weight:700'); else
+      if (u.flex) line((u.flexFrom ? u.flexFrom.slice(5).replace('-', '/') + ' 起' : '本月') + '應出勤 ' + u.mNeed + ' 天（扣掉國定假日）｜例休 ' + u.restQuota + ' 天（週末 ' + u.restWk + '＋紅字 ' + (u.restHol || []).length + ((u.restHol || []).length ? '：' + u.restHol.join('、') : '') + '），已用 ' + u.restUsed + ' 天、剩 ' + u.restLeft + ' 天' + (u.behind ? '｜到昨天還差 ' + u.behind + ' 天，月底前補上就不算缺' : ''), 'font-size:15px;font-weight:700'); else
       line(u.need != null ? '到今天為止，這個月應到班 ' + u.need + ' 天（缺天只算到昨天）' : '到昨天為止，保全照出勤天數計薪，少打卡就少算一天');
       /* 一行看完：已出勤、正常、缺曠、遲到、早退（陳軒朋 12/10「保全 已出勤幾日 正常 缺曠 遲 早」；12/10 晚上拿掉「正常」）；工時制從上班卡算起，不算遲到 */
       line('已出勤 ' + (u.worked || 0) + ' 日' + (u.mStd ? '（本月已過 ' + u.mDay + '／' + u.mStd + ' 天）' : '') + '｜缺曠 ' + (u.absent || 0) + '｜遲到 不計｜早退 ' + (u.early || 0) + (u.noout ? '｜缺下班卡 ' + u.noout : ''), 'font-size:15px;font-weight:700');
@@ -8454,7 +8454,7 @@ async function dutySummary(env, emp, month, days, app, pairOv) {
     let eNeed = 0, eDays = 0; for (let d = mw.from; d <= mw.last && d <= yd; d = addDays(d, 1)) { eDays++; const w = new Date(d + "T00:00:00Z").getUTCDay(); if (w !== 0 && w !== 6 && !LEAVE_HOLIDAYS.has(d)) eNeed++; }
     let remain = 0; for (let d = td; d <= mw.last; d = addDays(d, 1)) remain++;
     const cov = Math.round(fCov * 10) / 10, miss = Math.max(0, Math.round((mw.need - cov - remain) * 10) / 10), behind = Math.max(0, Math.round((eNeed - cov) * 10) / 10);
-    out.flex = true; out.flexFrom = mw.from > month + "-01" ? mw.from : ""; out.mNeed = mw.need; out.restQuota = mw.quota; out.restUsed = Math.max(0, Math.round((eDays - cov) * 10) / 10); out.restLeft = Math.round((mw.quota - out.restUsed) * 10) / 10; out.behind = behind;
+    out.restWk = mw.wkend; out.restHol = mw.hol.map((x) => x.slice(5).replace("-", "/")); out.flex = true; out.flexFrom = mw.from > month + "-01" ? mw.from : ""; out.mNeed = mw.need; out.restQuota = mw.quota; out.restUsed = Math.max(0, Math.round((eDays - cov) * 10) / 10); out.restLeft = Math.round((mw.quota - out.restUsed) * 10) / 10; out.behind = behind;
     if (miss > 0) { out.absent += miss; const ld = mw.last < yd ? mw.last : yd; out.flags[ld] = (out.flags[ld] ? out.flags[ld] + "；" : "") + "本月應出勤 " + mw.need + " 天，出勤＋請假 " + cov + " 天，少 " + miss + " 天（例休額度用完，算曠職；可以在 30 天內補請特休或事假，特休照付、事假不給薪）"; } }
   { const big = +last.slice(8) === 31, lim = D.role === "guard" ? (+(R.guard && R.guard.fullDays) || 24) : D.role === "prop" && flex ? monthWork(month, fStart).need : D.role === "prop" ? (big ? (+(R.prop && R.prop.monthDaysBig) || 23) : (+(R.prop && R.prop.monthDays) || 22)) : 0;
     if (D.role === "prop") out.dayDiv = flex ? out.mNeed || lim : lim;
@@ -10740,9 +10740,9 @@ __name(supSiteAsk, "supSiteAsk");
    平日要休就按「例休」選今天或明天，那天不用出勤、報班不算；月底出勤＋請假＋免打卡不到應出勤天數才算曠職。rules_cfg.restFlex（預設 1）、restFlexFrom（預設 2026-12） */
 var REST_DAY_SQL = "CREATE TABLE IF NOT EXISTS rest_day (emp_id INTEGER NOT NULL, date TEXT NOT NULL, ms INTEGER NOT NULL, ua TEXT, PRIMARY KEY (emp_id, date))";
 function monthWork(month, startD) {
-  const from = month + "-01", last = addDays(addDays(from, 32).slice(0, 8) + "01", -1), a = startD && startD > from ? startD : from; let need = 0, days = 0;
-  for (let d = a; d <= last; d = addDays(d, 1)) { days++; const w = new Date(d + "T00:00:00Z").getUTCDay(); if (w !== 0 && w !== 6 && !LEAVE_HOLIDAYS.has(d)) need++; }
-  return { from: a, last, days, need, quota: days - need };
+  const from = month + "-01", last = addDays(addDays(from, 32).slice(0, 8) + "01", -1), a = startD && startD > from ? startD : from; let need = 0, days = 0, wkend = 0; const hol = [];
+  for (let d = a; d <= last; d = addDays(d, 1)) { days++; const w = new Date(d + "T00:00:00Z").getUTCDay(); if (w === 0 || w === 6) wkend++; else if (LEAVE_HOLIDAYS.has(d)) hol.push(d); else need++; }
+  return { from: a, last, days, need, quota: days - need, wkend, hol };
 }
 __name(monthWork, "monthWork");
 async function restFlexOf(env, emp, month) {
@@ -10774,7 +10774,7 @@ async function apiRestDay(req, env) {
   }
   const mw = monthWork(month), mine = (await env.DB.prepare("SELECT date FROM rest_day WHERE emp_id = ? AND date BETWEEN ? AND ? ORDER BY date").bind(emp.id, month + "-01", addDays(mw.last, 1)).all()).results.map((r) => r.date);
   let u = null; try { u = await dutySummary(env, emp, month, [], true); } catch (e) {}
-  return json({ ok: true, today, tomorrow: addDays(today, 1), need: u && u.mNeed != null ? u.mNeed : mw.need, quota: u && u.restQuota != null ? u.restQuota : mw.quota, left: u && u.restLeft != null ? u.restLeft : null, worked: u ? u.worked : null, mine });
+  return json({ ok: true, today, tomorrow: addDays(today, 1), wkend: mw.wkend, hol: mw.hol.map((x) => x.slice(5).replace("-", "/")), need: u && u.mNeed != null ? u.mNeed : mw.need, quota: u && u.restQuota != null ? u.restQuota : mw.quota, left: u && u.restLeft != null ? u.restLeft : null, worked: u ? u.worked : null, mine });
 }
 __name(apiRestDay, "apiRestDay");
 async function apiSupVisit(req, env) {
