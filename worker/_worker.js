@@ -3489,7 +3489,7 @@ var ADMIN_HTML = `<!DOCTYPE html>
       var c1 = td(tr, r.days == null ? '' : String(r.days)); c1.style.textAlign = 'right';
       var c2 = td(tr, pyMoney(r.net)); c2.style.textAlign = 'right'; c2.style.fontWeight = '600';
       var c3 = td(tr, pyMoney(r.grade)); c3.style.textAlign = 'right';
-      td(tr, r.note || ''); var eb = el('button', '修改', 'sm'); eb.onclick = function () { psOpen(r); }; td(tr, eb);
+      td(tr, r.note || ''); var eb = el('button', '修改', 'sm'); eb.onclick = function () { psOpen(r); }; var wb = el('button', '薪資條', 'sm'); wb.title = '下載這個人這個月的 Word 薪資條'; wb.onclick = function () { psSlip(r, wb); }; var cc = td(tr, eb); cc.appendChild(document.createTextNode(' ')); cc.appendChild(wb); cc.style.whiteSpace = 'nowrap';
       if (r.net != null) { sum += r.net; cnt++; }
       tb.appendChild(tr);
     });
@@ -3797,6 +3797,27 @@ var ADMIN_HTML = `<!DOCTYPE html>
     PS_F.forEach(function (f) { var lb = el('label', f[1]), ip = el('input'); ip.id = 'psF_' + f[0]; ip.size = f[2]; if (!f[3]) ip.inputMode = 'decimal'; ip.value = r && r[f[0]] != null ? r[f[0]] : (!r && f[0] === 'status' ? '在職' : ''); lb.appendChild(ip); box.appendChild(lb); });
     var sumIds = ['base', 'duty', 'full_att', 'perf', 'other']; sumIds.forEach(function (k) { $('psF_' + k).oninput = function () { var t = 0; sumIds.forEach(function (x) { t += Number($('psF_' + x).value) || 0; }); if (Number($('psF_base').value) > 0) $('psF_total').value = Math.round(t); }; });
     $('psMsg').textContent = '改本薪或加給時，「月薪結構合計」會自動加總（也可以自己改）；試算用的月薪就是這個合計。'; $('psForm').style.display = ''; $('psForm').scrollIntoView({ block: 'center' }); }
+  /* Word 薪資條（陳軒朋 12/18「放打卡系統」，起因：熊唯岑 4 月）：照薪資結構這一列產生 .docx，只供核對與交給本人，不自動發薪 */
+  function psSlipModel(r, period) { var n = function (v) { return Number(v) || 0; }, m = function (v) { return Math.round(v).toLocaleString(); }, y = +period.slice(0, 4), mo = +period.slice(5, 7), it = [], g = 0;
+    if (n(r.daily) && n(r.days)) { g = n(r.daily) * n(r.days); it.push(['薪資小計', m(g), '日薪 ' + m(n(r.daily)) + ' × ' + n(r.days) + ' 天' + (n(r.base) ? '（本薪 ' + m(n(r.base)) + '）' : '')]); }
+    else if (n(r.base)) { g = n(r.base); it.push(['本薪', m(g), '']); }
+    [['duty', '職務加給'], ['full_att', '全勤'], ['perf', '績效／專案'], ['other', '伙食／其他']].forEach(function (k) { if (n(r[k[0]])) { g += n(r[k[0]]); it.push([k[1], m(n(r[k[0]])), '']); } });
+    var net = r.net == null ? null : n(r.net), ded = net == null ? null : Math.round(g - net);
+    return { title: '洪英特勤保全股份有限公司　薪資條', sub: (y - 1911) + ' 年 ' + mo + ' 月（' + period + '）', info: [['姓名', r.name || ''], ['案場', r.dept || ''], ['職稱', r.title || ''], ['狀態', r.status || ''], ['到職日', r.hire_date || ''], ['離職日', r.leave_date || '']],
+      items: it, gross: m(g), ded: ded == null ? '' : m(ded), net: net == null ? '' : m(net), note: r.note || '', foot: '本薪資條依後台薪資結構資料產生（製表 ' + new Date().toLocaleDateString('zh-TW', { timeZone: 'Asia/Taipei' }) + '），如有疑問請洽案場主管或管理處。' }; }
+  function psSlipDoc(D, S) { var F = { ascii: 'Microsoft JhengHei', eastAsia: 'Microsoft JhengHei', hAnsi: 'Microsoft JhengHei', cs: 'Microsoft JhengHei' }, M = { top: 80, bottom: 80, left: 120, right: 120 };
+    var P = function (t, o) { o = o || {}; return new D.Paragraph({ alignment: o.al, spacing: { after: o.after || 0, before: o.before || 0 }, children: [new D.TextRun({ text: String(t), bold: !!o.b, size: o.sz || 24, font: F })] }); };
+    var row = function (cs, W, head) { return new D.TableRow({ children: cs.map(function (c, i) { return new D.TableCell({ width: { size: W[i], type: D.WidthType.DXA }, margins: M, shading: head || (i === 0 && W.length === 2) ? { fill: 'EEF2F7', type: D.ShadingType.CLEAR, color: 'auto' } : undefined, children: [P(c, { b: head || c === S.gross && i === 1, al: i === 1 && W.length === 3 ? D.AlignmentType.RIGHT : undefined })] }); }) }); };
+    var tbl = function (rows, W) { return new D.Table({ width: { size: W.reduce(function (a, b) { return a + b; }, 0), type: D.WidthType.DXA }, columnWidths: W, rows: rows }); };
+    var W1 = [2200, 7000], W2 = [2600, 2400, 4200], R = [row(['項目', '金額', '說明'], W2, true)].concat(S.items.map(function (x) { return row(x, W2); }));
+    R.push(row(['應領合計', S.gross, ''], W2)); if (S.ded !== '') R.push(row(['扣款', S.ded, '應領 − 實領'], W2)); if (S.net !== '') R.push(row(['實領', S.net, ''], W2));
+    var kids = [P(S.title, { b: 1, sz: 32, al: D.AlignmentType.CENTER, after: 60 }), P(S.sub, { sz: 24, al: D.AlignmentType.CENTER, after: 200 }), tbl(S.info.map(function (x) { return row(x, W1); }), W1), P('', { after: 160 }), tbl(R, W2)];
+    if (S.note) kids.push(P('備註：' + S.note, { before: 200 }));
+    kids.push(P(S.foot, { sz: 18, before: 240 })); kids.push(P('本人簽收：＿＿＿＿＿＿＿＿　　日期：＿＿＿＿＿＿', { before: 360 }));
+    return new D.Document({ creator: '洪英夥伴', title: S.title, sections: [{ properties: { page: { size: { width: 11906, height: 16838 }, margin: { top: 1000, bottom: 1000, left: 1100, right: 1100 } } }, children: kids }] }); }
+  function psSlip(r, btn) { var pd = PY_SEL.lv || ''; if (!pd) return alert('沒有月份'); btn.disabled = true;
+    dkLib(function () { return window.docx; }, 'https://cdn.jsdelivr.net/npm/docx@8.5.0/build/index.umd.js').then(function () { return window.docx.Packer.toBlob(psSlipDoc(window.docx, psSlipModel(r, pd))); })
+      .then(function (blob) { dkSave(blob, '薪資條-' + r.name + '-' + pd + '.docx'); }).catch(function (e) { alert('Word 產生失敗：' + (e && e.message || e)); }).then(function () { btn.disabled = false; }); }
   $('psNew').onclick = function () { psOpen(null); }; $('psCancel').onclick = function () { $('psForm').style.display = 'none'; };
   $('psSave').onclick = function () { var d = {}; PS_F.forEach(function (f) { var v = $('psF_' + f[0]).value.trim(); d[f[0]] = f[3] ? v : (v === '' ? null : Number(v)); });
     for (var i = 0; i < PS_F.length; i++) if (!PS_F[i][3] && d[PS_F[i][0]] != null && !isFinite(d[PS_F[i][0]])) return alert(PS_F[i][1] + ' 要填數字');
@@ -11986,7 +12007,7 @@ async function adminRoutes(req, env, url, p, M, DB, b) {
     const periods = (await DB.prepare("SELECT DISTINCT period FROM pay_struct ORDER BY period DESC").all().catch(() => ({ results: [] }))).results.map((r) => r.period);
     const want = url.searchParams.get("period");
     const period = periods.includes(want) ? want : periods[0] || null;
-    const rows = period ? (await DB.prepare(`SELECT id, name, dept, title, status, base, daily, duty, full_att, perf, other, days, net, grade, note, total, bank, branch, account
+    const rows = period ? (await DB.prepare(`SELECT id, name, dept, title, status, base, daily, duty, full_att, perf, other, days, net, grade, note, total, bank, branch, account, hire_date, leave_date
       FROM pay_struct WHERE period = ? ORDER BY dept, name`).bind(period).all()).results : [];
     const names = (await DB.prepare("SELECT DISTINCT name FROM pay_struct ORDER BY name").all()).results.map((r) => r.name);
     return json({ periods, period, rows, names });
