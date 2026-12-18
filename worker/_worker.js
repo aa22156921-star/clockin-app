@@ -1194,7 +1194,7 @@ if (/\\bLine\\//i.test(navigator.userAgent) && location.search.indexOf('openExte
   function otAskShow(x) {
     if (x.sup) { var ov2 = el('div'); ov2.style.cssText = 'position:fixed;inset:0;z-index:90;background:rgba(0,0,0,.55);display:flex;align-items:center;justify-content:center;padding:16px;box-sizing:border-box';
       var bx2 = el('div', '', 'card'); bx2.style.cssText = 'max-width:420px;width:100%;background:#fff;color:#1c2421';
-      bx2.appendChild(el('h2', '今天晚上有加班嗎？')); bx2.appendChild(el('div', x.out + ' 打卡。有加班請填時數。選「要換補休」：管理處核准後算進補休，隔天照常上班；選「只記錄」：不換補休，隔天照規則免出勤。', 'muted'));
+      bx2.appendChild(el('h2', '今天晚上有加班嗎？')); bx2.appendChild(el('div', x.out + ' 打卡。有加班請填時數。選「要換補休」：管理處核准後算進補休，' + (x.compNext === false ? '隔天照規則免出勤' : '隔天照常上班') + '；選「只記錄」：不換補休，隔天照規則免出勤。', 'muted'));
       var hl = el('label', '加班幾小時？'); hl.style.cssText = 'display:block;margin-top:10px;font-weight:700'; var hin = el('input'); hin.type = 'number'; hin.step = '0.5'; hin.min = '0'; hin.inputMode = 'decimal'; hin.value = x.hours || ''; hin.style.cssText = 'width:100%;font-size:20px;padding:8px;margin-top:4px;box-sizing:border-box'; hl.appendChild(hin); bx2.appendChild(hl);
       var go2 = function (c) { var h = parseFloat(hin.value); if (c === 'comp' && !(h > 0)) { hin.focus(); hl.style.color = '#b91c1c'; return; } api('/api/ot-choice', { method: 'POST', body: JSON.stringify({ choice: c, date: x.date, hours: c === 'none' ? 0 : (h > 0 ? h : x.hours) }) }).then(function (r) { ov2.remove(); if (r && r.days) setStatus('ok', '已記補休 +' + r.days + ' 天', '加班 ' + h + ' 小時'); }).catch(function () { ov2.remove(); }); };
       [['有加班，要換補休', 'comp', 'main'], ['有加班，只記錄', 'record', ''], ['沒有加班', 'none', '']].forEach(function (o, i) { var bt = el('button', o[0], o[2]); bt.style.cssText = 'margin-top:' + (i ? 8 : 12) + 'px' + (o[2] ? ';color:#fff' : ''); bt.onclick = function () { go2(o[1]); }; bx2.appendChild(bt); });
@@ -2449,7 +2449,8 @@ var ADMIN_HTML = `<!DOCTYPE html>
         <div class="row"><label style="flex-direction:row;align-items:center;gap:4px">夜務：<input id="srKwF" size="5" style="width:56px"> 以後報班（含 LINE）內容有這些字：<input id="srKw" size="40" placeholder="用 | 或逗號分開">（只標「待主管確認」，確認後用免打卡註記）</label></div>
         <div class="row"><label style="flex-direction:row;align-items:center;gap:4px">幹部加班從<select id="srOtB"><option value="in9">上班卡＋9 小時起算（沒上班卡用右邊時間）</option><option value="fixed">固定時間起算</option></select><input id="srOtF" size="5" style="width:56px">（例：18:00；詢問時預填的加班時數照這個算，本人可以改）</label></div>
         <div class="row"><label style="flex-direction:row;align-items:center;gap:4px">補休期限：取得後 <input type="number" id="srExp" style="width:64px"> 天（先用最早的；到期沒休完提醒換代金）</label></div>
-        <div class="row"><label style="flex-direction:row;align-items:center;gap:4px"><input type="checkbox" id="srCredit"> 幹部選「要換補休」不用核准、直接算進補休（建議不勾：要後台核准；換補休的那晚，隔天照常上班）</label></div>
+        <div class="row"><label style="flex-direction:row;align-items:center;gap:4px"><input type="checkbox" id="srCredit"> 幹部選「要換補休」不用核准、直接算進補休（建議不勾：要後台核准）</label></div>
+        <div class="row"><label style="flex-direction:row;align-items:center;gap:4px"><input type="checkbox" id="srCompNext"> 選了「換補休」的那晚，隔天照常上班（不勾＝隔天照夜間規則免出勤；陳軒朋 12/18 改成不勾）</label></div>
         <div class="row"><label style="flex-direction:row;align-items:center;gap:4px"><input type="checkbox" id="srAsk"> 幹部 <input id="srEve" size="5" style="width:56px"> 以後打卡算「夜間有記錄」；<input id="srAskF" size="5" style="width:56px"> 以後打下班或報班，App 問「有加班要換補休／只記錄／沒加班」（換補休要核准）</label></div>
         <div class="row"><label style="flex-direction:row;align-items:center;gap:4px"><input type="checkbox" id="srAuto"> 有補休額度的人，平日整天沒打卡（或只上半天），App 問本人要不要用補休抵，本人同意才扣（保全不套；每小時檢查前 7 天）</label><button id="srRun" class="sm">立即執行一次</button><span class="muted" id="srMsg"></span></div>
         <div class="scroll" style="margin-top:6px"><table><thead><tr><th>日期</th><th>姓名</th><th>免打</th><th>原因</th><th></th></tr></thead><tbody id="exBody"></tbody></table></div>
@@ -4325,7 +4326,7 @@ var ADMIN_HTML = `<!DOCTYPE html>
   $('enXls').onclick = function () { (EN ? Promise.resolve(EN) : enLoad()).then(function (rows) { if (!rows) return; return loadXLSX().then(function () {
       var ws = XLSX.utils.aoa_to_sheet([enHead()].concat(rows.map(enRow))), wb = XLSX.utils.book_new(); ws['!cols'] = enHead().map(function (h) { return { wch: h === '地址' ? 30 : h === 'Email' ? 22 : h === '出編時間' ? 18 : 12 }; });
       XLSX.utils.book_append_sheet(wb, ws, '出編人員'); XLSX.writeFile(wb, '出編人員_' + today() + '.xlsx'); }); }).catch(err('enMsg')); };
-  function exLoad() { api('/att-exempt').then(function (d) { $('srNight').checked = !!d.rule.nightAm; $('srTo').value = d.rule.nightTo; $('srAuto').checked = d.rule.autoComp !== false; $('srAsk').checked = d.rule.supAsk !== false; $('srEve').value = d.rule.eveAfter || '18:30'; $('srAskF').value = d.rule.askFrom || '21:00'; $('srFree').value = d.rule.nightFree || 'all'; $('srCredit').checked = d.rule.autoCredit === true; $('srKwF').value = d.rule.kwFrom || '19:30'; $('srFull').value = d.rule.fullFrom || '22:00'; $('srExp').value = d.rule.compExpire || 45; $('srOtB').value = d.rule.otBase || 'in9'; $('srOtF').value = d.rule.otFrom || '18:00'; $('srKw').value = d.rule.nightKw || ''; var tb = $('exBody'); tb.innerHTML = '';
+  function exLoad() { api('/att-exempt').then(function (d) { $('srNight').checked = !!d.rule.nightAm; $('srTo').value = d.rule.nightTo; $('srAuto').checked = d.rule.autoComp !== false; $('srAsk').checked = d.rule.supAsk !== false; $('srEve').value = d.rule.eveAfter || '18:30'; $('srAskF').value = d.rule.askFrom || '21:00'; $('srFree').value = d.rule.nightFree || 'all'; $('srCredit').checked = d.rule.autoCredit === true; $('srCompNext').checked = d.rule.compNext !== false; $('srKwF').value = d.rule.kwFrom || '19:30'; $('srFull').value = d.rule.fullFrom || '22:00'; $('srExp').value = d.rule.compExpire || 45; $('srOtB').value = d.rule.otBase || 'in9'; $('srOtF').value = d.rule.otFrom || '18:00'; $('srKw').value = d.rule.nightKw || ''; var tb = $('exBody'); tb.innerHTML = '';
       if (!d.rows.length) { var tr0 = el('tr'); var c0 = el('td', '還沒有註記', 'muted'); c0.colSpan = 5; tr0.appendChild(c0); tb.appendChild(tr0); }
       d.rows.forEach(function (r) { var tr = el('tr'); [r.date, r.name, ({ am: '上午', pm: '下午', all: '整天', void: '不算出勤' })[r.part], r.reason || ''].forEach(function (x) { tr.appendChild(el('td', x)); });
         var del = el('button', '刪除', 'sm'), tdd = el('td'); del.onclick = function () { if (!confirm('刪除這筆免打卡註記？')) return; api('/att-exempt/delete', { id: r.id }).then(exLoad).catch(err('exMsg')); }; tdd.appendChild(del); tr.appendChild(tdd); tb.appendChild(tr); });
@@ -4356,7 +4357,7 @@ var ADMIN_HTML = `<!DOCTYPE html>
   function ssLoad() { if (!$('ssFrom').value) $('ssFrom').value = today(); if (!$('ssTo').value || $('ssTo').value < $('ssFrom').value) $('ssTo').value = $('ssFrom').value; msg('ssMsg', '查詢中…');
     api('/sup-site?from=' + $('ssFrom').value + '&to=' + $('ssTo').value).then(function (d) { msg('ssMsg', ''); ssRows = d.rows || []; $('ssWho').textContent = '　目前算幹部的有：' + (d.cadres || []).join('、') + '。'; ssDraw(); }).catch(err('ssMsg')); }
   loaders.supsite = ssLoad; $('ssGo').onclick = ssLoad; $('ssOnly').onchange = ssDraw;
-  function srSave() { api('/sup-rule', { nightAm: $('srNight').checked, nightTo: $('srTo').value, autoComp: $('srAuto').checked, supAsk: $('srAsk').checked, eveAfter: $('srEve').value, askFrom: $('srAskF').value, nightFree: $('srFree').value, autoCredit: $('srCredit').checked, kwFrom: $('srKwF').value, nightKw: $('srKw').value, fullFrom: $('srFull').value, compExpire: +$('srExp').value, otBase: $('srOtB').value, otFrom: $('srOtF').value }).then(function (d) { msg('srMsg', '已儲存', 'ok'); }).catch(err('srMsg')); }
+  function srSave() { api('/sup-rule', { nightAm: $('srNight').checked, nightTo: $('srTo').value, autoComp: $('srAuto').checked, supAsk: $('srAsk').checked, eveAfter: $('srEve').value, askFrom: $('srAskF').value, nightFree: $('srFree').value, autoCredit: $('srCredit').checked, compNext: $('srCompNext').checked, kwFrom: $('srKwF').value, nightKw: $('srKw').value, fullFrom: $('srFull').value, compExpire: +$('srExp').value, otBase: $('srOtB').value, otFrom: $('srOtF').value }).then(function (d) { msg('srMsg', '已儲存', 'ok'); }).catch(err('srMsg')); }
   $('srNight').onchange = srSave; $('srTo').onchange = srSave; $('srAuto').onchange = srSave; $('srAsk').onchange = srSave; $('srFree').onchange = srSave; $('srCredit').onchange = srSave; $('srKwF').onchange = srSave; $('srKw').onchange = srSave; $('srFull').onchange = srSave; $('srOtB').onchange = srSave; $('srOtF').onchange = srSave; $('srExp').onchange = function () { srSave(); setTimeout(clLoad, 800); }; $('srEve').onchange = srSave; $('srAskF').onchange = srSave;
   $('srRun').onclick = function () { api('/comp-auto-run', {}).then(function (d) { msg('srMsg', d.done.length ? '自動抵 ' + d.done.length + ' 筆：' + d.done.join('、') : '沒有要抵的', 'ok'); clLoad(); }).catch(err('srMsg')); };
   $('cuGo').onclick = function () { api('/comp-leave/use', { name: $('cuName').value, date: $('cuDate').value, days: +$('cuDays').value, note: $('cuNote').value })
@@ -10126,11 +10127,11 @@ async function overCapOf(env, emp, inMs, now) {
   if (D.hrsOv && D.baseHours) lim += Math.round((D.hours - D.baseHours) * 60);
   const wm = Math.round((now - inMs) / 6e4); if (wm <= lim) return null;
   const d0 = twDate(inMs), d1 = twDate(now);
-  const dup = await env.DB.prepare("SELECT time FROM requests WHERE emp_id = ? AND kind = 'punch' AND io = 'out' AND status = 'approved' AND date = ? AND reason LIKE '超時打卡改記%' AND created_ms > ? LIMIT 1").bind(emp.id, d0, inMs).first(); if (dup) return { dup: dup.time };
+  const dup = await env.DB.prepare("SELECT time FROM requests WHERE emp_id = ? AND kind = 'punch' AND io = 'out' AND status = 'approved' AND date BETWEEN ? AND ? AND reason LIKE '超時打卡改記%' AND created_ms > ? LIMIT 1").bind(emp.id, d0, d1, inMs).first(); if (dup) return { dup: dup.time };
   if (await env.DB.prepare("SELECT 1 FROM requests WHERE emp_id = ? AND kind = 'ot' AND status = 'approved' AND date BETWEEN ? AND ? LIMIT 1").bind(emp.id, d0, d1).first()) return null;
   if (emp.emp_no) try { if (await env.DB.prepare("SELECT 1 FROM nueip_ot WHERE UPPER(emp_no) = UPPER(?) AND gone = 0 AND sign_status IN ('0', '2') AND date BETWEEN ? AND ? LIMIT 1").bind(emp.emp_no, d0, d1).first()) return null; } catch (e) {}
   const capMs = inMs + lim * 6e4, capH = hmTxt(lim); /* 最晚只能補到上班＋上限（陳軒朋 12/14「保全12小+20 補的時間最晚」「內勤 10點來 7.40走 只能補到7.15最多」） */
-  return { lim, wm, capH, capMs, capAt: twClock(capMs), inAt: twClock(inMs), date: d0 };
+  return { lim, wm, capH, capMs, capAt: twClock(capMs), inAt: twClock(inMs), date: twDate(capMs) }; /* 補卡日期＝下班那天（12/18 修：夜班原本誤記在上班那天，張應德 t619 #573） */
 }
 __name(overCapOf, "overCapOf");
 async function apiPing(req, env) {
@@ -10496,7 +10497,8 @@ __name(nightKwHit, "nightKwHit");
 async function nightGrant(DB, idsJ, date, SR) {
   const prev = addDays(date, -1);
   try { await DB.prepare(OT_DECL_SQL).run(); try { await DB.prepare("ALTER TABLE ot_decl ADD COLUMN status TEXT").run(); } catch (x) {}
-    if (await DB.prepare("SELECT 1 FROM ot_decl WHERE emp_id IN (SELECT value FROM json_each(?)) AND date = ? AND choice = 'comp' AND COALESCE(status, 'pending') IN ('pending', 'auto', 'approved')").bind(idsJ, prev).first()) return { days: 0, note: "前一晚加班已選換補休，隔天照常上班；" };
+    /* 陳軒朋 12/18「晚班隔天不用出勤」：sup_rule.compNext=false 時，選了換補休隔天照樣免出勤（不再擋） */
+    if (SR.compNext !== false && await DB.prepare("SELECT 1 FROM ot_decl WHERE emp_id IN (SELECT value FROM json_each(?)) AND date = ? AND choice = 'comp' AND COALESCE(status, 'pending') IN ('pending', 'auto', 'approved')").bind(idsJ, prev).first()) return { days: 0, note: "前一晚加班已選換補休，隔天照常上班；" };
   } catch (e) {}
   const m = await nightRecord(DB, idsJ, date, SR);
   if (m) {
@@ -10630,7 +10632,7 @@ var ATT_EXEMPT_SQL = "CREATE TABLE IF NOT EXISTS att_exempt (id INTEGER PRIMARY 
 /* 陳軒朋 12/08 補充：幹部也照內勤規則；夜間加班（半夜打卡）隔天上午免打，幹部、內勤、物業都適用（保全本來就有夜班，不套）。
    autoComp：有補休額度的人，平日沒打卡（整天）或只上半天，排程自動用補休抵（1 天／半天），其餘照常打卡 */
 async function supRule(DB) {
-  try { const r = await DB.prepare("SELECT v FROM settings WHERE k = 'sup_rule'").first(); const x = r && r.v ? JSON.parse(r.v) : {}; const hm2 = (v, dv) => /^\d{2}:\d{2}$/.test(v || "") ? v : dv; return { nightAm: x.nightAm !== false, nightTo: hm2(x.nightTo, "06:00"), autoComp: x.autoComp !== false, supOffice: x.supOffice !== false, eveAfter: hm2(x.eveAfter, "18:30"), askFrom: hm2(x.askFrom, "21:00"), supAsk: x.supAsk !== false, nightFree: x.nightFree === "am" ? "am" : "all", autoCredit: x.autoCredit === true, fullFrom: hm2(x.fullFrom, "22:00"), compExpire: Math.max(1, Math.min(730, Number(x.compExpire) || 45)), otFrom: hm2(x.otFrom, "18:00"), otBase: x.otBase === "fixed" ? "fixed" : "in9", kwFrom: hm2(x.kwFrom, "19:30"), nightKw: x.nightKw != null ? String(x.nightKw).slice(0, 300) : "區大|區權|區分所有權|區議會|區委會|管委會|例會|報價|動議|議價" }; } catch (e) { return { nightAm: true, nightTo: "06:00", autoComp: true, supOffice: true, eveAfter: "18:30", askFrom: "21:00", supAsk: true, nightFree: "all", autoCredit: false, fullFrom: "22:00", compExpire: 45, otFrom: "18:00", otBase: "in9", kwFrom: "19:30", nightKw: "區大|區權|區分所有權|區議會|區委會|管委會|例會|報價|動議|議價" }; }
+  try { const r = await DB.prepare("SELECT v FROM settings WHERE k = 'sup_rule'").first(); const x = r && r.v ? JSON.parse(r.v) : {}; const hm2 = (v, dv) => /^\d{2}:\d{2}$/.test(v || "") ? v : dv; return { nightAm: x.nightAm !== false, nightTo: hm2(x.nightTo, "06:00"), autoComp: x.autoComp !== false, supOffice: x.supOffice !== false, eveAfter: hm2(x.eveAfter, "18:30"), askFrom: hm2(x.askFrom, "21:00"), supAsk: x.supAsk !== false, nightFree: x.nightFree === "am" ? "am" : "all", autoCredit: x.autoCredit === true, compNext: x.compNext !== false, fullFrom: hm2(x.fullFrom, "22:00"), compExpire: Math.max(1, Math.min(730, Number(x.compExpire) || 45)), otFrom: hm2(x.otFrom, "18:00"), otBase: x.otBase === "fixed" ? "fixed" : "in9", kwFrom: hm2(x.kwFrom, "19:30"), nightKw: x.nightKw != null ? String(x.nightKw).slice(0, 300) : "區大|區權|區分所有權|區議會|區委會|管委會|例會|報價|動議|議價" }; } catch (e) { return { nightAm: true, nightTo: "06:00", autoComp: true, supOffice: true, eveAfter: "18:30", askFrom: "21:00", supAsk: true, nightFree: "all", autoCredit: false, compNext: true, fullFrom: "22:00", compExpire: 45, otFrom: "18:00", otBase: "in9", kwFrom: "19:30", nightKw: "區大|區權|區分所有權|區議會|區委會|管委會|例會|報價|動議|議價" }; }
 }
 __name(supRule, "supRule");
 async function empRuleSet(DB, empId) {
@@ -10697,7 +10699,7 @@ async function supNightAsk(DB, emp, now) {
   /* 幹部加班從幾點起算（陳軒朋 12/08，後台可改 sup_rule.otBase／otFrom）：in9＝上班卡＋9 小時（沒上班卡用 otFrom）；fixed＝固定 otFrom */
   const endMs = SR.otBase !== "fixed" && pin && pin.ms ? pin.ms + 9 * 36e5 : twMs(date, SR.otFrom || "18:00");
   const hours = Math.max(0, Math.floor((now - endMs) / 18e5) / 2);
-  return { sup: true, date, out: hmNow, hours };
+  return { sup: true, date, out: hmNow, hours, compNext: SR.compNext !== false };
 }
 __name(supNightAsk, "supNightAsk");
 async function otAskOf(DB, emp, now) {
@@ -12913,7 +12915,7 @@ async function adminRoutes(req, env, url, p, M, DB, b) {
   }
   if (p === "/sup-rule" && M === "POST") {
     const hm2 = (v, dv) => /^\d{2}:\d{2}$/.test(v || "") ? v : dv;
-    const v = { nightAm: !!b.nightAm, nightTo: hm2(b.nightTo, "06:00"), autoComp: b.autoComp !== false, supOffice: b.supOffice !== false, eveAfter: hm2(b.eveAfter, "18:30"), askFrom: hm2(b.askFrom, "21:00"), supAsk: b.supAsk !== false, nightFree: b.nightFree === "am" ? "am" : "all", autoCredit: b.autoCredit === true, fullFrom: hm2(b.fullFrom, "22:00"), compExpire: Math.max(1, Math.min(730, Number(b.compExpire) || 45)), otFrom: hm2(b.otFrom, "18:00"), otBase: b.otBase === "fixed" ? "fixed" : "in9", kwFrom: hm2(b.kwFrom, "19:30"), nightKw: String(b.nightKw == null ? "" : b.nightKw).replace(/[，、,\s]+/g, "|").replace(/^\||\|$/g, "").slice(0, 300) };
+    const v = { nightAm: !!b.nightAm, nightTo: hm2(b.nightTo, "06:00"), autoComp: b.autoComp !== false, supOffice: b.supOffice !== false, eveAfter: hm2(b.eveAfter, "18:30"), askFrom: hm2(b.askFrom, "21:00"), supAsk: b.supAsk !== false, nightFree: b.nightFree === "am" ? "am" : "all", autoCredit: b.autoCredit === true, compNext: b.compNext !== false, fullFrom: hm2(b.fullFrom, "22:00"), compExpire: Math.max(1, Math.min(730, Number(b.compExpire) || 45)), otFrom: hm2(b.otFrom, "18:00"), otBase: b.otBase === "fixed" ? "fixed" : "in9", kwFrom: hm2(b.kwFrom, "19:30"), nightKw: String(b.nightKw == null ? "" : b.nightKw).replace(/[，、,\s]+/g, "|").replace(/^\||\|$/g, "").slice(0, 300) };
     await DB.prepare("INSERT OR REPLACE INTO settings (k, v) VALUES ('sup_rule', ?)").bind(JSON.stringify(v)).run();
     return json({ ok: true, rule: v });
   }
