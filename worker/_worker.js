@@ -491,6 +491,21 @@ var EMPLOYEE_HTML = `<!DOCTYPE html>
     <div class="msg big" id="pfMsg"></div>
   </section>
 
+  <!-- 身分證／生日補填（陳軒朋 12/18）：人事資料缺身分證號或生日的人，打開先填這頁，填完直接進打卡畫面 -->
+  <section class="view" id="vIdcard">
+    <h1 style="text-align:center;margin:6px 0 2px">補填基本資料</h1>
+    <p class="muted" style="text-align:center;margin:0 0 12px">公司人事資料還缺下面的欄位，請補填一次，之後打卡不用再填</p>
+    <div class="pfSheet">
+      <label class="pfR"><span>姓名</span><b id="icName"></b></label>
+      <label class="pfR" id="icIdBox"><span>身分證字號<i>*</i></span><input id="icId" maxlength="10" autocomplete="off" autocapitalize="characters" spellcheck="false" style="text-transform:uppercase" placeholder="A123456789"></label>
+      <label class="pfR" id="icIdHas" style="display:none"><span>身分證字號</span><b id="icIdMask"></b></label>
+      <label class="pfR" id="icBirthBox"><span>出生日期<i>*</i></span><input id="icBirth" type="date" min="1930-01-01"></label>
+    </div>
+    <p class="muted" style="margin:8px 2px 0">外籍同仁請填居留證號。身分證號加密保存，只給公司人事作業使用，畫面上只顯示部分號碼。</p>
+    <button class="main" id="icGo" style="margin-top:16px;font-size:20px;padding:16px">送出，開始打卡</button>
+    <div class="msg big" id="icMsg"></div>
+  </section>
+
   <!-- \u5831\u73ED\uFF08\u4E3B\u7BA1\u30FB\u7763\u5C0E\u30FB\u5E79\u90E8\u30FB\u5167\u52E4\uFF09 -->
   <section class="view" id="vReport">
     <button class="link" id="rpBack">\u2190 \u8FD4\u56DE</button>
@@ -520,7 +535,7 @@ if (/\\bLine\\//i.test(navigator.userAgent) && location.search.indexOf('openExte
   function pad(n) { return (n < 10 ? '0' : '') + n; }
   function tw(ms) { var t = new Date(ms + 8 * 3600e3); return { d: t.getUTCFullYear() + '/' + pad(t.getUTCMonth() + 1) + '/' + pad(t.getUTCDate()),
     md: (t.getUTCMonth() + 1) + '/' + t.getUTCDate(), w: '\u65E5\u4E00\u4E8C\u4E09\u56DB\u4E94\u516D'.charAt(t.getUTCDay()), hm: pad(t.getUTCHours()) + ':' + pad(t.getUTCMinutes()), s: pad(t.getUTCSeconds()) }; }
-  function show(v) { var ol = $('ownLine'); if (ol) ol.style.display = v === 'vMain' ? '' : 'none'; if (window.__payBtn) window.__payBtn.style.display = v === 'vMain' ? '' : 'none'; ['vMsg', 'vHome', 'vStart', 'vProfile', 'vReport', 'vMain', 'vDisabled', 'vFix', 'vLeave', 'vOt', 'vOut', 'vBoss', 'vPay', 'vMine', 'vAtt', 'vBal'].forEach(function (id) { $(id).style.display = id === v ? 'block' : 'none'; }); }
+  function show(v) { var ol = $('ownLine'); if (ol) ol.style.display = v === 'vMain' ? '' : 'none'; if (window.__payBtn) window.__payBtn.style.display = v === 'vMain' ? '' : 'none'; ['vMsg', 'vHome', 'vStart', 'vProfile', 'vIdcard', 'vReport', 'vMain', 'vDisabled', 'vFix', 'vLeave', 'vOt', 'vOut', 'vBoss', 'vPay', 'vMine', 'vAtt', 'vBal'].forEach(function (id) { $(id).style.display = id === v ? 'block' : 'none'; }); }
 
 
   function api(path, opt) {
@@ -553,6 +568,7 @@ if (/\\bLine\\//i.test(navigator.userAgent) && location.search.indexOf('openExte
       if (d.disabled) return show('vDisabled');
       if (d.error || d._status >= 500) { show('vMain'); setStatus('err', '\u7CFB\u7D71\u66AB\u6642\u7121\u6CD5\u9023\u7DDA', '\u8ACB\u7A0D\u5F8C\u518D\u6253\u958B\uFF0C\u4E0D\u7528\u91CD\u65B0\u8F38\u5165\u59D3\u540D'); return; }
       if (d.bound && d.needProfile) return showProfile(d);
+      if (d.bound && d.needIdcard) return showIdcard(d);
       if (d.bound) { me = d; enterMain(); if (/[?&]view=att\\b/.test(location.search)) openAtt(); return; }
       if (isIOS && !standalone && ls('ck_skip_home') !== '1') return show('vHome');
       BCFG = d.bind || BCFG; bindApply(); show('vStart'); if (/ClockinApp/.test(navigator.userAgent)) $('allowTip').style.display = 'none';
@@ -681,6 +697,29 @@ if (/\\bLine\\//i.test(navigator.userAgent) && location.search.indexOf('openExte
       if (!d.ok) { m.className = 'msg big err'; m.textContent = d.error || '\u9001\u51FA\u5931\u6557\uFF0C\u8ACB\u518D\u6309\u4E00\u6B21'; return; }
       m.textContent = ''; boot();
     }).catch(function () { $('pfGo').disabled = false; m.className = 'msg big err'; m.textContent = '\u7DB2\u8DEF\u932F\u8AA4\uFF0C\u8ACB\u518D\u6309\u4E00\u6B21'; });
+  };
+
+  /* 身分證／生日補填（陳軒朋 12/18）：只問缺的欄位，身分證號先在手機上驗檢查碼，送出後直接回到打卡 */
+  var IC_L = 'ABCDEFGHJKLMNPQRSTUVXYWZIO', IC = {};
+  function icIdOk(s) { if (!/^[A-Z][12890ABCD]\\d{8}$/.test(s)) return false; var v = IC_L.indexOf(s.charAt(0)) + 10, c = s.charAt(1), d2 = /\\d/.test(c) ? +c : (IC_L.indexOf(c) + 10) % 10, sum = Math.floor(v / 10) + v % 10 * 9 + d2 * 8; for (var i = 2; i < 9; i++) sum += +s.charAt(i) * (9 - i); return (sum + +s.charAt(9)) % 10 === 0; }
+  function showIdcard(d) {
+    IC = d.idcard || {}; $('icName').textContent = d.name || '';
+    $('icIdBox').style.display = IC.needId ? 'flex' : 'none'; $('icIdHas').style.display = !IC.needId && IC.idMask ? 'flex' : 'none'; $('icIdMask').textContent = IC.idMask || '';
+    $('icBirthBox').style.display = IC.needBirth ? 'flex' : 'none'; $('icId').value = ''; $('icBirth').value = ''; $('icMsg').textContent = '';
+    var t = new Date(Date.now() + 8 * 36e5); $('icBirth').max = (t.getUTCFullYear() - 15) + '-12-31';
+    show('vIdcard');
+  }
+  $('icGo').onclick = function () {
+    var m = $('icMsg'), v = {}, miss = [];
+    if (IC.needId) { v.idNo = $('icId').value.toUpperCase().replace(/[\\s-]+/g, ''); if (!v.idNo) miss.push('身分證字號'); else if (!icIdOk(v.idNo)) { m.className = 'msg big err'; m.textContent = '身分證字號（或居留證號）好像打錯了，請再檢查一次'; return; } }
+    if (IC.needBirth) { v.birth = $('icBirth').value; if (!/^\\d{4}-\\d{2}-\\d{2}$/.test(v.birth)) miss.push('出生日期'); }
+    if (miss.length) { m.className = 'msg big err'; m.textContent = '請填寫：' + miss.join('、'); return; }
+    $('icGo').disabled = true; m.className = 'msg big'; m.textContent = '送出中…';
+    api('/api/idcard', { method: 'POST', body: JSON.stringify(v) }).then(function (d) {
+      $('icGo').disabled = false;
+      if (!d.ok) { m.className = 'msg big err'; m.textContent = d.error || '送出失敗，請再按一次'; return; }
+      m.textContent = ''; boot();
+    }).catch(function () { $('icGo').disabled = false; m.className = 'msg big err'; m.textContent = '網路錯誤，請再按一次'; });
   };
 
   // ---------- \u4E3B\u756B\u9762\uFF1A\u6253\u958B\u5373\u6253\u5361 ----------
@@ -2059,6 +2098,15 @@ var ADMIN_HTML = `<!DOCTYPE html>
     <section class="sec" id="s-pf">
       <div class="card"><div class="row"><button class="primary" id="pfLoad">\u91CD\u65B0\u6574\u7406</button><label><input type="checkbox" id="pfOnlyMiss"> \u53EA\u770B\u9084\u6C92\u586B</label><label><input type="checkbox" id="pfOnlyDiff"> \u53EA\u770B\u8207\u7CFB\u7D71\u4E0D\u7B26</label><input id="pfQ" placeholder="\u641C\u5C0B\u59D3\u540D\u3001\u90E8\u9580\u3001\u6848\u5834"><button id="pfCsv">\u532F\u51FA Excel\uFF08CSV\uFF09</button><select id="pfScope"><option value="active">在職</option><option value="inactive">不在職</option><option value="all">全部</option></select><button id="pfXlsAll">匯出完整資料</button><input id="hdQ" placeholder="人事後台：姓名／員編（空白＝全部）" style="width:190px"><button id="hdXls" title="從人事資料後台（database）下載人員資訊 Excel，照左邊在職／不在職／全部">人事後台人員資訊</button><button id="pfImpBtn">匯入</button><input type="file" id="pfImp" accept=".xlsx,.xls,.csv" style="display:none"><button id="pfZip">\u5168\u90E8\u8CC7\u6599\u8868 PDF\uFF08ZIP\uFF09</button><button id="pfUp" class="primary">\u4E0A\u50B3\u5230 Google \u96F2\u7AEF\u786C\u789F</button><button id="pfGset">\u96F2\u7AEF\u8A2D\u5B9A</button><span class="muted" id="pfMsg"></span></div>
         <p class="muted" style="margin:8px 0 0">\u5DF2\u7D93\u7559\u6A94\u7684\u4EBA\u4E0D\u7528\u518D\u586B\uFF1B\u9084\u6C92\u7559\u6A94\u7684\u4EBA\uFF08\u542B\u820A\u5E33\u865F\u3001\u7BA1\u7406\u54E1\u672C\u4EBA\uFF09\u4E00\u6253\u958B\u5C31\u8981\u5148\u586B\u5B8C\u6574\uFF0C\u6C92\u586B\u5B8C\u4E0D\u80FD\u6253\u5361\u3001\u88DC\u5361\u3001\u8ACB\u5047\u3001\u5916\u51FA\u3001\u5831\u73ED\u3002\u6BCF\u6B21\u586B\u5BEB\u90FD\u7559\u5E95\u3002\u300C\u8207\u7CFB\u7D71\u8CC7\u6599\u6BD4\u5C0D\u300D\u81EA\u52D5\u5C0D\u7167\u4EBA\u4E8B\u540D\u518A\uFF08NUEIP\uFF09\u3001\u85AA\u8CC7\u7D50\u69CB\uFF0F\u85AA\u8CC7\u6A94\u3001\u4ECA\u5E74\u6838\u51C6\u7684\u7279\u4F11\uFF1B\u7279\u4F11\u61C9\u6709\u5929\u6578\u4F9D\u52DE\u57FA\u6CD5\u9031\u5E74\u5236\u3001\u4EE5\u4ECA\u5929\u7684\u5E74\u8CC7\u4F30\u7B97\u3002\u9084\u6C92\u7528\u5B8C\u6574\u8EAB\u5206\u8B49\u5B57\u865F\u9A57\u8B49\u904E\u7684\u4EBA\u6703\u4E00\u4F75\u88DC\u586B\uFF08\u53EA\u5B58\u96DC\u6E4A\uFF0C\u4E0D\u5B58\u865F\u78BC\uFF09\uFF1B\u9A57\u8B49\u904E\u4E4B\u5F8C\u6253\u5361\u4E0D\u7528\u518D\u8F38\u5165\u3002</p></div>
+      <div class="card" id="icCard">
+        <h2>身分證／生日補填</h2>
+        <p class="muted" style="margin-top:0">人事資料後台和這裡都沒有身分證號（檢查碼要對）或生日的人，打開打卡 App 會先跳補填頁，填完直接進打卡畫面；資料齊的人看不到。身分證號加密保存，這裡只顯示遮罩，按「看完整」才顯示完整號碼，每次都會記在操作紀錄。</p>
+        <div class="row"><label style="flex-direction:row;align-items:center;gap:6px"><input type="checkbox" id="icOn"> 打開 App 時要求補填</label><span class="muted">近</span><input id="icDays" type="number" min="1" max="120" value="30" style="width:70px"><span class="muted">天有打卡</span><button class="primary" id="icLoad">重新整理</button><span class="msg" id="icMsg"></span></div>
+        <h3 style="margin:10px 0 4px">已打卡但資料不全 <span class="muted" id="icCnt"></span></h3>
+        <div class="scroll"><table><thead><tr><th>姓名</th><th>員編</th><th>缺</th><th>最近打卡</th><th>備註</th></tr></thead><tbody id="icMiss"></tbody></table></div>
+        <h3 style="margin:12px 0 4px">本人補填過的</h3>
+        <div class="scroll"><table><thead><tr><th>姓名</th><th>員編</th><th>身分證</th><th>生日</th><th>填寫時間</th><th></th></tr></thead><tbody id="icFilled"></tbody></table></div>
+      </div>
       <div class="card" id="cfCard">
         <h2>匯入資料不一樣（兩份並列，人工比對）</h2>
         <p class="muted" style="margin-top:0">匯入不覆寫。跟原本不一樣的欄位列在這裡：選「用目前」「用匯入」，或在框裡自己改好按「存」。處理過的就不再顯示，紀錄留在填寫紀錄。</p>
@@ -2956,6 +3004,24 @@ var ADMIN_HTML = `<!DOCTYPE html>
   loaders.al = function () { alLoad(); };
   loaders.pf = function () { if (typeof enLoad === 'function') enLoad(); cfLoad(); $('pfMsg').textContent = '\u8F09\u5165\u4E2D\u2026'; api('/profiles').then(function (d) { PF = d.rows; pfDraw(); }).catch(err('pfMsg')); };
   $('pfLoad').onclick = loaders.pf; $('pfQ').oninput = pfDraw; $('pfOnlyMiss').onchange = pfDraw; $('pfOnlyDiff').onchange = pfDraw;
+  /* 身分證／生日補填（陳軒朋 12/18）：列近 N 天有打卡但缺身分證號或生日的人；本人補填的只顯示遮罩，「看完整」才解開（後端記操作紀錄） */
+  function icTime(ms) { var t = new Date(ms + 8 * 36e5); return (t.getUTCMonth() + 1) + '/' + t.getUTCDate() + ' ' + ('0' + t.getUTCHours()).slice(-2) + ':' + ('0' + t.getUTCMinutes()).slice(-2); }
+  function icLoad() { msg('icMsg', '載入中…'); api('/idcard?days=' + (Number($('icDays').value) || 30)).then(function (d) {
+      $('icOn').checked = !!d.on; msg('icMsg', d.keySet ? '' : '還沒設定 Worker secret「ID_ENC_KEY」，補填頁不會出現', d.keySet ? '' : 'err');
+      $('icCnt').textContent = '（' + d.missing.length + ' 人／近 ' + d.days + ' 天有打卡 ' + d.total + ' 人）';
+      var tb = $('icMiss'); tb.innerHTML = '';
+      if (!d.missing.length) { var tr0 = el('tr'); var c0 = td(tr0, '都齊了'); c0.colSpan = 5; tb.appendChild(tr0); }
+      d.missing.forEach(function (r) { var tr = el('tr'); td(tr, r.name); td(tr, r.emp_no); td(tr, [r.needId ? '身分證' : '', r.needBirth ? '生日' : ''].filter(Boolean).join('、')); td(tr, icTime(r.last_ms));
+        td(tr, [r.inHr ? '' : '人事後台找不到這個人', r.hrBad ? '人事後台身分證檢查碼不對' : ''].filter(Boolean).join('；')); tb.appendChild(tr); });
+      var tf = $('icFilled'); tf.innerHTML = '';
+      if (!d.filled.length) { var tr1 = el('tr'); var c1 = td(tr1, '還沒有人補填'); c1.colSpan = 6; tf.appendChild(tr1); }
+      d.filled.forEach(function (r) { var tr = el('tr'); td(tr, r.name); td(tr, r.emp_no); var idc = td(tr, r.id_mask || '（沒填）'); td(tr, r.birth); td(tr, icTime(r.updated_ms));
+        var bt = el('button', '看完整'); bt.disabled = !r.hasId; bt.onclick = function () { bt.disabled = true; api('/idcard/reveal', { emp_id: r.id }).then(function (x) { idc.textContent = x.id; bt.textContent = '已顯示'; }).catch(function (e) { bt.disabled = false; msg('icMsg', e.message, 'err'); }); };
+        td(tr, bt); tf.appendChild(tr); });
+    }).catch(err('icMsg')); }
+  $('icLoad').onclick = icLoad;
+  $('icOn').onchange = function () { var on = $('icOn').checked; api('/idcard/cfg', { on: on }).then(function () { msg('icMsg', on ? '已打開：缺資料的人打開 App 會先補填' : '已關閉：不會跳補填頁', 'ok'); }).catch(err('icMsg')); };
+  (function () { var pfL = loaders.pf; loaders.pf = function () { pfL(); icLoad(); }; $('pfLoad').onclick = loaders.pf; })();
   /* 12/11 改名：原本叫 pcLoad／pcBody／pcMsg，跟下面「薪資核算工具」同名（同一層 function 後宣告的蓋掉前面的、getElementById 只拿到第一個同 id），這張卡片一直被填成薪資核算紀錄、看不到不一樣的資料 */
   function cfLoad() { api('/profiles/conflicts').then(function (d) { var tb = $('cfBody'); tb.innerHTML = '';
       if (!d.rows.length) { var tr0 = el('tr'); var c0 = el('td', '沒有不一樣的資料', 'muted'); c0.colSpan = 6; tr0.appendChild(c0); tb.appendChild(tr0); }
@@ -5568,6 +5634,7 @@ async function ensureSchema(env) {
     env.DB.prepare(`CREATE TABLE IF NOT EXISTS profile_log (id INTEGER PRIMARY KEY AUTOINCREMENT, emp_id INTEGER NOT NULL, ms INTEGER NOT NULL, data TEXT NOT NULL)`),
     // 每次填寫都留底
     env.DB.prepare(`CREATE TABLE IF NOT EXISTS profiles (emp_id INTEGER PRIMARY KEY, dept TEXT, title TEXT, phone TEXT, email TEXT, site TEXT, updated_ms INTEGER NOT NULL)`),
+    env.DB.prepare(`CREATE TABLE IF NOT EXISTS emp_idcard (emp_id INTEGER PRIMARY KEY, id_enc TEXT, id_mask TEXT, id_h TEXT, birth TEXT, src TEXT, updated_ms INTEGER NOT NULL)`),
     env.DB.prepare(`CREATE TABLE IF NOT EXISTS bind_fail (ip TEXT PRIMARY KEY, n INTEGER NOT NULL, until INTEGER NOT NULL)`),
     // 操作紀錄（只新增，不提供刪改）
     env.DB.prepare(`CREATE TABLE IF NOT EXISTS audit (id INTEGER PRIMARY KEY AUTOINCREMENT, ms INTEGER NOT NULL, actor TEXT NOT NULL, action TEXT NOT NULL, detail TEXT)`),
@@ -8937,6 +9004,9 @@ async function apiMe(req, env) {
     return json({ bound: false, disabled: true, now });
   if (await profileMissing(env, emp))
     return json({ bound: true, needProfile: true, name: emp.name, now, form: await profileForm(env, emp), note: String(emp.emp_no || "").trim() ? "" : PF_SORRY });
+  const icNeed = await idcardMissing(env, emp);
+  if (icNeed)
+    return json({ bound: true, needIdcard: true, name: emp.name, now, idcard: { needId: !icNeed.hasId, needBirth: !icNeed.hasBirth, idMask: icNeed.idMask } });
   const shifts = emp.roam || emp.auto_ping ? await shiftsAround(env, emp.id, now) : [];
   const upcoming = shifts.filter((s) => s.end + WINDOW_MIN * 6e4 >= now).slice(0, 2).map((s) => ({ date: s.date, name: s.name, start: s.start, end: s.end }));
   const track = await trackState(env, emp, now);
@@ -10002,6 +10072,151 @@ async function apiProfile(req, env) {
   return json({ ok: true });
 }
 __name(apiProfile, "apiProfile");
+/* 身分證／生日補填（陳軒朋 12/18「沒有寫的 他打開要先寫身分證」「要保存阿」）：
+   打卡頁打開時，人事資料後台（env.NOS emps）和本系統（emp_idcard）都沒有有效身分證號或生日的人，先填完才進打卡畫面；資料齊的人看不到。
+   只擋打開畫面（/api/me），不擋 /api/ping，捷徑自動打卡照常。任何錯誤一律放行（不因這個功能讓人打不了卡）。
+   身分證號用 AES-GCM 加密存 id_enc，金鑰在 Worker secret ID_ENC_KEY（base64 的 32 bytes），不寫在程式或資料庫；
+   id_mask 是遮罩號碼（A12****789）給畫面用，id_h 是雜湊（查重複用）；完整號碼只有後台「看完整」能解開，每次留紀錄。
+   沒設 ID_ENC_KEY，或後台「人員資料 → 身分證／生日補填」關掉時，整個功能不啟用。 */
+var IDCARD_SQL = "CREATE TABLE IF NOT EXISTS emp_idcard (emp_id INTEGER PRIMARY KEY, id_enc TEXT, id_mask TEXT, id_h TEXT, birth TEXT, src TEXT, updated_ms INTEGER NOT NULL)";
+var idMask = /* @__PURE__ */ __name((s) => { s = String(s || ""); return s.length >= 7 ? s.slice(0, 3) + "****" + s.slice(-3) : s ? s.slice(0, 1) + "****" : ""; }, "idMask");
+var IDKEY_CACHE = { raw: null, key: null };
+async function idKey(env) {
+  const raw = String(env.ID_ENC_KEY || "").trim();
+  if (!raw) return null;
+  if (IDKEY_CACHE.raw === raw) return IDKEY_CACHE.key;
+  let key = null;
+  try {
+    const bytes = Uint8Array.from(atob(raw), (c) => c.charCodeAt(0));
+    if (bytes.length === 32) key = await crypto.subtle.importKey("raw", bytes, "AES-GCM", false, ["encrypt", "decrypt"]);
+  } catch (e) { key = null; }
+  IDKEY_CACHE.raw = raw; IDKEY_CACHE.key = key;
+  return key;
+}
+__name(idKey, "idKey");
+async function idEncrypt(env, plain) {
+  const k = await idKey(env);
+  if (!k) throw new Error("沒有設定 ID_ENC_KEY");
+  const iv = crypto.getRandomValues(new Uint8Array(12));
+  const ct = new Uint8Array(await crypto.subtle.encrypt({ name: "AES-GCM", iv }, k, new TextEncoder().encode(plain)));
+  const all = new Uint8Array(iv.length + ct.length); all.set(iv); all.set(ct, iv.length);
+  let bin = ""; for (const x of all) bin += String.fromCharCode(x);
+  return "v1:" + btoa(bin);
+}
+__name(idEncrypt, "idEncrypt");
+async function idDecrypt(env, enc) {
+  const k = await idKey(env);
+  if (!k || !/^v1:/.test(enc || "")) return null;
+  try {
+    const all = Uint8Array.from(atob(enc.slice(3)), (c) => c.charCodeAt(0));
+    return new TextDecoder().decode(await crypto.subtle.decrypt({ name: "AES-GCM", iv: all.slice(0, 12) }, k, all.slice(12)));
+  } catch (e) { return null; }
+}
+__name(idDecrypt, "idDecrypt");
+var idcardHash = /* @__PURE__ */ __name((env, id) => sha256((env.ID_SALT || env.ADMIN_KEY || "clockin") + "|idcard|" + id), "idcardHash");
+async function idcardCfg(DB) {
+  try { const r = await DB.prepare("SELECT v FROM settings WHERE k = 'idcard_cfg'").first(); const x = r && r.v ? JSON.parse(r.v) : {}; return { on: x.on !== false }; } catch (e) { return { on: true }; }
+}
+__name(idcardCfg, "idcardCfg");
+/* 人事資料後台那筆：先用員編，沒有員編才用姓名（在職且只有一筆） */
+async function idcardHr(env, emp) {
+  if (!env.NOS) return null;
+  try {
+    const no = String(emp.emp_no || "").trim();
+    if (no) return await env.NOS.prepare("SELECT idno, birth FROM emps WHERE LOWER(TRIM(no)) = LOWER(?) ORDER BY CASE WHEN status = '在職' OR status IS NULL OR status = '' THEN 0 ELSE 1 END LIMIT 1").bind(no).first();
+    const rs = (await env.NOS.prepare("SELECT idno, birth FROM emps WHERE TRIM(name) = ? AND (status = '在職' OR status IS NULL OR status = '') LIMIT 2").bind(String(emp.name || "").trim()).all()).results;
+    return rs.length === 1 ? rs[0] : null;
+  } catch (e) { return null; }
+}
+__name(idcardHr, "idcardHr");
+function idcardJudge(own, hr) {
+  const hrId = hr ? normId(hr.idno) : "", hrOk = !!hrId && validId(hrId);
+  const hasId = !!(own && own.id_enc) || hrOk;
+  const hasBirth = !!(own && own.birth) || !!(hr && String(hr.birth || "").trim());
+  return { hasId, hasBirth, hrBad: !!hrId && !hrOk, idMask: own && own.id_mask ? own.id_mask : hrOk ? idMask(hrId) : "" };
+}
+__name(idcardJudge, "idcardJudge");
+async function idcardState(env, emp) {
+  let own = null;
+  try { own = await env.DB.prepare("SELECT id_enc, id_mask, birth FROM emp_idcard WHERE emp_id = ?").bind(emp.id).first(); } catch (e) { own = null; }
+  return idcardJudge(own, await idcardHr(env, emp));
+}
+__name(idcardState, "idcardState");
+async function idcardMissing(env, emp) {
+  try {
+    if (!emp || /測試/.test(emp.name || "") || !await idKey(env)) return null;
+    if (!(await idcardCfg(env.DB)).on) return null;
+    try { if ((await env.DB.prepare("SELECT pf_skip FROM employees WHERE id = ?").bind(emp.id).first() || {}).pf_skip) return null; } catch (e) {}
+    const st = await idcardState(env, emp);
+    return st.hasId && st.hasBirth ? null : st;
+  } catch (e) { return null; }
+}
+__name(idcardMissing, "idcardMissing");
+function birthOk(s) {
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(s)) return false;
+  const d = new Date(s + "T00:00:00Z");
+  if (isNaN(d) || d.toISOString().slice(0, 10) !== s) return false;
+  const y = +s.slice(0, 4), ty = new Date(Date.now() + 8 * 36e5).getUTCFullYear();
+  return y >= 1930 && y <= ty - 15;
+}
+__name(birthOk, "birthOk");
+async function apiIdcard(req, env) {
+  const emp = await currentEmployee(req, env);
+  if (!emp || !emp.active) return json({ error: "請先綁定" }, 401);
+  if (!await idKey(env)) return json({ error: "系統還沒開啟這個功能，請直接回到打卡畫面" }, 400);
+  const b = await body(req) || {};
+  const st = await idcardState(env, emp);
+  const id = st.hasId ? "" : normId(b.idNo), birth = st.hasBirth ? "" : String(b.birth || "").trim();
+  if (!st.hasId && !validId(id)) return json({ error: "身分證字號（或居留證號）不正確，請再檢查一次" }, 400);
+  if (!st.hasBirth && !birthOk(birth)) return json({ error: "出生日期不正確，請再檢查一次" }, 400);
+  if (!id && !birth) return json({ ok: true });
+  const DB = env.DB, now = Date.now();
+  await DB.prepare(IDCARD_SQL).run();
+  const enc = id ? await idEncrypt(env, id) : null, mask = id ? idMask(id) : null, h = id ? await idcardHash(env, id) : null;
+  await DB.prepare("INSERT INTO emp_idcard (emp_id, id_enc, id_mask, id_h, birth, src, updated_ms) VALUES (?, ?, ?, ?, ?, 'self', ?) ON CONFLICT(emp_id) DO UPDATE SET id_enc = COALESCE(excluded.id_enc, id_enc), id_mask = COALESCE(excluded.id_mask, id_mask), id_h = COALESCE(excluded.id_h, id_h), birth = COALESCE(excluded.birth, birth), src = 'self', updated_ms = excluded.updated_ms").bind(emp.id, enc, mask, h, birth || null, now).run();
+  const warn = [];
+  if (id) {
+    try {
+      const dup = (await DB.prepare("SELECT e.name FROM emp_idcard c JOIN employees e ON e.id = c.emp_id WHERE c.id_h = ? AND c.emp_id <> ?").bind(h, emp.id).all()).results;
+      if (dup.length) warn.push("跟 " + dup.map((x) => x.name).join("、") + " 填的身分證號一樣");
+    } catch (e) {}
+    try {
+      const r = await DB.prepare("SELECT COUNT(*) AS n, SUM(CASE WHEN h = ? THEN 1 ELSE 0 END) AS hit FROM idv WHERE name = ? AND full = 1").bind(await idHashFull(env, id), emp.name).first();
+      if (r && r.n > 0 && !r.hit) warn.push("跟綁定手機時核對的身分證號不一樣");
+    } catch (e) {}
+    if (st.hrBad) warn.push("人事資料後台原本的身分證號格式不對（檢查碼不符），本人填的是 " + mask);
+  }
+  await audit(env, emp.name, "補填身分證生日", (id ? "身分證 " + mask : "") + (id && birth ? "｜" : "") + (birth ? "生日已填" : ""));
+  if (warn.length) await DB.prepare("INSERT INTO admin_notices (ms, title, body, to_emp_nos, source, read_json) VALUES (?, ?, ?, 'Q103', ?, '{}')").bind(now, "身分證補填要確認：" + emp.name, emp.name + " 剛補填身分證號 " + mask + "，" + warn.join("；") + "。\n請到後台「人員資料 → 身分證／生日補填」確認。", "身分證補填#" + emp.id + "#" + now).run().catch(() => {});
+  return json({ ok: true });
+}
+__name(apiIdcard, "apiIdcard");
+/* 後台：近 N 天有打卡但身分證號或生日還沒齊的人，和本人補填過的人（只給遮罩） */
+async function adminIdcardList(env, days) {
+  const DB = env.DB, since = Date.now() - days * 864e5;
+  await DB.prepare(IDCARD_SQL).run();
+  const emps = (await DB.prepare("SELECT e.id, e.name, e.emp_no, MAX(p.ms) AS last_ms FROM employees e JOIN pings p ON p.emp_id = e.id WHERE e.active = 1 AND p.ms > ? GROUP BY e.id ORDER BY e.emp_no, e.name").bind(since).all()).results.filter((e) => !/測試/.test(e.name || ""));
+  const own = new Map((await DB.prepare("SELECT emp_id, id_enc, id_mask, birth, src, updated_ms FROM emp_idcard").all()).results.map((r) => [r.emp_id, r]));
+  let hrRows = [];
+  if (env.NOS) try { hrRows = (await env.NOS.prepare("SELECT no, name, idno, birth, status FROM emps").all()).results; } catch (e) { hrRows = []; }
+  const byNo = new Map(), byName = new Map();
+  for (const r of hrRows) {
+    const act = !r.status || r.status === "在職", no = String(r.no || "").trim().toLowerCase(), nm = String(r.name || "").trim();
+    if (no && (!byNo.has(no) || act)) byNo.set(no, r);
+    if (nm && act) byName.set(nm, byName.has(nm) ? null : r);
+  }
+  const missing = [];
+  for (const e of emps) {
+    const no = String(e.emp_no || "").trim().toLowerCase(), hr = no ? byNo.get(no) || null : byName.get(String(e.name || "").trim()) || null;
+    const j = idcardJudge(own.get(e.id) || null, hr);
+    if (j.hasId && j.hasBirth) continue;
+    missing.push({ id: e.id, name: e.name, emp_no: e.emp_no || "", last_ms: e.last_ms, needId: !j.hasId, needBirth: !j.hasBirth, hrBad: j.hrBad, inHr: !!hr });
+  }
+  const names = new Map((await DB.prepare("SELECT id, name, emp_no FROM employees").all()).results.map((r) => [r.id, r]));
+  const filled = [...own.values()].sort((a, b) => b.updated_ms - a.updated_ms).map((r) => { const e = names.get(r.emp_id) || {}; return { id: r.emp_id, name: e.name || "", emp_no: e.emp_no || "", id_mask: r.id_mask || "", hasId: !!r.id_enc, birth: r.birth || "", src: r.src || "", updated_ms: r.updated_ms }; });
+  return { on: (await idcardCfg(DB)).on, keySet: !!await idKey(env), days, total: emps.length, missing, filled };
+}
+__name(adminIdcardList, "adminIdcardList");
 async function apiLogout(req, env) {
   const t = deviceToken(req), emp = await currentEmployee(req, env);
   if (t)
@@ -11305,6 +11520,8 @@ async function apiAdmin(req, env, url) {
 }
 __name(apiAdmin, "apiAdmin");
 var ADMIN_ACTION = {
+  "/idcard/cfg": "身分證補填開關",
+  "/idcard/reveal": "查看完整身分證",
   "/sites": "\u4FEE\u6539\u5DE5\u5730",
   "/employees/rename": "員工改名",
   "/employees/import": "匯入人員",
@@ -12540,6 +12757,22 @@ async function adminRoutes(req, env, url, p, M, DB, b) {
     const mo = /^\d{4}-\d{2}$/.test(url.searchParams.get("month") || "") ? url.searchParams.get("month") : twDate(Date.now()).slice(0, 7);
     return json(await lawCheck(env, mo));
   }
+  if (p === "/idcard" && M === "GET") {
+    const days = Math.min(120, Math.max(1, Number(url.searchParams.get("days") || 30) || 30));
+    return json(await adminIdcardList(env, days));
+  }
+  if (p === "/idcard/cfg" && M === "POST") {
+    await DB.prepare("INSERT INTO settings (k, v) VALUES ('idcard_cfg', ?) ON CONFLICT(k) DO UPDATE SET v = excluded.v").bind(JSON.stringify({ on: !!b.on })).run();
+    return json({ ok: true, on: !!b.on });
+  }
+  if (p === "/idcard/reveal" && M === "POST") {
+    /* 看完整身分證號：只有後台（管理處）能看，每次記一筆「查看完整身分證」（自動稽核，內容只記 emp_id） */
+    const r = await DB.prepare("SELECT id_enc FROM emp_idcard WHERE emp_id = ?").bind(Number(b.emp_id) || 0).first().catch(() => null);
+    if (!r || !r.id_enc) return json({ error: "這個人沒有本人補填的身分證號" }, 404);
+    const id = await idDecrypt(env, r.id_enc);
+    if (!id) return json({ error: "解不開：Worker 的 ID_ENC_KEY 不見或被換過" }, 500);
+    return json({ ok: true, id });
+  }
   if (p === "/hrdb-emps" && M === "GET") {
     /* 人事資料後台（database.aa22156921.workers.dev，D1 hr-database）人員資訊下載（陳軒朋 12/08） */
     if (!env.NOS) return json({ error: "沒有綁定人事資料後台資料庫" }, 500);
@@ -12555,7 +12788,7 @@ async function adminRoutes(req, env, url, p, M, DB, b) {
     const id = Number(url.searchParams.get("id") || 0);
     const emp = id ? await DB.prepare("SELECT * FROM employees WHERE id = ?").bind(id).first() : null;
     if (!emp) return json({ error: "找不到這位員工" }, 404);
-    const SECRET = /hash|token|reg_code|secret|pass|^pin$|^h$/i, MASK = /id_no|idno|id_number/i, SKIP = /^(sqlite_|_cf|d1_)|^(settings|idv|sup_sess|sup_pin|att_link)$/;
+    const SECRET = /hash|token|reg_code|secret|pass|^pin$|^h$|^id_enc$|^id_h$/i, MASK = /id_no|idno|id_number/i, SKIP = /^(sqlite_|_cf|d1_)|^(settings|idv|sup_sess|sup_pin|att_link)$/;
     const tabs = (await DB.prepare("SELECT name FROM sqlite_master WHERE type = 'table'").all()).results.map((t) => t.name).filter((n) => !SKIP.test(n));
     const out = [];
     for (const t of tabs) {
@@ -13543,6 +13776,8 @@ var worker_default = {
         return apiLogout(req, env);
       if (p === "/api/profile" && M === "POST")
         return apiProfile(req, env);
+      if (p === "/api/idcard" && M === "POST")
+        return apiIdcard(req, env);
       if (p === "/api/comp-offer" && M === "POST") {
         const emp = await currentEmployee(req, env), b = await body(req) || {};
         if (!emp) return json({ error: "請先綁定" }, 401);
@@ -14618,7 +14853,7 @@ body.night .dayonly{display:none} body.day .nightonly{display:none}
       if (typeof d.now === 'number') skew = d.now - Date.now();
       tick();
       if (d.disabled) { me = null; $('cName').textContent = ''; $('who').textContent = '這張卡已停用'; $('h1').textContent = '這張卡已停用'; $('h2').textContent = '請洽管理處'; miniRows(); return; }
-      if (d.bound && d.needProfile) { location.replace('/'); return; } /* 還沒員編的新同仁先到功能頁填案場＋職位 */
+      if (d.bound && (d.needProfile || d.needIdcard)) { location.replace('/'); return; } /* 還沒員編的新同仁先到功能頁填案場＋職位 */
       if (d.bound) { me = d; $('cName').textContent = d.name; $('who').textContent = d.name + (d.empNo ? '　' + d.empNo : ''); }
       else { me = null; $('cName').textContent = ''; $('who').textContent = '新的卡'; }
       hints(); return loadAtt();
